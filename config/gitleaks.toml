@@ -1,0 +1,6 @@
+# gitleaks and betterleaks read this file through --config and GITLEAKS_CONFIG.
+# It keeps the tools' default rules; add repo-independent allowlists here.
+title = "dev-profile"
+
+[extend]
+useDefault = true

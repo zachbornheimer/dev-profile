@@ -1,0 +1,13 @@
+// Docker: hadolint on Dockerfiles.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["hadolint"] {
+    check = "hadolint {{files}}"
+    glob = List("**/Dockerfile*")
+    profiles = List("slow")
+  }
+}

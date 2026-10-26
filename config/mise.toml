@@ -56,8 +56,7 @@ process_type = "Background"
 # Everything the dev-profile checkout deploys. This is global config, so `mise dot status`
 # and `mise dot apply` see it from any directory. Sources are full paths: a relative
 # source resolves from ~/.config/mise (where this file is linked), not from the repo.
-"~/.config/hk/config.pkl" = { source = "~/Developer/Personal/dev-profile/hk/hk.pkl", mode = "symlink" }
-"~/.config/mise/conf.d/dev-profile.toml" = { source = "~/Developer/Personal/dev-profile/config/tools.toml", mode = "symlink" }
+# The hk config, the language pins and the code-root mise.toml deploy from profile/mise.toml.
 "~/.config/dprint/dprint.jsonc" = { source = "~/Developer/Personal/dev-profile/config/dprint.jsonc", mode = "symlink" }
 "~/.config/worktrunk/config.toml" = { source = "~/Developer/Personal/dev-profile/config/worktrunk.toml", mode = "symlink" }
 "~/.config/yamllint/config" = { source = "~/Developer/Personal/dev-profile/config/yamllint.yaml", mode = "symlink" }
@@ -72,7 +71,6 @@ process_type = "Background"
 "~/.config/kitty" = { source = "~/Developer/Personal/dev-profile/kitty", mode = "symlink" }
 "~/.agents" = { source = "~/Developer/Personal/dev-profile/agents", mode = "symlink" }
 "~/.local/share/dev-profile/bin" = { source = "~/Developer/Personal/dev-profile/bin", mode = "symlink" }
-"~/Developer/Personal/mise.toml" = { source = "~/Developer/Personal/dev-profile/config/personal-overlay.toml", mode = "symlink" }
 "~/.gitconfig" = { source = "~/Developer/Personal/dev-profile/home/gitconfig", mode = "symlink" }
 "~/.zshrc" = { source = "~/Developer/Personal/dev-profile/home/zshrc", mode = "symlink" }
 "~/.zshenv" = { source = "~/Developer/Personal/dev-profile/home/zshenv", mode = "symlink" }

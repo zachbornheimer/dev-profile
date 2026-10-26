@@ -1,0 +1,3 @@
+# PHP: the dev-profile-php-* wrappers use phpcbf, php-cs-fixer and rector from the project or PATH.
+# Nothing is pinned here.
+[tools]

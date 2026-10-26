@@ -1,0 +1,91 @@
+// Go: formatters and fixers on commit, vet, security and vulnerability checks on push.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+import "../common/hk.pkl" as common
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["go-fix"] {
+    fix = "dev-profile-go-fix {{files}}"
+    glob = List("**/*.go")
+    depends = List("go-imports")
+  }
+  ["go-imports"] {
+    fix = "goimports -w {{files}}"
+    check_list_files =
+      "FILES=$(goimports -l {{files}})\nif [ -n \"$FILES\" ]; then\necho \"$FILES\"\nexit 1\nfi"
+    check_diff =
+      "DIFF=$(goimports -d {{files}})\nif [ -n \"$DIFF\" ]; then\necho \"$DIFF\"\nexit 1\nfi"
+    glob = List("**/*.go")
+  }
+  ["go-mod-tidy-fix"] {
+    fix = "dev-profile-go-mod-tidy {{files}}"
+    glob = List("**/*.go", "**/go.mod", "**/go.sum")
+    depends = List("go-imports", "go-fix", "go-modernize", "golangci-lint-fix")
+    stage = List("**/go.mod", "**/go.sum")
+  }
+  ["go-modernize"] {
+    fix = "dev-profile-go-modernize {{files}}"
+    glob = List("**/*.go")
+    depends = List("go-imports", "go-fix")
+  }
+  ["golangci-lint-fix"] {
+    fix =
+      "dev-profile-fix golangci-lint run --config \(common.golangciConfig) --fix --new-from-rev=HEAD ./..."
+    glob = List("**/*.go")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["go-mod-tidy"] {
+    check = "dev-profile-go-mod-tidy --diff {{files}}"
+    glob = List("**/*.go", "**/go.mod", "**/go.sum")
+    profiles = List("slow")
+  }
+  ["go-sec"] {
+    check = "dev-profile-gosec-packages {{files}}"
+    glob = List("**/*.go")
+    profiles = List("slow")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+  ["go-vet"] {
+    check = "dev-profile-pushed-diagnostics go vet ./... :: {{files}}"
+    glob = List("**/*.go")
+    profiles = List("slow")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+  ["golangci-lint"] {
+    check = "dev-profile-golangci-ratchet --config \(common.golangciConfig)"
+    fix = "golangci-lint run --config \(common.golangciConfig) --fix ./..."
+    glob = List("**/*.go")
+    profiles = List("slow", "!lint")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+  ["govulncheck"] {
+    check = "govulncheck ./..."
+    glob = List("**/go.mod", "**/go.sum")
+    profiles = List("slow")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+}
+
+/// Steps with a profile of their own.
+other: Mapping<String, Config.Step> = new {
+  ["golangci-lint-full-tree"] {
+    check =
+      "golangci-lint run --fix=false --allow-parallel-runners --config \(common.golangciConfig) ./..."
+    glob = List("**/*.go")
+    profiles = List("lint")
+    dir = "{{workspace}}"
+    workspace_indicator = "go.mod"
+  }
+}

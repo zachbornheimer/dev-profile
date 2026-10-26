@@ -1,0 +1,4 @@
+# Python tooling: uv runs and installs, ruff lints and formats.
+[tools]
+uv = "0.12.24"
+ruff = "0.16.10"

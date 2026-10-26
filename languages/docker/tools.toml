@@ -1,0 +1,3 @@
+# Docker: Dockerfile linting.
+[tools]
+hadolint = "2.15.1"

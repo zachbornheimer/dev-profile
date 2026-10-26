@@ -18,7 +18,8 @@ runs:
         install: false
         cache: false
 
-    # Pins are committed. There is no generate step.
+    # Pins are committed. There is no generate step. The profile folder carries the mise
+    # settings; each language's pins come in through one include file.
     - name: Link the profile pins
       id: render
       shell: bash
@@ -27,10 +28,18 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
         set -euo pipefail
-        pins="${ACTION_PATH}/config/tools.toml"
-        mkdir -p "${HOME}/.config/mise/conf.d"
-        ln -sfn "${pins}" "${HOME}/.config/mise/conf.d/dev-profile.toml"
-        echo "key=dev-profile-${RUNNER_OS}-${RUNNER_ARCH}-$(shasum -a 256 "${pins}" | cut -c1-16)" >>"${GITHUB_OUTPUT}"
+        conf="${HOME}/.config/mise/conf.d"
+        mkdir -p "${conf}"
+        ln -sfn "${ACTION_PATH}/profile" "${conf}/dev-profile"
+        pins="${conf}/dev-profile-pins.toml"
+        {
+          echo 'include = ['
+          for tools in "${ACTION_PATH}"/languages/*/tools.toml; do
+            printf '  "%s",\n' "${tools}"
+          done
+          echo ']'
+        } >"${pins}"
+        echo "key=dev-profile-${RUNNER_OS}-${RUNNER_ARCH}-$(cat "${ACTION_PATH}"/languages/*/tools.toml | shasum -a 256 | cut -c1-16)" >>"${GITHUB_OUTPUT}"
 
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

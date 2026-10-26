@@ -1,0 +1,262 @@
+// Always-on checks, the config paths every language module shares, and the pieces the root composes.
+// Each module exports up to three step sets; the root hk/hk.pkl composes them:
+//   steps  fixers, run on commit and by `hk fix`
+//   slow   checks the `slow` profile enables; the pre-push hook runs them without the profile
+//   other  steps with a profile of their own
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// The main checkout. The shell expands $HOME when hk runs a step, so no path here names a worktree.
+profileDir = "$HOME/Developer/Personal/dev-profile"
+
+/// A config file under the profile's config/ folder, quoted for the shell.
+function profileConfig(file: String): String = "\"\(profileDir)/config/\(file)\""
+
+dprintConfig = profileConfig("dprint.jsonc")
+golangciConfig = profileConfig("golangci.yml")
+markdownlintConfig = profileConfig("markdownlintrc.json")
+yamllintConfig = profileConfig("yamllint.yaml")
+gitleaksConfig = profileConfig("gitleaks.toml")
+denyConfig = profileConfig("deny.toml")
+
+/// The formatter that runs after every fixer: dprint waits for each step in `after`.
+function dprint(after: List<String>): Config.Step = new {
+  check = "dprint check --config \(dprintConfig) --allow-no-files {{files}}"
+  fix = "dprint fmt --config \(dprintConfig) --allow-no-files {{files}}"
+  check_list_files =
+    "dprint check --config \(dprintConfig) --allow-no-files --list-different {{files}}"
+  exclude =
+    List(
+      "**/aube-lock.yaml",
+      "**/pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/go.sum",
+      "**/bun.lock*",
+      "**/*.lock",
+    )
+  depends = after
+}
+
+/// The step names in each set.
+function names(stepSets: List<Mapping<String, Config.Step>>): List<String> =
+  new Listing<String> {
+    for (set in stepSets) {
+      for (name, _ in set) {
+        name
+      }
+    }
+  }.toList()
+
+/// The commit-msg hook.
+commitMsgSteps: Mapping<String, Config.Step> = new {
+  ["conventional-commit"] {
+    check = "dev-profile-commit-msg {{commit_msg_file}}"
+  }
+}
+
+/// `hk fix` and `hk check` skip no-commit-to-branch; only the commit hooks run it.
+noCommitToBranchOff: Mapping<String, Config.Step> = new {
+  ["no-commit-to-branch"] {
+    check = "dev-profile-no-commit-to-default-branch"
+    step_condition = "false"
+  }
+}
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["markdownlint-fix"] {
+    fix = "dev-profile-fix markdownlint --fix --config \(markdownlintConfig) {{files}}"
+    glob = List("**/*.md", "**/*.markdown")
+  }
+  ["check-shebang-scripts-are-executable"] {
+    fix = "dev-profile-shebang-scripts-executable {{files}}"
+  }
+  ["newlines"] {
+    fix = "hk util end-of-file-fixer --fix {{files}}"
+    check_diff = "hk util end-of-file-fixer --diff {{files}}"
+  }
+  ["trailing-whitespace"] {
+    fix = "hk util trailing-whitespace --fix {{files}}"
+    check_diff = "hk util trailing-whitespace --diff {{files}}"
+  }
+  ["shellcheck-fix"] {
+    fix = "dev-profile-shellcheck-fix {{files}}"
+    types = List("bash", "sh")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["actionlint"] {
+    check = "actionlint {{files}}"
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+    profiles = List("slow")
+    diagnostic_format = "gcc"
+  }
+  ["pinact"] {
+    check = "dev-profile-if-installed pinact pinact run --verify-comment --check {{files}}"
+    glob = List(".github/workflows/*", "**/action.*")
+    profiles = List("slow")
+  }
+  ["zizmor"] {
+    check = "dev-profile-if-installed zizmor zizmor --no-progress {{files}}"
+    glob =
+      List(
+        ".github/workflows/*.yml",
+        ".github/workflows/*.yaml",
+        ".github/dependabot.yml",
+        "**/action.yml",
+        "**/action.yaml",
+      )
+    profiles = List("slow")
+  }
+  ["markdownlint"] {
+    check = "markdownlint --config \(markdownlintConfig) {{files}}"
+    fix = "dev-profile-fix markdownlint --fix --config \(markdownlintConfig) {{files}}"
+    glob = List("**/*.md", "**/*.markdown")
+    profiles = List("slow")
+  }
+  ["betterleaks"] {
+    check =
+      "dev-profile-if-installed betterleaks betterleaks dir --config \(gitleaksConfig) --redact --verbose --no-banner {{files}}"
+    profiles = List("slow")
+  }
+  ["case-conflicts"] {
+    check = "hk util check-case-conflict {{files}}"
+    glob = List("**/*")
+    profiles = List("slow")
+  }
+  ["check-added-large-files"] {
+    check = "hk util check-added-large-files {{files}}"
+    glob = List("**/*")
+    exclude =
+      List(
+        "**/aube-lock.yaml",
+        "**/pnpm-lock.yaml",
+        "**/package-lock.json",
+        "**/go.sum",
+        "**/bun.lock*",
+        "**/*.lock",
+      )
+    profiles = List("slow")
+  }
+  ["check-executables-have-shebangs"] {
+    check = "hk util check-executables-have-shebangs {{files}}"
+    profiles = List("slow")
+  }
+  ["check-symlinks"] {
+    check = "hk util check-symlinks {{files}}"
+    glob = List("**/*")
+    profiles = List("slow")
+  }
+  ["destroyed-symlinks"] {
+    check = "hk util destroyed-symlinks"
+    profiles = List("slow")
+  }
+  ["forbid-submodules"] {
+    check = "hk util forbid-submodules"
+    glob = List("**/.gitmodules")
+    profiles = List("slow")
+  }
+  ["gitleaks"] {
+    check =
+      "gitleaks git --config \(gitleaksConfig) --redact --no-banner --log-opts=\"HEAD --not --remotes\""
+    profiles = List("slow")
+  }
+  ["hardcoded-dev-port"] {
+    check = "dev-profile-hardcoded-dev-port {{files}}"
+    exclude =
+      List(
+        "**/aube-lock.yaml",
+        "**/pnpm-lock.yaml",
+        "**/package-lock.json",
+        "**/go.sum",
+        "**/bun.lock*",
+        "**/*.lock",
+        "**/tests/**",
+        "**/test/**",
+        "**/__tests__/**",
+        "**/testdata/**",
+        "**/fixtures/**",
+        "**/*_test.go",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/test_*.py",
+        "**/*_test.py",
+        "**/conftest.py",
+        "**/docs/**",
+        "**/*.md",
+        "**/*.mdx",
+        "**/*.rst",
+        "**/*.txt",
+      )
+    profiles = List("slow")
+  }
+  ["identity-guard"] {
+    check = "dev-profile-identity-guard"
+    profiles = List("slow")
+  }
+  ["merge-conflicts"] {
+    check = "hk util check-merge-conflict --assume-in-merge {{files}}"
+    profiles = List("slow")
+  }
+  ["no-trunk-prettier"] {
+    check = "dev-profile-ban-trunk-prettier"
+    profiles = List("slow")
+  }
+  ["private-keys"] {
+    check = "hk util detect-private-key {{files}}"
+    profiles = List("slow")
+  }
+  ["strict-json"] {
+    check =
+      "status=0\nfor file in {{files}}; do\n  jq empty \"$file\" || { echo \"not strict JSON: $file\" >&2; status=1; }\ndone\nexit $status"
+    glob = List("**/*.json")
+    exclude =
+      List(
+        "**/aube-lock.yaml",
+        "**/pnpm-lock.yaml",
+        "**/package-lock.json",
+        "**/go.sum",
+        "**/bun.lock*",
+        "**/*.lock",
+        "**/tsconfig*.json",
+        "**/jsconfig*.json",
+        "**/.devcontainer/**",
+        "**/.vscode/**",
+        "**/zed/**/*.json",
+      )
+    profiles = List("slow")
+  }
+  ["suppressions"] {
+    check = "dev-profile-suppressions --unpushed"
+    profiles = List("slow")
+  }
+  ["shellcheck"] {
+    check = "shellcheck --severity=warning {{files}}"
+    check_diff = "shellcheck --format=diff {{files}}"
+    profiles = List("slow")
+  }
+  ["yamllint"] {
+    check = "yamllint --strict --config-file \(yamllintConfig) {{files}}"
+    glob = List("**/*.yml", "**/*.yaml")
+    exclude =
+      List(
+        "**/aube-lock.yaml",
+        "**/pnpm-lock.yaml",
+        "**/package-lock.json",
+        "**/go.sum",
+        "**/bun.lock*",
+        "**/*.lock",
+      )
+    profiles = List("slow")
+  }
+}
+
+/// Steps with a profile of their own.
+other: Mapping<String, Config.Step> = new {
+  ["no-commit-to-branch"] {
+    check = "dev-profile-no-commit-to-default-branch"
+    profiles = List("!lint")
+  }
+}

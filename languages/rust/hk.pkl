@@ -1,0 +1,61 @@
+// Rust: clippy, rustfmt, cargo check and cargo-deny.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+import "../common/hk.pkl" as common
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["clippy-fix"] {
+    fix = "dev-profile-clippy-fix {{files}}"
+    glob = List("**/*.rs")
+  }
+  ["rustfmt"] {
+    fix = "dev-profile-rustfmt {{files}}"
+    glob = List("**/*.rs")
+    depends = List("clippy-fix")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["cargo-check"] {
+    check = "cargo check --quiet"
+    fix = "cargo fix --allow-dirty --allow-staged --quiet"
+    glob = List("**/*.rs")
+    profiles = List("slow")
+    env {
+      ["CARGO_TERM_COLOR"] = "{% if color %}always{% else %}never{% endif %}"
+      ["CARGO_BUILD_WARNINGS"] = "deny"
+    }
+  }
+  ["cargo-deny"] {
+    check =
+      "dev-profile-if-installed cargo-deny cargo-deny --locked --workspace --config \(common.denyConfig) check"
+    glob =
+      List(
+        "**/Cargo.toml",
+        "**/Cargo.lock",
+        "**/deny.toml",
+        "**/.deny.toml",
+        "**/deny.exceptions.toml",
+        "**/.deny.exceptions.toml",
+      )
+    profiles = List("slow")
+    dir = "{{workspace}}"
+    workspace_indicator = "Cargo.toml"
+  }
+  ["clippy"] {
+    check =
+      "dev-profile-pushed-diagnostics cargo clippy --quiet --message-format=short :: {{files}}"
+    fix =
+      "cargo clippy --manifest-path {{workspace_indicator}} --fix --allow-dirty --allow-staged --quiet"
+    glob = List("**/*.rs")
+    profiles = List("slow")
+    workspace_indicator = "Cargo.toml"
+    env {
+      ["CARGO_TERM_PROGRESS_WHEN"] = "never"
+    }
+  }
+}

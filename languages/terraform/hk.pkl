@@ -1,0 +1,21 @@
+// Terraform and OpenTofu: tofu fmt.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["tofu-fix"] {
+    fix = "tofu fmt {{files}}"
+    glob = List("**/*.tf", "**/*.tfvars")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["tofu"] {
+    check = "tofu fmt -check {{files}}"
+    glob = List("**/*.tf", "**/*.tfvars")
+    profiles = List("slow")
+  }
+}
