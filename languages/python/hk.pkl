@@ -1,0 +1,31 @@
+// Python: ruff and ty.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["ruff-fix"] {
+    fix =
+      "ruff check --force-exclude --fix-only --unsafe-fixes --extend-select UP,FURB,SIM,PERF,C4,PIE {{files}}"
+  }
+  ["uv-instead-of-python-in-tasks"] {
+    fix = "dev-profile-uv-instead-of-python-in-tasks {{files}}"
+    glob = List("**/mise.toml", "**/.mise.toml", "**/mise-tasks/**", "**/.mise/tasks/**")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["ruff"] {
+    check = "ruff check --force-exclude {{files}}"
+    fix = "ruff check --force-exclude --fix {{files}}"
+    check_diff =
+      "ruff check --force-exclude --diff --exit-non-zero-on-fix {{ files }} && ruff check --force-exclude {{ files }}"
+    profiles = List("slow")
+  }
+  ["ty"] {
+    check = "dev-profile-ty {{files}}"
+    profiles = List("slow")
+  }
+}

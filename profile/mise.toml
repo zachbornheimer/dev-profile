@@ -1,0 +1,22 @@
+# The dev-profile fragment. ~/.config/mise/conf.d/dev-profile links to this folder, so every
+# relative source below resolves inside the checkout, and the links it deploys name the
+# main checkout through the fragment link, never a worktree.
+
+[settings]
+experimental = true
+auto_install = true
+activate_aggressive = true
+not_found_auto_install = true
+not_found_auto_install_registry = true
+idiomatic_version_file_ignore_minimum_versions = true
+idiomatic_version_file_enable_tools = ["go", "node", "uv run python", "npm", "pnpm", "yarn"]
+trusted_config_paths = ["~/Zysys", "~/Developer"]
+
+[settings.status]
+show_deps_stale = false
+
+[dotfiles]
+"~/Developer/Personal/mise.toml" = { source = "../root/mise.toml", mode = "symlink" }
+# hk imports languages/<lang>/hk.pkl relative to config.pkl, so the languages folder is linked beside it.
+"~/.config/hk/config.pkl" = { source = "../hk/hk.pkl", mode = "symlink" }
+"~/.config/hk/languages" = { source = "../languages", mode = "symlink" }

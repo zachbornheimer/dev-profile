@@ -1,0 +1,27 @@
+// Swift: swift-format and swiftlint.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["swift-format"] {
+    fix = "dev-profile-swift-format {{files}}"
+    glob = List("**/*.swift")
+    depends = List("swiftlint-fix")
+  }
+  ["swiftlint-fix"] {
+    fix = "dev-profile-swiftlint-fix {{files}}"
+    glob = List("**/*.swift")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["swiftlint"] {
+    check = "swiftlint lint {{files}}"
+    fix = "swiftlint --fix {{files}}"
+    glob = List("**/*.swift")
+    profiles = List("slow")
+  }
+}

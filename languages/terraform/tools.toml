@@ -1,0 +1,4 @@
+# Terraform through OpenTofu.
+[tools]
+opentofu = "1.13"
+tflint = "0.64.0"

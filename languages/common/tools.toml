@@ -1,0 +1,24 @@
+# Pins every language shares: the hook runner, formatter, secret scanners, git, the worktree
+# workflow, and the linters whose steps live in languages/common/hk.pkl.
+[tools]
+pkl = "0.32.1"
+hk = "2.5.0"
+dprint = "0.64.3"
+worktrunk = "0.80.0"
+"github:rohansx/workz" = "0.11.0"
+# wt-sync is the `worktrunk-sync` crate. Zach's checkout builds it from the graph-dump-parents
+# branch (9 commits ahead of main, no release tags), so the pin is the commit installed on this Mac.
+"cargo:https://github.com/zachbornheimer/worktrunk-sync" = "rev:dd06821976eddeea63a8c441f98f81d3035c1f3f"
+stylua = "2.5.2"
+"npm:@agentclientprotocol/codex-acp" = "2.1.1"
+"npm:@agentclientprotocol/claude-agent-acp" = "0.88.0"
+"aqua:rhysd/actionlint" = "1.7.12"
+pinact = "5.0.0"
+zizmor = "1.30.1"
+"npm:markdownlint-cli" = "0.49.1"
+"pypi:yamllint" = "1.38.0"
+betterleaks = "1.9.0"
+"conda:git" = "2.56.0"
+"aqua:gitleaks/gitleaks" = "8.30.1"
+jq = "1.8.2"
+shellcheck = "0.11.0"

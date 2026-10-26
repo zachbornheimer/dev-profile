@@ -1,0 +1,26 @@
+// PHP: rector, phpcbf or php-cs-fixer through the profile wrappers, php lint.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["php-fmt"] {
+    fix = "dev-profile-php-fmt {{files}}"
+    glob = List("**/*.php")
+    depends = List("rector")
+  }
+  ["rector"] {
+    fix = "dev-profile-rector-fix {{files}}"
+    glob = List("**/*.php")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["php-lint"] {
+    check = "dev-profile-php-lint {{files}}"
+    glob = List("**/*.php")
+    profiles = List("slow")
+  }
+}

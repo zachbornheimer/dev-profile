@@ -1,0 +1,21 @@
+// Perl: perltidy and perlcritic through the profile wrappers.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["perltidy"] {
+    fix = "dev-profile-perltidy-fix {{files}}"
+    glob = List("**/*.pl", "**/*.pm", "**/*.t")
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["perlcritic"] {
+    check = "dev-profile-perlcritic {{files}}"
+    glob = List("**/*.pl", "**/*.pm", "**/*.t")
+    profiles = List("slow")
+  }
+}

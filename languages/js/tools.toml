@@ -1,0 +1,6 @@
+# JavaScript and TypeScript: Node, the aube package manager, and the linters.
+[tools]
+node = "24"
+aube = "2.7.0"
+"npm:oxlint" = "1.87.0"
+"npm:stylelint" = "17.16.0"

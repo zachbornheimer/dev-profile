@@ -1,0 +1,52 @@
+// JavaScript and TypeScript: oxlint, plus stylelint for CSS.
+// The root hk/hk.pkl imports this module; config paths come from ../common/hk.pkl.
+
+import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pkl"
+
+/// Fixers: they rewrite files on commit and run in `hk fix`.
+steps: Mapping<String, Config.Step> = new {
+  ["stylelint"] {
+    fix = "dev-profile-stylelint-fix {{files}}"
+    glob = List("**/*.css", "**/*.scss", "**/*.sass")
+  }
+  ["oxlint-fix"] {
+    fix = "dev-profile-oxlint-fix {{files}}"
+    glob =
+      List(
+        "**/*.js",
+        "**/*.mjs",
+        "**/*.cjs",
+        "**/*.ts",
+        "**/*.mts",
+        "**/*.cts",
+        "**/*.jsx",
+        "**/*.tsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.astro",
+      )
+  }
+}
+
+/// Checks the `slow` profile enables. The pre-push hook runs them without the profile.
+slow: Mapping<String, Config.Step> = new {
+  ["oxlint"] {
+    check = "oxlint {{files}}"
+    fix = "dev-profile-oxlint-fix {{files}}"
+    glob =
+      List(
+        "**/*.js",
+        "**/*.mjs",
+        "**/*.cjs",
+        "**/*.ts",
+        "**/*.mts",
+        "**/*.cts",
+        "**/*.jsx",
+        "**/*.tsx",
+        "**/*.vue",
+        "**/*.svelte",
+        "**/*.astro",
+      )
+    profiles = List("slow")
+  }
+}

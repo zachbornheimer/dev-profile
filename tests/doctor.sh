@@ -16,5 +16,10 @@ bash "$root/tests/output-fixture.sh" >/dev/null || fail "output fixture"
 for f in "$root"/bin/*; do
 	bash -n "$f" || fail "bin/${f##*/}"
 done
-[ -f "$root/config/personal-overlay.toml" ] || fail config/personal-overlay.toml
+for f in profile/mise.toml root/mise.toml config/gitleaks.toml; do
+	[ -f "$root/$f" ] || fail "$f"
+done
+for lang in common docker go js perl php python rust swift terraform; do
+	[ -f "$root/languages/$lang/tools.toml" ] || fail "languages/$lang/tools.toml"
+done
 echo "ok"
