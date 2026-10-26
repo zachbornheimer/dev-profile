@@ -18,7 +18,7 @@ Losing the Mac should mean: install Homebrew and mise, run one bootstrap, and bo
 - A fresh Mac clones the dotfiles repo, links its fragment, and runs `mise bootstrap`. The dotfiles config declares the dev-profile clone in `[bootstrap.repos]`. `mise bootstrap --adopt` waits for the sync work: without a `.mise-history` marker it treats a repo as a global-config repo and clones it into `~/.config/mise`.
 - No editorconfig anywhere. Both live files (`~/.editorconfig`, `~/Developer/Personal/.editorconfig`) and their sources are removed.
 - Every path in config is the fixed main checkout (`~/Developer/Personal/dev-profile`), never a worktree. A test fails if any deployed path contains `.worktrees`.
-- Tools get configs passed explicitly (`--config`, `GITLEAKS_CONFIG`); nothing relies on a tool searching parent folders.
+- Tools get configs passed explicitly: the repo's own config wins, the profile's is the fallback. Nothing relies on a tool searching parent folders.
 
 ## Dev profile: in (obvious)
 

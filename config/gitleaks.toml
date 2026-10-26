@@ -1,4 +1,5 @@
-# gitleaks and betterleaks read this file through --config and GITLEAKS_CONFIG.
+# The profile's fallback config: the hook steps pass it with --config when a repo has no
+# .gitleaks.toml of its own (see bin/dev-profile-config).
 # It keeps the tools' default rules; add repo-independent allowlists here.
 title = "dev-profile"
 

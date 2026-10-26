@@ -13,8 +13,9 @@ fail() {
 	exit 1
 }
 
-# Resolve hk before HOME changes. Without one on PATH, mise installs it into the scratch dirs.
-hk_bin="$(command -v hk || true)"
+# Resolve the tools before HOME changes: a scratch HOME has no installs of its own.
+hk_bin="$(command -v hk || mise which hk 2>/dev/null || true)"
+betterleaks_bin="$(command -v betterleaks || mise which betterleaks 2>/dev/null || true)"
 
 export HOME="$scratch/home"
 export XDG_CONFIG_HOME="$HOME/.config"
@@ -23,6 +24,8 @@ export XDG_CACHE_HOME="$HOME/.cache"
 export MISE_DATA_DIR="$scratch/mise-data"
 export MISE_STATE_DIR="$scratch/mise-state"
 export MISE_CACHE_DIR="$scratch/mise-cache"
+# `go = "1.27"` resolves against the network; the 3s default times out on a slow link.
+export MISE_FETCH_REMOTE_VERSIONS_TIMEOUT=30s
 unset MISE_GLOBAL_CONFIG_FILE MISE_TRUSTED_CONFIG_PATHS HK_CONFIG_DIR HK_FILE GITLEAKS_CONFIG
 
 [ "$HOME" != "$live_home" ] || fail "scratch HOME is the live HOME"
@@ -76,9 +79,8 @@ done
 env_out="$(mise env --dotenv 2>&1)" || fail "mise env exited nonzero under Personal: $env_out"
 hk_config_dir="$(sed -n 's/^HK_CONFIG_DIR=//p' <<<"$env_out" | tr -d "'\"")"
 [ "$hk_config_dir" = "$HOME/.config/hk" ] || fail "HK_CONFIG_DIR is '$hk_config_dir' under Personal, expected $HOME/.config/hk"
-gitleaks_config="$(sed -n 's/^GITLEAKS_CONFIG=//p' <<<"$env_out" | tr -d "'\"")"
-[ "$gitleaks_config" = "$dev_profile/config/gitleaks.toml" ] || fail "GITLEAKS_CONFIG is '$gitleaks_config' under Personal"
-[ -f "$gitleaks_config" ] || fail "GITLEAKS_CONFIG names a missing file: $gitleaks_config"
+# GITLEAKS_CONFIG would override a repo's own .gitleaks.toml, so the code root must not set it.
+! grep -q "^GITLEAKS_CONFIG=" <<<"$env_out" || fail "GITLEAKS_CONFIG is set under Personal; a repo's own .gitleaks.toml would lose"
 
 # The deployed hk config validates, with no step that does nothing.
 if [ -n "$hk_bin" ]; then
@@ -91,6 +93,29 @@ $validate_out"
 ! grep -qi "does nothing" <<<"$validate_out" || fail "hk validate warns that a step does nothing:
 $validate_out"
 
+# A repo's own config wins: the same canary is a leak under the profile's gitleaks config and
+# not one once the repo's own .gitleaks.toml allowlists it. The canary is assembled here so no
+# scan of this script finds it.
+[ -n "$hk_bin" ] && [ -n "$betterleaks_bin" ] || fail "hk and betterleaks must be installed for the config-precedence case"
+canary="ghp_""aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0eF3hJ6"
+repo="$HOME/Developer/Personal/canary-repo"
+mkdir -p "$repo"
+git -C "$repo" init -q
+printf 'token = "%s"\n' "$canary" >"$repo/leak.txt"
+git -C "$repo" add leak.txt
+scan() (cd "$repo" && PATH="$dev_profile/bin:$(dirname "$betterleaks_bin"):$(dirname "$hk_bin"):$PATH" \
+HK_FILE="$hk_config_dir/config.pkl" hk check --slow --all -S betterleaks)
+if scan >"$scratch/control.out" 2>&1; then
+	cat "$scratch/control.out" >&2
+	fail "control: the profile's gitleaks config did not flag the canary"
+fi
+printf "[extend]\nuseDefault = true\n\n[allowlist]\nregexes = ['''%s''']\n" "$canary" >"$repo/.gitleaks.toml"
+git -C "$repo" add .gitleaks.toml
+scan >"$scratch/repo-config.out" 2>&1 || {
+	cat "$scratch/repo-config.out" >&2
+	fail "the repo's own .gitleaks.toml did not win over the profile's config"
+}
+
 # Outside ~/Developer/Personal: no profile task, no hook env.
 cd "$HOME/elsewhere"
 tasks="$(mise tasks ls 2>&1)" || fail "mise tasks ls exited nonzero outside Personal: $tasks"
@@ -99,5 +124,12 @@ $tasks"
 env_out="$(mise env --dotenv 2>&1)" || fail "mise env exited nonzero outside Personal: $env_out"
 ! grep -q "^HK_CONFIG_DIR=" <<<"$env_out" || fail "HK_CONFIG_DIR reaches $HOME/elsewhere"
 ! grep -q "^GITLEAKS_CONFIG=" <<<"$env_out" || fail "GITLEAKS_CONFIG reaches $HOME/elsewhere"
+
+# The worktree tools are global: they resolve here too.
+tools="$(mise ls 2>&1)" || fail "mise ls exited nonzero outside Personal: $tools"
+for tool in worktrunk github:rohansx/workz cargo:https://github.com/zachbornheimer/worktrunk-sync; do
+	awk -v tool="$tool" '$1 == tool { found = 1 } END { exit !found }' <<<"$tools" || fail "$tool is not pinned outside Personal:
+$tools"
+done
 
 echo "ok"

@@ -9,15 +9,32 @@ import "package://github.com/jdx/hk/releases/download/v2.5.0/hk@2.5.0#/Config.pk
 /// The main checkout. The shell expands $HOME when hk runs a step, so no path here names a worktree.
 profileDir = "$HOME/Developer/Personal/dev-profile"
 
-/// A config file under the profile's config/ folder, quoted for the shell.
-function profileConfig(file: String): String = "\"\(profileDir)/config/\(file)\""
+/// The config a tool reads: the repo's own file when it has one, else the profile's.
+/// `names` are the file names a repo may use; the shell runs dev-profile-config when the step starts.
+function configFor(names: List<String>, profileFile: String): String =
+  "\"$(dev-profile-config \(names.join(" ")) -- \(profileDir)/config/\(profileFile))\""
 
-dprintConfig = profileConfig("dprint.jsonc")
-golangciConfig = profileConfig("golangci.yml")
-markdownlintConfig = profileConfig("markdownlintrc.json")
-yamllintConfig = profileConfig("yamllint.yaml")
-gitleaksConfig = profileConfig("gitleaks.toml")
-denyConfig = profileConfig("deny.toml")
+dprintConfig =
+  configFor(List("dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc"), "dprint.jsonc")
+golangciConfig =
+  configFor(
+    List(".golangci.yml", ".golangci.yaml", ".golangci.toml", ".golangci.json"),
+    "golangci.yml",
+  )
+markdownlintConfig =
+  configFor(
+    List(
+      ".markdownlint.json",
+      ".markdownlint.jsonc",
+      ".markdownlint.yaml",
+      ".markdownlint.yml",
+      ".markdownlintrc",
+    ),
+    "markdownlintrc.json",
+  )
+yamllintConfig = configFor(List(".yamllint", ".yamllint.yaml", ".yamllint.yml"), "yamllint.yaml")
+gitleaksConfig = configFor(List(".gitleaks.toml", ".betterleaks.toml"), "gitleaks.toml")
+denyConfig = configFor(List("deny.toml", ".deny.toml"), "deny.toml")
 
 /// The formatter that runs after every fixer: dprint waits for each step in `after`.
 function dprint(after: List<String>): Config.Step = new {

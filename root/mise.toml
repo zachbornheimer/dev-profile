@@ -18,8 +18,9 @@ include = [
 [env]
 DEV_PROFILE = "personal"
 # hk reads its user config from this folder; the deployed link is config.pkl.
+# No GITLEAKS_CONFIG: it would override a repo's own .gitleaks.toml. The hook steps pick the
+# repo's config, else the profile's, through dev-profile-config.
 HK_CONFIG_DIR = "{{env.HOME}}/.config/hk"
-GITLEAKS_CONFIG = "{{env.HOME}}/Developer/Personal/dev-profile/config/gitleaks.toml"
 
 [env._]
 path = ["~/.local/share/dev-profile/bin"]

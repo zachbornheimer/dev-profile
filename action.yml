@@ -18,8 +18,9 @@ runs:
         install: false
         cache: false
 
-    # Pins are committed. There is no generate step. The profile folder carries the mise
-    # settings; each language's pins come in through one include file.
+    # Pins are committed. There is no generate step. The action installs the language pins only:
+    # the generated file includes each languages/*/tools.toml and copies the profile's mise
+    # settings, and leaves out profile/mise.toml's [tools] (worktrunk, workz, wt-sync) and [dotfiles].
     - name: Link the profile pins
       id: render
       shell: bash
@@ -30,14 +31,14 @@ runs:
         set -euo pipefail
         conf="${HOME}/.config/mise/conf.d"
         mkdir -p "${conf}"
-        ln -sfn "${ACTION_PATH}/profile" "${conf}/dev-profile"
-        pins="${conf}/dev-profile-pins.toml"
+        pins="${conf}/dev-profile.toml"
         {
           echo 'include = ['
           for tools in "${ACTION_PATH}"/languages/*/tools.toml; do
             printf '  "%s",\n' "${tools}"
           done
           echo ']'
+          awk '/^\[/ { on = ($0 ~ /^\[settings/) } on' "${ACTION_PATH}/profile/mise.toml"
         } >"${pins}"
         echo "key=dev-profile-${RUNNER_OS}-${RUNNER_ARCH}-$(cat "${ACTION_PATH}"/languages/*/tools.toml | shasum -a 256 | cut -c1-16)" >>"${GITHUB_OUTPUT}"
 
