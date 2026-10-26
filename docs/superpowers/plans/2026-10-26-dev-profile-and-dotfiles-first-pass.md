@@ -1,0 +1,138 @@
+# Dev profile and dotfiles first pass Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Split the mixed `dev-profile` repo into a public dev profile and a private dotfiles repo, each installed by mise through a `~/.config/mise/conf.d` folder fragment, covering only the obvious items.
+
+**Architecture:** `dev-profile` keeps everything that changes how Zach develops and installs through `conf.d/dev-profile` → `dev-profile/profile/`. The existing private repo `~/Developer/Personal/dotfiles` (today a chezmoi source) is rebuilt as the mise dotfiles repo and installed through `conf.d/dotfiles`. A fresh Mac runs: clone dotfiles, link its fragment, `mise bootstrap`. That bootstrap clones `dev-profile` via `[bootstrap.repos]`. (`mise bootstrap --adopt` is not used in the first pass: without a `.mise-history` marker it treats a repo as a global-config repo and clones it into `~/.config/mise`. It belongs with the sync work in the second pass.) `~/.agents` becomes a real directory whose children are deployed by both fragments with `symlink-each`. Online skills install from source and are pinned in `.skill-lock.json`.
+
+**Tech Stack:** mise 2026.10.19 (`[dotfiles]`, `[bootstrap.*]`, `include`, `task_config.includes`), hk 2.5.0 (Pkl), bash test scripts, git.
+
+**Spec:** `docs/superpowers/specs/2026-10-26-dev-profile-and-dotfiles-design.md`
+
+## Global Constraints
+
+- Every deployed path and every config path names the main checkout `~/Developer/Personal/dev-profile` or `~/Developer/Personal/dotfiles`, never a worktree. Any path containing `.worktrees` is a test failure.
+- Tools receive configs explicitly (`--config`, `GITLEAKS_CONFIG`, `HK_CONFIG_DIR`); nothing depends on parent-folder search.
+- `include` carries tool pins only. Tasks live in the root config or in file tasks loaded by `task_config.includes`.
+- No secret, SSH config, `known_hosts`, agent state, transcript, or test fixture with real paths enters either repo. Secrets come from 1Password at use time.
+- Third-party skill folders and vendored files are excluded from every fixer and formatter.
+- The live Mac changes only in Task 7, after a timestamped backup under `~/.local/state/dev-profile/backups/`.
+- Tasks 1-6 commit only to feature branches: `feat/split-first-pass` in dev-profile and `feat/mise-dotfiles` in dotfiles. Neither `main` changes before Task 7, because every live link on this Mac points at the two main checkouts. Task 7 merges both branches and applies both fragments in one step, after the backup.
+- Every command runs through `run_command`. Commits are conventional; stage by path, never `-A`.
+
+## Review Focus
+
+1. A fresh Mac after cloning dotfiles and before `mise bootstrap` clones dev-profile: the dangling `conf.d/dev-profile` link must not break mise commands (Task 1 pins this).
+2. A worktree checkout of either repo running `mise dot apply`: live links must still point at the main checkout (Task 2 test).
+3. A repo outside `~/Developer/Personal`: no profile tasks, hooks, or env reach it (Task 3 test).
+4. A personal file left in `dev-profile` after the split: the public repo must hold none (Task 5 test).
+5. A skill reinstall over a locally edited folder: reinstall only folders whose tree hash equals upstream (Task 6 test). An untracked file left in the public repo's working tree counts as a leak (Task 5 test).
+
+---
+
+### Task 1: Prove the fragment mechanism in a scratch home
+
+**Files:**
+
+- Create: `tests/conf-d-fragment.sh`
+
+**Interfaces:**
+
+- Produces: the facts later tasks rely on: deploy entries in a symlinked folder fragment resolve relative sources inside the checkout; behavior when the fragment link dangles.
+
+- [ ] **Step 1: Write the test.** In a `mktemp -d` HOME with `XDG_CONFIG_HOME`, `MISE_DATA_DIR`, `MISE_STATE_DIR` isolated: create a fake checkout with `profile/mise.toml` declaring `"~/.probe" = { source = "../files/probe", mode = "symlink" }`, link it as `~/.config/mise/conf.d/dev-profile`, run `mise dot apply --yes`. Assert `readlink ~/.probe` ends in `files/probe`. Then point the link at a missing path and assert `mise --version` and `mise ls` still exit 0.
+- [ ] **Step 2: Run `bash tests/conf-d-fragment.sh`.** Expected: PASS, or a recorded failure that changes the layout (if `../` sources fail, deployed trees move under `profile/`).
+- [ ] **Step 3: Commit** `test(profile): prove conf.d folder fragment deploys`.
+
+### Task 2: Dev profile layout: code-root config, languages, hooks
+
+**Files:**
+
+- Create: `profile/mise.toml`, `root/mise.toml`, `languages/<lang>/tools.toml` and `languages/<lang>/hk.pkl` for common, go, python, js, rust, docker, terraform, php, swift, perl; `languages/<lang>/tasks/*` file tasks where a language needs its own.
+- Modify: `hk/hk.pkl` (becomes the root that imports `languages/*/hk.pkl`), `config/tools.toml` (removed; pins move into `languages/`).
+- Test: `tests/profile-layout.sh`, `tests/no-worktree-paths.sh`
+
+**Interfaces:**
+
+- Produces: `root/mise.toml` linked to `~/Developer/Personal/mise.toml`, with `include = ["~/Developer/Personal/dev-profile/languages/<lang>/tools.toml", …]`, `[env] HK_CONFIG_DIR`, `GITLEAKS_CONFIG`, and the `profile:{setup,fmt,lint,test,build,scan,doctor,ci}` tasks.
+
+- [ ] **Step 1: Write `tests/profile-layout.sh`.** In a scratch HOME with this checkout linked as the fragment and a sample repo under `$HOME/Developer/Personal/sample`: assert `mise tasks ls` lists all eight `profile:*` tasks; `mise ls` shows the go, hk, dprint and gitleaks pins; `HK_FILE=$HK_CONFIG_DIR/config.pkl hk validate` exits 0 with no "does nothing" warning. In `$HOME/elsewhere`: assert no `profile:*` task and no `HK_CONFIG_DIR`.
+- [ ] **Step 2: Write `tests/no-worktree-paths.sh`.** Fails if any file under `profile/`, `root/`, `languages/`, `hk/` contains `.worktrees`.
+- [ ] **Step 3: Run both; expect FAIL.**
+- [ ] **Step 4: Build the layout.** Move pins from `config/tools.toml` into `languages/*/tools.toml` (drop Ruby, .NET, protobuf, kube-linter, kubeconform). Split `hk/hk.pkl` steps by language into `languages/*/hk.pkl`; every step passes its config path explicitly. `profile/mise.toml` holds only `[dotfiles]` entries for the dev pieces below.
+- [ ] **Step 5: Run both tests; expect PASS. Run `bash tests/doctor.sh`.**
+- [ ] **Step 6: Commit** `feat(profile): code-root config, per-language pins and hooks`.
+
+### Task 3: Dev profile deploys the dev environment
+
+**Files:**
+
+- Modify: `profile/mise.toml`
+- Create: `gitconfig` (hook keys only), `nvim/conform.lua` (moved), `shell/wt.zsh` (the `wt switch` cd hook only)
+- Test: `tests/profile-deploy.sh`
+
+**Interfaces:**
+
+- Consumes: Task 2 `root/mise.toml`.
+- Produces: links for `~/Developer/Personal/mise.toml`, `~/.config/hk/config.pkl`, `~/.config/worktrunk/config.toml`, `~/.config/nvim/lua/zach/plugins/coding/conform.lua`, `~/.local/share/dev-profile/wt.zsh`, `~/.config/git/dev-profile.gitconfig`; `symlink-each` entries under `~/.agents` for the coding rules, enforcement hooks, and the five workflow skills; `[bootstrap.packages] "brew:portless"`; pins for worktrunk, wt-sync, workz. Removes the old single-file `~/.config/mise/conf.d/dev-profile.toml` entry, whose source `config/tools.toml` Task 2 deletes.
+
+- [ ] **Step 1: Write `tests/profile-deploy.sh`.** Scratch HOME, fragment linked, `mise dot apply --yes`; assert every link above resolves into the main checkout path; assert `git -C $HOME/Developer/Personal/sample config --get hook.hk-pre-commit.command` is set and `git -C $HOME/elsewhere config --get hook.hk-pre-commit.command` is empty.
+- [ ] **Step 2: Run; expect FAIL.**
+- [ ] **Step 3: Add the entries; make `gitconfig` hold only `hook.*` keys.**
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Commit** `feat(profile): deploy worktree workflow, conform and hook keys`.
+
+### Task 4: Dotfiles repo on mise
+
+**Files (in `~/Developer/Personal/dotfiles`, new branch via `wt switch --create mise-dotfiles`):**
+
+- Create: `mise.toml` (fragment root), `[bootstrap.repos]` for `dev-profile`, `[bootstrap.packages]` from the non-dev Brewfile, `[bootstrap.macos.launchd.agents]` for each LaunchAgent, `[dotfiles]` for shell, nvim (minus conform), kitty, app configs, home rc files, and `symlink-each` entries under `~/.agents` for personal agent setup and skills.
+- Create: `agents/` holding the personal agent tree moved from `dev-profile/agents/`, including `available-skills/` (all skills except the five dev workflow skills) and `.skill-lock.json`. Agent state stays out (gitignored).
+- Delete: chezmoi source layout once every entry has a mise equivalent.
+- Test: `tests/bootstrap.sh`
+
+**Interfaces:**
+
+- Consumes: Task 3 link targets (dotfiles must not declare any of them).
+- Produces: `conf.d/dotfiles` fragment; clone + link + `mise bootstrap` restores this Mac.
+
+- [ ] **Step 1: Write `tests/bootstrap.sh`.** Scratch HOME; clone the dotfiles branch to `$HOME/Developer/Personal/dotfiles`, link it as `~/.config/mise/conf.d/dotfiles`, run `mise bootstrap --yes`; assert `~/.zshrc`, `~/.gitconfig`, `~/.config/kitty`, `~/.config/zed` resolve into the dotfiles checkout; assert `~/Developer/Personal/dev-profile` was cloned; assert `~/.agents` is a real directory and `~/.agents/available-skills/mise` resolves into dev-profile while `~/.agents/available-skills/atask` resolves into dotfiles; assert `~/.gitconfig` includes `~/.config/git/dev-profile.gitconfig` for `gitdir:~/Developer/Personal/`; assert no target is declared by both fragments.
+- [ ] **Step 2: Run; expect FAIL.**
+- [ ] **Step 3: Build the config; move files from `dev-profile` `home/`, `apps/`, `kitty/`, `vim/`, `nvim/` (minus conform), `shell/zsh` (minus `wt.zsh`), personal `bin/` scripts, the personal `agents/` tree with `.skill-lock.json`, and the LaunchAgent plists from the chezmoi tree.**
+- [ ] **Step 4: Run; expect PASS. Run `gitleaks git` on the branch; expect no findings.**
+- [ ] **Step 5: Commit** `feat(dotfiles): restore this Mac with clone, link and mise bootstrap`.
+
+### Task 5: Remove personal files from the public repo
+
+**Files:**
+
+- Delete from `dev-profile`: `home/`, `apps/`, `kitty/`, `vim/`, `more/`, `config/editorconfig` and its `[dotfiles]` entries, personal `agents/` content (keep coding rules, enforcement hooks, `mise`, `worktrunk-index`, `prune-repo-devops`, `testing-practices`, `code-construction`).
+- Modify: `.gitignore`, `README.md`.
+- Test: `tests/public-only.sh`
+
+- [ ] **Step 1: Write `tests/public-only.sh`.** Fails if any file exists in the working tree, tracked or untracked (`git ls-files` plus `git ls-files --others`), under `home/`, `apps/`, `kitty/`, `vim/`, `more/`, `agents/hooks/state/`, or is a skill outside the keep list; runs `gitleaks dir .` and `betterleaks` and fails on any finding.
+- [ ] **Step 2: Run; expect FAIL.**
+- [ ] **Step 3: Delete; update README to describe the two repos and the bootstrap order.**
+- [ ] **Step 4: Run; expect PASS. Run Tasks 1-3 tests again.**
+- [ ] **Step 5: Commit** `refactor(profile): keep only the dev environment`.
+
+### Task 6: Skills from source
+
+**Files:**
+
+- Modify: `agents/available-skills/.skill-lock.json` in the dotfiles checkout (moved there by Task 4). This task works on the checkout only; the live `~/.agents` changes in Task 7.
+- Test: `tests/skills-pinned.sh`
+
+- [ ] **Step 1: Write `tests/skills-pinned.sh`.** Asserts the lock lists `frontend-design`, `theme-factory`, `xlsx`, `mastra-factory` and the 11 trailofbits skills; asserts each folder's git tree hash equals its `skillFolderHash`; asserts no lock entry's source is a temp path. claude-seo is out of scope (second pass).
+- [ ] **Step 2: Run; expect FAIL.**
+- [ ] **Step 3: Install the four from source with the skills installer, only where the current folder's tree hash equals upstream; remove the `clarify-unknown-tool` lock entry. Do not touch any `seo*` folder.**
+- [ ] **Step 4: Run; expect PASS.**
+- [ ] **Step 5: Commit** `feat(skills): install online skills from source`.
+
+### Task 7: Live cutover on this Mac
+
+- [ ] **Step 1: Back up** to `~/.local/state/dev-profile/backups/split-<timestamp>/`: every live target of both fragments, plus everything Step 2 removes or replaces: `~/.editorconfig`, `~/Developer/Personal/.editorconfig`, `~/.config/mise/conf.d/dev-profile.toml`, `~/.config/mise/config.toml` (contents, not just the link), and the `~/.agents` link target. Write a manifest of the backed-up paths; verify every path in it exists in the backup before Step 2 runs.
+- [ ] **Step 2: Link** `~/.config/mise/conf.d/dev-profile` and `conf.d/dotfiles`; remove the old single-file `~/.config/mise/conf.d/dev-profile.toml`; remove `~/.editorconfig` and `~/Developer/Personal/.editorconfig`; restore `~/.config/mise/config.toml` to a plain machine-only file; replace the `~/.agents` symlink with a real directory (keeping `hooks/state/`); run `mise dot apply --yes`.
+- [ ] **Step 3: Verify.** `mise dot status` shows every entry applied; `zsh -ic exit` prints nothing; `hk validate` passes in a repo under `~/Developer/Personal`; `readlink` of every target contains no `.worktrees`; `~/.config/opencode/service.json` and `~/.agents/hooks/state/completion-gate-judgments.jsonl` still exist.
+- [ ] **Step 4: Open the dev-profile PR** from a new branch (after merging `origin/main`'s two commits), per the 2026-10-26 decision.

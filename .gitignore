@@ -35,6 +35,8 @@
 !/docs/
 !/docs/design/
 !/docs/design/*
+!/docs/superpowers/
+!/docs/superpowers/**
 !/hk/
 !/hk/*
 !/config/
