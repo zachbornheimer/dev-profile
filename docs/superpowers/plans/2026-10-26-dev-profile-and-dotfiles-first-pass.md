@@ -109,13 +109,14 @@
 
 **Files:**
 
+- Move dev-tool configs out of `apps/` before deleting it: `apps/php-cs-fixer`, `apps/ast-grep` and `apps/agent-hooks` go to `config/<name>/`, deployed from `profile/mise.toml` to `~/.config/<name>`, plus every `apps/` or `home/` item Task 4's report classifies as "dev". Formatter, linter and dev-tool configs are dev environment (Zach, 2026-10-26).
 - Delete from `dev-profile`: `home/`, `apps/`, `kitty/`, `vim/`, `more/`, `config/editorconfig` and its `[dotfiles]` entries, personal `agents/` content (keep coding rules, enforcement hooks, `mise`, `worktrunk-index`, `prune-repo-devops`, `testing-practices`, `code-construction`). Untrack `agents/.DS_Store`.
 - Retire `config/mise.toml`: move the lint-config links (`~/.config/dprint/dprint.jsonc`, `~/.config/yamllint/config`, `~/.markdownlintrc`, `~/Developer/Personal/{dprint.jsonc,.golangci.yml,deny.toml}`) into `profile/mise.toml`; give each remaining piece (the `colima`/`gofumpt` pins, `shims.exclude` for the git fork-loop, `~/.agents/bin` on PATH, `learn:doctor`, the launchd agent) a home in `profile/mise.toml` or the dotfiles fragment, and list where each went in the commit body.
-- `agents/rules/` came from `~/.claude/rules` and names SAH, Zysys and `ZYSYS::ZyINS`; ask Zach whether to scrub those before the repo is public.
+- `agents/rules/` came from `~/.claude/rules` and names SAH, Zysys and `ZYSYS::ZyINS`. Replace those with generic examples (Decision 7, 2026-10-26); `tests/public-only.sh` fails on `SAH`, `Zysys`, `ZyINS` or `Software-Automation-Holdings` anywhere in the tracked tree outside `docs/superpowers/`.
 - Modify: `.gitignore`, `README.md`.
 - Test: `tests/public-only.sh`
 
-- [ ] **Step 1: Write `tests/public-only.sh`.** Fails if any file exists in the working tree, tracked or untracked (`git ls-files` plus `git ls-files --others`), under `home/`, `apps/`, `kitty/`, `vim/`, `more/`, `agents/hooks/state/`, or is a skill outside the keep list; fails if `git ls-files` contains any `.DS_Store`; runs `gitleaks dir .` and `betterleaks` and fails on any finding.
+- [ ] **Step 1: Write `tests/public-only.sh`.** Fails if any file exists in the working tree, tracked or untracked (`git ls-files` plus `git ls-files --others`), under `home/`, `apps/`, `kitty/`, `vim/`, `more/`, `agents/hooks/state/`, or is a skill outside the keep list; fails if `config/php-cs-fixer`, `config/ast-grep` or `config/agent-hooks` is missing; fails if `git ls-files` contains any `.DS_Store`; fails on the employer names above; runs `gitleaks dir .` and `betterleaks` and fails on any finding.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Delete; update README to describe the two repos and the bootstrap order.**
 - [ ] **Step 4: Run; expect PASS. Run Tasks 1-3 tests again.**
