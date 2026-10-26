@@ -45,7 +45,7 @@ $(head -5 <<<"$found")"
 # lib/ and their tests) and the five workflow skills, and nothing else.
 keep_skills="mise worktrunk-index prune-repo-devops testing-practices code-construction"
 keep_hook_files="search-scope-guard.py worktree-lifecycle-guard.py post-edit-lint.py wt-post-checkout"
-keep_test_files="conftest.py hook_harness.py test_search_scope_guard.py test_worktree_lifecycle_guard.py test_post_edit_lint.py"
+keep_test_files="conftest.py hook_harness.py test_search_scope_guard.py test_run_command_tool_name.py test_worktree_lifecycle_guard.py test_post_edit_lint.py"
 while IFS= read -r f; do
 	[ -n "$f" ] || continue
 	rel="${f#agents/}"
