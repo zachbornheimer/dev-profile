@@ -72,20 +72,26 @@ command = ["/Users/zbornheimer/.agents/hooks/aoe-status.sh running"]
 timeout = "2s"
 matcher = "AskUserQuestion"
 
-# Semgrep Guardian scans each file a Codex apply_patch writes and hands the
-# findings back as PostToolUse feedback. Claude Code runs Guardian through its
-# own semgrep plugin and omp through ~/.omp/agent/extensions/semgrep-guardian.ts;
+# Semgrep Guardian scans each file a Codex edit writes and hands the findings
+# back as PostToolUse feedback. Claude Code runs Guardian through its own
+# semgrep plugin and omp through ~/.omp/agent/extensions/semgrep-guardian.ts;
 # omp reaches this catalog as `claude`, so `agents` must stay codex-only or both
 # would scan twice. Guardian ships inside the Claude plugin, so the launcher is
 # resolved from the newest plugin cache directory.
+#
+# This machine's Codex model catalog turns apply_patch off, so Codex edits go
+# through the capability MCP tools. Guardian only reads Claude's `Write` (with
+# `file_path`) and Codex's `apply_patch` (with `command`), so jq rewrites each
+# MCP payload into one of those: tools that take a `path` become `Write`, and
+# edit_patch's `input` patch document becomes `apply_patch`.
 [[hooks]]
 name = "posttooluse-semgrep-guardian-codex"
 events = ["tool.after"]
 agents = ["codex"]
-matcher = "apply_patch"
+matcher = "apply_patch|mcp__capability__agentmux_capability_write|mcp__capability__agentmux_capability_edit|mcp__capability__agentmux_capability_edit_replace|mcp__capability__agentmux_capability_edit_patch"
 timeout = "60s"
 command = [
-  "root=$(ls -td \"$HOME\"/.claude/plugins/cache/claude-plugins-official/semgrep/*/ 2>/dev/null | head -1); [ -n \"$root\" ] || exit 0; CLAUDE_PLUGIN_ROOT=\"${root%/}\" CLAUDE_PLUGIN_DATA=\"$HOME/.claude/plugins/data/semgrep-claude-plugins-official\" exec \"${root}scripts/hook\" auto PostToolUse",
+  '''root=$(ls -td "$HOME"/.claude/plugins/cache/claude-plugins-official/semgrep/*/ 2>/dev/null | head -1); [ -n "$root" ] || exit 0; command -v jq >/dev/null || exit 0; jq -c 'if (.tool_input.path|type)=="string" then .tool_name="Write" | .tool_input.file_path=.tool_input.path elif .tool_name!="apply_patch" and (.tool_input.input|type)=="string" then .tool_name="apply_patch" | .tool_input={command:.tool_input.input} else . end' | CLAUDE_PLUGIN_ROOT="${root%/}" CLAUDE_PLUGIN_DATA="$HOME/.claude/plugins/data/semgrep-claude-plugins-official" exec "${root}scripts/hook" auto PostToolUse''',
 ]
 
 [[hooks]]
