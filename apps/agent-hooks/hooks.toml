@@ -532,45 +532,9 @@ timeout = "5s"
 matcher = "Bash|sh|zsh|exec|shell|terminal|run_terminal_command"
 
 [[hooks]]
-name = "missing-tool-discovery"
-description = "Auto-inject ToolSearch when a tool is denied or unavailable"
-events = ["tool.denied", "tool.after"]
-script = "~/.agents/hooks/missing-tool-discovery.py"
-priority = 10
-enabled = true
-
-[[hooks]]
-name = "escalation-budget"
-description = "Prevent repeated user escalation without research"
-events = ["tool.after"]
-script = "~/.agents/hooks/escalation-budget.py"
-priority = 20
-enabled = true
-filter = "ask|decision"
-
-[[hooks]]
-name = "grep-binary-detect"
-description = "Detect binary/encrypted content in Grep results and warn agent"
-events = ["tool.after"]
-script = "~/.agents/hooks/grep-binary-detect.py"
-timeout = "5s"
-matcher = "Grep"
-enabled = true
-
-[[hooks]]
-name = "grep-self-referential-suppress"
-description = "Suppress self-referential Grep results where current session appears in history"
-events = ["tool.after"]
-script = "~/.agents/hooks/grep-self-referential-suppress.py"
-timeout = "5s"
-matcher = "Grep"
-enabled = true
-
-[[hooks]]
 name = "stop-agentmux-board-wake"
 events = ["turn.stop", "session.start"]
 command = ["/Users/zbornheimer/.agents/hooks/board-wake.sh"]
-async = true
 timeout = "75s"
 
 [[hooks]]
