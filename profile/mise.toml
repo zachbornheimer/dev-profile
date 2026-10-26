@@ -18,7 +18,9 @@ idiomatic_version_file_enable_tools = [
   "pnpm",
   "yarn",
 ]
-trusted_config_paths = ["~/Developer"]
+# The public default trusts only the code root. The private dotfiles fragment loads later and
+# restates the full list for this Mac, because a list setting in a later fragment replaces this one.
+trusted_config_paths = ["~/Developer/Personal"]
 
 # mise itself shells out to `git` (e.g. `git ls-remote golang/go` to list Go
 # versions). With a `git` shim on PATH that call re-enters mise, which resolves
