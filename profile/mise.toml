@@ -23,6 +23,15 @@ trusted_config_paths = ["~/Zysys", "~/Developer"]
 [settings.status]
 show_deps_stale = false
 
+# The worktree workflow works in every folder, so these pins are global, not code-root only.
+[tools]
+worktrunk = "0.80.0"
+"github:rohansx/workz" = "0.11.0"
+# wt-sync is the worktrunk-sync crate, built from source: it needs cargo (rustup, from Homebrew)
+# on PATH when mise installs it. The pin is the head of the graph-dump-parents branch, which
+# holds the parent-inference commits the installed build came from (rebased) plus newer ones.
+"cargo:https://github.com/zachbornheimer/worktrunk-sync" = "rev:dc72a388ed2e4dba123b7bb20ee55d35e40f7543"
+
 [dotfiles]
 "~/Developer/Personal/mise.toml" = { source = "../root/mise.toml", mode = "symlink" }
 # hk imports languages/<lang>/hk.pkl relative to config.pkl, so the languages folder is linked beside it.

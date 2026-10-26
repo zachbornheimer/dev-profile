@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Print the config file a tool should read: the repo's own, else the profile's.
+# Usage: dev-profile-config REPO_CONFIG_NAME... -- PROFILE_CONFIG_FILE
+# The search starts in the working directory and climbs to the repo root; the nearest
+# directory holding any of the names wins, and the first name listed wins within it.
+names=()
+while (($#)) && [[ "$1" != -- ]]; do
+	names+=("$1")
+	shift
+done
+if (($# != 2)) || ((${#names[@]} == 0)); then
+	echo "usage: dev-profile-config REPO_CONFIG_NAME... -- PROFILE_CONFIG_FILE" >&2
+	exit 2
+fi
+profile_file="$2"
+
+root="$(git rev-parse --show-toplevel 2>/dev/null || pwd -P)"
+dir="$(pwd -P)"
+while :; do
+	for name in "${names[@]}"; do
+		if [[ -f "${dir}/${name}" ]]; then
+			echo "${dir}/${name}"
+			exit 0
+		fi
+	done
+	if [[ "${dir}" == "${root}" || "${dir}" == / ]]; then break; fi
+	dir="$(dirname "${dir}")"
+done
+echo "${profile_file}"
