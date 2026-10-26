@@ -45,9 +45,12 @@ cat >"$HOME/.gitconfig" <<'EOF'
 	path = ~/.config/git/dev-profile.gitconfig
 EOF
 
-# The old single-file fragment is gone from both configs.
-! grep -q 'conf.d/dev-profile.toml' "$checkout/profile/mise.toml" "$checkout/config/mise.toml" ||
-	fail "profile/mise.toml or config/mise.toml still names conf.d/dev-profile.toml"
+# The old single-file fragment is gone, and nothing deploys config/mise.toml any more.
+! grep -q 'conf.d/dev-profile.toml' "$checkout/profile/mise.toml" ||
+	fail "profile/mise.toml still names conf.d/dev-profile.toml"
+[ ! -e "$checkout/config/mise.toml" ] || fail "config/mise.toml is not retired"
+! grep -q 'config/mise.toml' "$checkout/profile/mise.toml" "$checkout/mise.toml" ||
+	fail "profile/mise.toml or mise.toml still deploys config/mise.toml"
 
 # gitconfig holds hook keys only.
 keys="$(git config -f "$checkout/gitconfig" --list --name-only)"
@@ -82,6 +85,17 @@ for pair in \
 	"$HOME/.config/nvim/lua/zach/plugins/coding/conform.lua:nvim/conform.lua" \
 	"$HOME/.local/share/dev-profile/wt.zsh:shell/wt.zsh" \
 	"$HOME/.config/git/dev-profile.gitconfig:gitconfig" \
+	"$HOME/.config/dprint/dprint.jsonc:config/dprint.jsonc" \
+	"$HOME/.config/yamllint/config:config/yamllint.yaml" \
+	"$HOME/.markdownlintrc:config/markdownlintrc.json" \
+	"$HOME/Developer/Personal/dprint.jsonc:config/dprint.jsonc" \
+	"$HOME/Developer/Personal/.golangci.yml:config/golangci.yml" \
+	"$HOME/Developer/Personal/deny.toml:config/deny.toml" \
+	"$HOME/.config/php-cs-fixer:config/php-cs-fixer" \
+	"$HOME/.config/phpcs.xml:config/phpcs.xml" \
+	"$HOME/.config/ast-grep:config/ast-grep" \
+	"$HOME/.config/agent-hooks:config/agent-hooks" \
+	"$HOME/.gdbinit:config/gdbinit" \
 	"$HOME/.agents/hooks/search-scope-guard.py:agents/hooks/search-scope-guard.py" \
 	"$HOME/.agents/hooks/worktree-lifecycle-guard.py:agents/hooks/worktree-lifecycle-guard.py" \
 	"$HOME/.agents/hooks/post-edit-lint.py:agents/hooks/post-edit-lint.py" \
@@ -117,7 +131,7 @@ for hook in search-scope-guard.py worktree-lifecycle-guard.py post-edit-lint.py;
 done
 
 # No deployed link names a worktree.
-bad="$(find "$HOME/.config" "$HOME/.local" "$HOME/.agents" "$HOME/Developer/Personal/mise.toml" -type l -exec readlink {} + | grep -F '.worktrees' || true)"
+bad="$(find "$HOME/.config" "$HOME/.local" "$HOME/.agents" "$HOME/Developer/Personal/mise.toml" "$HOME/Developer/Personal/dprint.jsonc" "$HOME/Developer/Personal/.golangci.yml" "$HOME/Developer/Personal/deny.toml" "$HOME/.gdbinit" "$HOME/.markdownlintrc" -type l -exec readlink {} + | grep -F '.worktrees' || true)"
 [ -z "$bad" ] || fail "a deployed link names a worktree: $bad"
 
 # Hook keys reach repos under ~/Developer/Personal and no others.

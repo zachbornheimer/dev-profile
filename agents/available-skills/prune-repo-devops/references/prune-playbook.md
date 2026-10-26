@@ -1,9 +1,9 @@
 # Getting a repo onto the Zach devops approach (prune playbook)
 
-Originated from the isa-platform to isa-api cleanup. This file is now the
+Originated from a platform-repo to API-repo cleanup. This file is now the
 canonical copy (the Desktop draft is retired). Goal: the repo keeps only what
-is truly its own; everything shared comes from the profile root (SAH:
-`~/Developer/Software-Automation-Holdings/` from the `platform` repo; personal:
+is truly its own; everything shared comes from the profile root (work:
+`~/Developer/<org>/` from the `work-profile` repo; personal:
 `~/Developer/Personal/` from `dev-profile`). Small reviewable commits, no lost
 behavior.
 
@@ -63,7 +63,7 @@ whether the root already covers it, and a verdict:
 | KEEP, FIX | Needed but failing; flag for the owner           |
 
 Before deleting a workflow, list every job: keep jobs nothing else runs
-(isa-platform `proto.yml` codegen snapshot) and trim instead. Failing or dead
+(a `proto.yml` codegen snapshot) and trim instead. Failing or dead
 workflows are findings, not prune targets.
 
 ### 1. Delete retired devops
@@ -127,7 +127,7 @@ from report to enforce.
 Repo rename via infra Tofu (`fleet_repository_renames`, `moved` blocks, OIDC
 subjects for both names; resources that reference the repo name must follow the
 renamed resource, not a literal). Confirm in-place rename (no import/create) with
-`aws-vault exec sah -- tofu -chdir=environments/github plan`. Description is not
+`aws-vault exec <profile> -- tofu -chdir=environments/github plan`. Description is not
 infra-managed: `gh repo edit … --description` after the rename.
 
 ## Verify (every stream)
@@ -156,8 +156,8 @@ Prerequisite: the profile PR is merged and every machine ran
   `git rev-parse --local-env-vars`). Check:
   `git --git-dir <repo>/.git config --get core.worktree` must be empty.
 - A fix to the push hook can't push itself (the live hook is the old one):
-  install the branch locally (`mise run bootstrap` in the worktree; `SAH_ROOT=…`
-  for platform), push, merge, then `--update` from main.
+  install the branch locally (`mise run bootstrap` in the worktree; `WORK_ROOT=…`
+  for the work profile), push, merge, then `--update` from main.
 - `go fix` is not a safe commit fixer (emitted `errors.AsType` on a non-error);
   removed from both profiles.
 - `wt merge` / `wt step push` move a branch that is checked out elsewhere

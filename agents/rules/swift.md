@@ -446,7 +446,7 @@ struct Plan: Codable {
 // Use os_signpost for custom performance instrumentation
 import os
 
-let log = OSLog(subsystem: "com.zyins.engine", category: "evaluation")
+let log = OSLog(subsystem: "com.acme.engine", category: "evaluation")
 
 func evaluate(applicant: Applicant) -> Decision {
     let signpostID = OSSignpostID(log: log)
@@ -468,17 +468,17 @@ All dependencies are managed through SPM. No CocoaPods, no Carthage.
 ```swift
 // Package.swift
 let package = Package(
-    name: "ZyINSEngine",
+    name: "AcmeEngine",
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [
-        .library(name: "ZyINSEngine", targets: ["ZyINSEngine"]),
+        .library(name: "AcmeEngine", targets: ["AcmeEngine"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.3.0"),
     ],
     targets: [
-        .target(name: "ZyINSEngine", dependencies: []),
-        .testTarget(name: "ZyINSEngineTests", dependencies: ["ZyINSEngine"]),
+        .target(name: "AcmeEngine", dependencies: []),
+        .testTarget(name: "AcmeEngineTests", dependencies: ["AcmeEngine"]),
     ]
 )
 ```

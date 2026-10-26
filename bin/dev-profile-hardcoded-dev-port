@@ -62,7 +62,7 @@ env\(["']PORT["']
 EOF
 }
 
-# "<base> <tip>" per pushed ref. In a push, SAH_PUSH_REFS names the saved
+# "<base> <tip>" per pushed ref. In a push, DEV_PROFILE_PUSH_REFS names the saved
 # pre-push stdin ("<local ref> <local sha> <remote ref> <remote sha>"); a
 # new branch, or a remote tip this clone lacks, diffs from the merge-base
 # with the default branch. Outside a push: merge-base of HEAD.
@@ -78,7 +78,7 @@ default_base() { # <tip>
 }
 ranges() {
 	local all_zeros='^0+$' _lref local_sha _rref remote_sha
-	if [[ -n "${SAH_PUSH_REFS:-}" && -r "${SAH_PUSH_REFS}" ]]; then
+	if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" && -r "${DEV_PROFILE_PUSH_REFS}" ]]; then
 		while read -r _lref local_sha _rref remote_sha; do
 			[[ -n "${local_sha:-}" ]] || continue
 			if [[ "${local_sha}" =~ ${all_zeros} ]]; then continue; fi
@@ -87,7 +87,7 @@ ranges() {
 			else
 				echo "${remote_sha} ${local_sha}"
 			fi
-		done <"${SAH_PUSH_REFS}"
+		done <"${DEV_PROFILE_PUSH_REFS}"
 	else
 		echo "$(default_base HEAD) HEAD"
 	fi

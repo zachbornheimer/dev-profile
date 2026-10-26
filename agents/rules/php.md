@@ -213,11 +213,11 @@ WordPress has its own conventions that differ from modern PHP. Follow them — a
 
 ### WordPress Coding Standards
 
-- **Functions:** `snake_case` with plugin prefix — `zyins_calculate_premium()`, `zyins_get_plan()`.
-- **Hooks:** prefixed with plugin slug — `zyins_before_evaluation`, `zyins_plan_loaded`.
-- **Options:** prefixed — `zyins_settings`, `zyins_api_key`.
-- **Database tables:** prefixed with `$wpdb->prefix` — `{$wpdb->prefix}zyins_policies`.
-- **Text domain:** matches plugin slug — `__('Save Changes', 'zyins')`.
+- **Functions:** `snake_case` with plugin prefix — `acme_calculate_premium()`, `acme_get_plan()`.
+- **Hooks:** prefixed with plugin slug — `acme_before_evaluation`, `acme_plan_loaded`.
+- **Options:** prefixed — `acme_settings`, `acme_api_key`.
+- **Database tables:** prefixed with `$wpdb->prefix` — `{$wpdb->prefix}acme_policies`.
+- **Text domain:** matches plugin slug — `__('Save Changes', 'acme')`.
 
 ### Hook Architecture
 
@@ -225,7 +225,7 @@ WordPress plugins are event-driven. Embrace hooks, don't fight them.
 
 ```php
 // Correct: organized hook registration
-class ZyinsPlugin
+class AcmePlugin
 {
     public function register(): void
     {
@@ -246,7 +246,7 @@ add_filter('the_content', [$this, 'filterContent'], 20); // After shortcodes (pr
 // ALWAYS use $wpdb->prepare for database queries
 $results = $wpdb->get_results(
     $wpdb->prepare(
-        "SELECT * FROM {$wpdb->prefix}zyins_policies WHERE holder_id = %d AND status = %s",
+        "SELECT * FROM {$wpdb->prefix}acme_policies WHERE holder_id = %d AND status = %s",
         $holderId,
         $status
     )
@@ -268,9 +268,9 @@ echo esc_url($link);
 echo wp_kses_post($htmlContent);
 
 // ALWAYS use nonces for form actions
-wp_nonce_field('zyins_save_settings', 'zyins_nonce');
+wp_nonce_field('acme_save_settings', 'acme_nonce');
 // And verify
-if (!wp_verify_nonce($_POST['zyins_nonce'] ?? '', 'zyins_save_settings')) {
+if (!wp_verify_nonce($_POST['acme_nonce'] ?? '', 'acme_save_settings')) {
     wp_die('Security check failed');
 }
 ```
@@ -278,8 +278,8 @@ if (!wp_verify_nonce($_POST['zyins_nonce'] ?? '', 'zyins_save_settings')) {
 ### WordPress Plugin Structure
 
 ```text
-zyins-plugin/
-├── zyins-plugin.php          # Main plugin file with header
+acme-plugin/
+├── acme-plugin.php           # Main plugin file with header
 ├── uninstall.php             # Cleanup on uninstall
 ├── composer.json
 ├── src/
@@ -303,9 +303,9 @@ All user-facing strings go through WordPress translation functions:
 
 ```php
 // Correct: translatable
-$title = __('Policy Details', 'zyins');
+$title = __('Policy Details', 'acme');
 $message = sprintf(
-    __('Found %d plans for %s', 'zyins'),
+    __('Found %d plans for %s', 'acme'),
     $count,
     esc_html($state)
 );

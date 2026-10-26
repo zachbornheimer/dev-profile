@@ -1,4 +1,4 @@
-# Sources only. `mise run generate` writes outputs to ~/.local/share/dev-profile.
+# Allowlist: only the dev environment is tracked. Personal files belong in the dotfiles repo.
 *
 !/.gitignore
 !/README.md
@@ -33,7 +33,7 @@
 !/hk/
 !/hk/*
 !/config/
-!/config/*
+!/config/**
 !/profile/
 !/profile/*
 !/root/
@@ -46,22 +46,8 @@
 !/nvim/**
 !/bin/
 !/bin/**
-!/kitty/
-!/kitty/**
 !/agents/
 !/agents/**
-!/home/
-!/home/**
-!/apps/
-!/apps/**
-!/more/
-!/more/**
-!/vim/
-!/vim/**
 __pycache__/
 *.pyc
 .DS_Store
-agents/hooks/state/
-apps/opencode/service.json
-home/ssh/known_hosts
-home/ssh/config

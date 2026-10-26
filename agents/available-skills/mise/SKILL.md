@@ -11,7 +11,7 @@ else.
 ## The profile owns the root
 
 Each code root has one profile (typed Pkl + mise kernel): `dev-profile` for
-`~/Developer/Personal`, `platform` for `~/Developer/Software-Automation-Holdings`.
+`~/Developer/Personal`, and optionally `work-profile` for a work root such as `~/Developer/<org>`.
 Install: `mise bootstrap --from <profile repo> --from-dir <checkout>`. It renders:
 
 1. The code-root `mise.toml` overlay: tools, env, `[deps.*]`, contract tasks.

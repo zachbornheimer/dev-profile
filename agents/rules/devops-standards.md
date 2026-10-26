@@ -16,18 +16,18 @@ paths:
 # DevOps Standards
 
 How repositories are configured, checked, built, and tested. It applies to every
-repo under a code root: `~/Developer/Personal` and
-`~/Developer/Software-Automation-Holdings` alike.
+repo under a code root: `~/Developer/Personal` and a work code root such as
+`~/Developer/<org>` alike.
 
 ## The Profile Is the Single Source of Truth
 
 Each code root has one **profile**: a typed Pkl profile plus a mise kernel. Two
-instances exist:
+instances can exist:
 
-| Profile       | Checkout                                            | Renders the root for                         |
-| ------------- | --------------------------------------------------- | -------------------------------------------- |
-| `dev-profile` | `~/Developer/Personal/dev-profile`                  | `~/Developer/Personal` and user-level config |
-| `platform`    | `~/Developer/Software-Automation-Holdings/platform` | `~/Developer/Software-Automation-Holdings`   |
+| Profile        | Checkout                           | Renders the root for                         |
+| -------------- | ---------------------------------- | -------------------------------------------- |
+| `dev-profile`  | `~/Developer/Personal/dev-profile` | `~/Developer/Personal` and user-level config |
+| `work-profile` | `~/Developer/<org>/work-profile`   | `~/Developer/<org>`                          |
 
 Install with:
 
@@ -190,11 +190,12 @@ All automatic behavior (merging, dependency PRs, hooks, lint configs) is defined
 once in the profile and cascades. Per-repo copies are the defect, not the
 behavior.
 
-- **Dependency updates (SAH):** a config-less self-hosted Renovate runner using the
+- **Dependency updates (org repos):** a config-less self-hosted Renovate runner using the
   profile's preset, plus Dependabot security updates via org config.
 - **Per-repo `renovate.json` / `dependabot.yml`** need a written justification.
-- **CI (SAH):** an org-ruleset required workflow in `platform`. `bin/sah-root`
-  rebuilds the root in CI (`$RUNNER_TEMP/sah-root/{platform,<repo>}`), then runs
+- **CI (org repos):** an org-ruleset required workflow in `work-profile`.
+  `bin/work-root` rebuilds the root in CI
+  (`$RUNNER_TEMP/work-root/{work-profile,<repo>}`), then runs
   `mise run ci` inside the repo. Repos carry no CI caller file. Dev roots and CI
   roots come from the same code, so they cannot drift.
 
@@ -229,7 +230,7 @@ crash dumps from ever being staged. New file types can't leak in silently.
 - New repos: adopt immediately.
 - Mature greenfield repos (< 6 months old): convert during a setup refresh.
 - Legacy repos with irregular structure (tangled polyglot trees, Perl monoliths):
-  flag as follow-up. zyins is a legitimate exception until its tree stabilizes.
+  flag as follow-up. A repo whose tree is still settling is a legitimate exception until it stabilizes.
 
 To commit a new file type, add an explicit `!pattern` line. A repo that truly needs
 a denylist documents why in a comment.
@@ -376,7 +377,7 @@ shared configs. It starts with:
 4. `docs/adr/0001-repository-creation.md`
 5. A `mise.toml` only if a task must differ from the root
 
-SAH repos are also enrolled in the `platform` CI ruleset.
+Org repos are also enrolled in the `work-profile` CI ruleset.
 
 Archetypes: `api-service`, `wordpress-plugin`, `terraform-infrastructure`,
 `frontend-app`, `library`.

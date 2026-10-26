@@ -29,7 +29,7 @@ printf '== %s %s\n' "$(date '+%F %T')" "${root}"
 # Trust without ever prompting: only repos this profile owns, and only once.
 if ! command mise trust --show 2>/dev/null | command grep -q ': trusted'; then
 	case "$(command git remote get-url origin 2>/dev/null)" in
-	*github.com/zysys/* | *github.com/zachbornheimer/* | *github.com/software-automation-holdings/* | *github.com:zysys/* | *github.com:zachbornheimer/* | *github.com:software-automation-holdings/*)
+	*github.com/zachbornheimer/* | *github.com:zachbornheimer/*)
 		command mise trust --yes >/dev/null 2>&1 || true
 		;;
 	*)

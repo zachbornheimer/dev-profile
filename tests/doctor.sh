@@ -8,11 +8,7 @@ fail() {
 }
 HK_FILE="$root/hk/hk.pkl" hk validate >/dev/null || fail hk/hk.pkl
 dprint output-resolved-config --config "$root/config/dprint.jsonc" >/dev/null || fail config/dprint.jsonc
-zsh -n "$root/shell/shell.zsh" || fail shell/shell.zsh
-for f in "$root"/shell/zsh/*.zsh; do
-	zsh -n "$f" || fail "shell/zsh/${f##*/}"
-done
-bash "$root/tests/output-fixture.sh" >/dev/null || fail "output fixture"
+zsh -n "$root/shell/wt.zsh" || fail shell/wt.zsh
 for f in "$root"/bin/*; do
 	bash -n "$f" || fail "bin/${f##*/}"
 done

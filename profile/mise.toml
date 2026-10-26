@@ -18,13 +18,31 @@ idiomatic_version_file_enable_tools = [
   "pnpm",
   "yarn",
 ]
-trusted_config_paths = ["~/Zysys", "~/Developer"]
+trusted_config_paths = ["~/Developer"]
+
+# mise itself shells out to `git` (e.g. `git ls-remote golang/go` to list Go
+# versions). With a `git` shim on PATH that call re-enters mise, which resolves
+# the toolset again, which runs `git ls-remote` again: an unbounded fork loop
+# whenever mise has no warm cache (seen under aubx-skills' throwaway HOME).
+# conda:git (dev-profile) stays installed; these names just get no shim, so
+# `git` resolves to /opt/homebrew/bin/git (2.56, same as the pinned conda git).
+shims.exclude = [
+  "git",
+  "git-credential-osxkeychain",
+  "git-cvsserver",
+  "git-receive-pack",
+  "git-shell",
+  "git-upload-archive",
+  "git-upload-pack",
+  "gitk",
+]
 
 [settings.status]
 show_deps_stale = false
 
 # The worktree workflow works in every folder, so these pins are global, not code-root only.
 [tools]
+gofumpt = "latest"
 worktrunk = "0.80.0"
 "github:rohansx/workz" = "0.11.0"
 # wt-sync is the worktrunk-sync crate, built from source: it needs cargo (rustup, from Homebrew)
@@ -41,6 +59,22 @@ worktrunk = "0.80.0"
 # Git hook keys only. ~/.gitconfig (dotfiles) includes this file under ~/Developer/Personal.
 "~/.config/git/dev-profile.gitconfig" = { source = "../gitconfig" }
 "~/.config/worktrunk/config.toml" = { source = "../config/worktrunk.toml" }
+
+# Formatter, linter and dev-tool configs. Each source sits in config/ in the checkout.
+"~/.config/dprint/dprint.jsonc" = { source = "../config/dprint.jsonc" }
+"~/.config/yamllint/config" = { source = "../config/yamllint.yaml" }
+"~/.markdownlintrc" = { source = "../config/markdownlintrc.json" }
+"~/Developer/Personal/dprint.jsonc" = { source = "../config/dprint.jsonc" }
+"~/Developer/Personal/.golangci.yml" = { source = "../config/golangci.yml" }
+"~/Developer/Personal/deny.toml" = { source = "../config/deny.toml" }
+"~/.config/php-cs-fixer" = { source = "../config/php-cs-fixer" }
+# phpcs reads no global config by itself; the PHP lint and format scripts take a repo's own phpcs.xml,
+# else the WordPress standard. This is the personal ruleset to copy into a repo that wants it.
+"~/.config/phpcs.xml" = { source = "../config/phpcs.xml" }
+"~/.config/ast-grep" = { source = "../config/ast-grep" }
+"~/.config/agent-hooks" = { source = "../config/agent-hooks" }
+# Debugger config.
+"~/.gdbinit" = { source = "../config/gdbinit" }
 # Format on save. Sits beside the rest of nvim, which dotfiles owns.
 "~/.config/nvim/lua/zach/plugins/coding/conform.lua" = { source = "../nvim/conform.lua" }
 # The hook that lets `wt switch` change directory; ~/.zshrc sources it.
@@ -64,3 +98,20 @@ worktrunk = "0.80.0"
 
 [bootstrap.packages]
 "brew:portless" = "latest"
+
+# Weekly: prune merged worktrees in every repo under ~/Developer.
+[bootstrap.macos.launchd.agents.weekly-wt-prune]
+program = "/bin/sh"
+args = [
+  "-c",
+  '''
+export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+fd -H -t d '^\.git$' -x sh -c 'cd "$1" && wt step prune --min-age=0s' _ {//}
+''',
+]
+
+working_directory = "~/Developer"
+start_calendar_interval = { weekday = 0, hour = 9, minute = 0 }
+stdout_path = "~/Library/Logs/weekly-wt-prune.log"
+stderr_path = "~/Library/Logs/weekly-wt-prune.err.log"
+process_type = "Background"

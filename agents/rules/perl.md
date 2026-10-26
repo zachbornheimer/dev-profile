@@ -75,7 +75,7 @@ my $message = "Plan \"$plan_name\" is not available in $state";
 
 - **Variables:** `$snake_case`, `@snake_case`, `%snake_case`.
 - **Subroutines:** `snake_case` — `calculate_premium()`, `get_active_policies()`.
-- **Packages/Modules:** `CamelCase` — `ZYSYS::ZyINS::Condition`, `PolicyHolder`.
+- **Packages/Modules:** `CamelCase` — `Acme::Insurance::Condition`, `PolicyHolder`.
 - **Constants:** `UPPER_SNAKE_CASE` — `MAX_RETRIES`, `DEFAULT_TIMEOUT`.
 - **File names:** `snake_case.pl` for scripts, `CamelCase.pm` for modules matching the package name.
 - **Private subroutines:** prefix with `_` — `_validate_input()`, `_build_query()`.
@@ -110,7 +110,7 @@ my @slice = @items[0, 2];  # array slice
 Every `.pm` file follows this structure:
 
 ```perl
-package ZYSYS::ZyINS::Condition;
+package Acme::Insurance::Condition;
 
 use strict;
 use warnings;
@@ -120,7 +120,7 @@ use Carp qw(croak confess);
 use Scalar::Util qw(blessed);
 
 # Internal modules
-use ZYSYS::ZyINS::Constants;
+use Acme::Insurance::Constants;
 
 # Constants
 use constant {
@@ -155,11 +155,11 @@ __END__
 
 =head1 NAME
 
-ZYSYS::ZyINS::Condition - Represents a medical condition for underwriting
+Acme::Insurance::Condition - Represents a medical condition for underwriting
 
 =head1 SYNOPSIS
 
-    my $cond = ZYSYS::ZyINS::Condition->new(
+    my $cond = Acme::Insurance::Condition->new(
         name     => 'diabetes',
         severity => 'high',
     );
@@ -502,13 +502,13 @@ Use POD (Plain Old Documentation). Every module gets it.
 ```perl
 =head1 NAME
 
-ZYSYS::ZyINS::Plan - Represents an insurance plan with its rules and pricing
+Acme::Insurance::Plan - Represents an insurance plan with its rules and pricing
 
 =head1 SYNOPSIS
 
-    use ZYSYS::ZyINS::Plan;
+    use Acme::Insurance::Plan;
 
-    my $plan = ZYSYS::ZyINS::Plan->new(
+    my $plan = Acme::Insurance::Plan->new(
         name  => 'mutual-of-omaha-living-promise',
         state => 'TX',
     );

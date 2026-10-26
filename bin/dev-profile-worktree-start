@@ -9,7 +9,7 @@ set -euo pipefail
 # the app's own classes, and the half-up stack then holds the route).
 #
 # Start through `mise run dev`, never a dispatcher binary: the code root's own
-# profile decides which implementation `dev` is (personal and SAH differ), so
+# profile decides which implementation `dev` is (personal and work differ), so
 # this hook names none and there is one dispatcher per route.
 usage="usage: dev-profile-worktree-start [--help]"
 if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then

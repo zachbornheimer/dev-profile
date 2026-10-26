@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<ruleset name="CustomWP">
+  <description>WordPress Coding Standards + personal overrides.</description>
+
+  <!-- ✅ Base WordPress rules -->
+  <rule ref="WordPress-Core" />
+  <rule ref="WordPress-Docs" />
+  <rule ref="WordPress-Extra" />
+
+  <!-- ✅ Custom overrides -->
+  <!-- Enforce short arrays [] -->
+  <rule ref="Generic.Arrays.DisallowLongArraySyntax" />
+
+  <!-- Prefer single quotes when possible -->
+  <rule ref="Squiz.Strings.DoubleQuoteUsage.NotRequired" />
+
+  <!-- Exclude templates -->
+  <exclude-pattern>*.blade.php</exclude-pattern>
+</ruleset>

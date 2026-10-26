@@ -63,5 +63,5 @@ Losing the Mac should mean: install Homebrew and mise, run one bootstrap, and bo
 4. Low-confidence "no match" skills from batch 2 (web search was down), and possibly derived skills: `design-harness`, `typesafe-skills`.
 5. Skill-origin results not yet acted on. Batch 3: `brand-guidelines` (anthropics/skills), `chrome-devtools-axi` (kunchenguid), `hindsight-coding-agent` (vectorize-io/hindsight) match exactly; `cli-output` is Zach's own public `evident-output` repo, one commit behind; `i-have-adhd` is a hand-edited copy of ayghri/i-have-adhd. Batch 4's five exact matches are all claude-seo; the rest are Zach's own. Each needs the folder-hash check before reinstall.
 6. Whether `mode = "track"` is honored inside a conf.d folder fragment (scratch-home test).
-7. The SAH work profile layered on the personal one.
+7. The work layer (the employer's repos, with their own profile) layered on the personal one.
 8. Automatic backup and sync of dotfiles through a private history origin.
