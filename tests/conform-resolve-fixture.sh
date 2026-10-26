@@ -97,7 +97,7 @@ expect("without the build or the shim, dprint on PATH", save(), "path")
 EOF
 
 : >"${work}/calls"
-WORK="${work}" PIN="${pin}" CONFORM_LUA="${CONFORM_LUA:-${root}/conform.lua}" DEV_PROFILE_OUT="${work}/out" \
+WORK="${work}" PIN="${pin}" CONFORM_LUA="${CONFORM_LUA:-${root}/nvim/conform.lua}" DEV_PROFILE_OUT="${work}/out" \
 	MISE_DATA_DIR="${work}/data" DP_CALLS="${work}/calls" PATH="${work}/path:/usr/bin:/bin" \
 	"${nvim_bin}" --headless --clean -l "${work}/check.lua" || fail "nvim run (see above)"
 [[ ! -e "${work}/mise-called" ]] || fail "a save must never run mise"

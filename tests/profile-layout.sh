@@ -34,7 +34,11 @@ unset MISE_GLOBAL_CONFIG_FILE MISE_TRUSTED_CONFIG_PATHS HK_CONFIG_DIR HK_FILE GI
 # ~/Developer/Personal/dev-profile/... paths resolve inside the scratch HOME.
 dev_profile="$HOME/Developer/Personal/dev-profile"
 mkdir -p "$dev_profile" "$HOME/.config/mise/conf.d" "$HOME/Developer/Personal/sample" "$HOME/elsewhere"
-for item in profile root languages hk config bin; do
+for item in profile root languages hk config bin gitconfig nvim/conform.lua shell/wt.zsh agents/rules \
+	agents/hooks/search-scope-guard.py agents/hooks/worktree-lifecycle-guard.py agents/hooks/post-edit-lint.py agents/hooks/wt-post-checkout \
+	agents/available-skills/mise agents/available-skills/worktrunk-index agents/available-skills/prune-repo-devops \
+	agents/available-skills/testing-practices agents/available-skills/code-construction; do
+	mkdir -p "$dev_profile/$(dirname "$item")"
 	cp -RP "$checkout/$item" "$dev_profile/$item"
 done
 ln -s "$dev_profile/profile" "$HOME/.config/mise/conf.d/dev-profile"

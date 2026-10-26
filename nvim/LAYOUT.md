@@ -43,7 +43,7 @@ file needs to change. A new group needs one `{ import = ... }` line in `lazy.lua
   window's statusline says `Successfully trashed` plus the absolute path.
 - `core/explorer.lua`: when the file explorer appears (launch policy, toggle,
   reveal). Keymaps and specs route here.
-- `coding/conform.lua`: the one formatter policy. `F` calls it.
+- `coding/conform.lua`: the one formatter policy. `F` calls it. The dev profile owns it: its source is `nvim/conform.lua`, which mise deploys to this path.
 - `core/filetype.lua`: `NVIM_FILETYPE` sets the syntax for this launch. A
   `#!/usr/bin/env -S uv run --script` file with a PEP 723 block is Python
   (`learn-launch`), not conf.

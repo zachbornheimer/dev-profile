@@ -1,5 +1,1 @@
-# 40-worktrunk.defer.zsh — worktrunk shell integration.
-
-if ((${+commands[wt]})); then
-	_zsh_eval_cached wt -- wt config shell init zsh
-fi
+# worktrunk shell integration (the `wt switch` cd hook) lives in shell/wt.zsh, deployed to ~/.local/share/dev-profile/wt.zsh.

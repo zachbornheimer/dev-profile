@@ -11,7 +11,7 @@
 !/.github/workflows/*.yml
 !/.github/zizmor.yml
 !/profile.pkl
-!/conform.lua
+!/gitconfig
 !/lib/
 !/lib/*.pkl
 !/tools/

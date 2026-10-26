@@ -37,3 +37,30 @@ worktrunk = "0.80.0"
 # hk imports languages/<lang>/hk.pkl relative to config.pkl, so the languages folder is linked beside it.
 "~/.config/hk/config.pkl" = { source = "../hk/hk.pkl" }
 "~/.config/hk/languages" = { source = "../languages" }
+
+# Git hook keys only. ~/.gitconfig (dotfiles) includes this file under ~/Developer/Personal.
+"~/.config/git/dev-profile.gitconfig" = { source = "../gitconfig" }
+"~/.config/worktrunk/config.toml" = { source = "../config/worktrunk.toml" }
+# Format on save. Sits beside the rest of nvim, which dotfiles owns.
+"~/.config/nvim/lua/zach/plugins/coding/conform.lua" = { source = "../nvim/conform.lua" }
+# The hook that lets `wt switch` change directory; ~/.zshrc sources it.
+"~/.local/share/dev-profile/wt.zsh" = { source = "../shell/wt.zsh" }
+
+# ~/.agents is a real directory: this fragment and the dotfiles fragment each add their own children.
+# One link per rule file.
+"~/.agents/rules" = { source = "../agents/rules", mode = "symlink-each" }
+# Enforcement hooks. Each script finds its lib/ through its resolved path, so lib/ stays in the checkout.
+# wt-post-checkout is the command behind hook.wt-worktree-bootstrap in gitconfig.
+"~/.agents/hooks/search-scope-guard.py" = { source = "../agents/hooks/search-scope-guard.py" }
+"~/.agents/hooks/worktree-lifecycle-guard.py" = { source = "../agents/hooks/worktree-lifecycle-guard.py" }
+"~/.agents/hooks/post-edit-lint.py" = { source = "../agents/hooks/post-edit-lint.py" }
+"~/.agents/hooks/wt-post-checkout" = { source = "../agents/hooks/wt-post-checkout" }
+# Workflow skills. Each is a folder link, so the skill's files stay in the checkout.
+"~/.agents/skills/mise" = { source = "../agents/available-skills/mise" }
+"~/.agents/skills/worktrunk-index" = { source = "../agents/available-skills/worktrunk-index" }
+"~/.agents/skills/prune-repo-devops" = { source = "../agents/available-skills/prune-repo-devops" }
+"~/.agents/skills/testing-practices" = { source = "../agents/available-skills/testing-practices" }
+"~/.agents/skills/code-construction" = { source = "../agents/available-skills/code-construction" }
+
+[bootstrap.packages]
+"brew:portless" = "latest"
