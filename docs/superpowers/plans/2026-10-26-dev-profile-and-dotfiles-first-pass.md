@@ -132,6 +132,7 @@
 
 ### Task 7: Live cutover on this Mac
 
+- [ ] **Step 0: Preconditions.** Both main checkouts are clean, or each uncommitted change has a decision from Zach (commit, stash, or land). On 2026-10-26 the dotfiles main checkout held a staged `Brewfile` and edits under `home/dot_agents/agents/`, which Task 4's branch rebuilds; the merge in Step 2 would refuse to run over them.
 - [ ] **Step 1: Back up** to `~/.local/state/dev-profile/backups/split-<timestamp>/`: every live target of both fragments, plus everything Step 2 removes or replaces: `~/.editorconfig`, `~/Developer/Personal/.editorconfig`, `~/.config/mise/conf.d/dev-profile.toml`, `~/.config/mise/config.toml` (contents, not just the link), and the `~/.agents` link target. Write a manifest of the backed-up paths; verify every path in it exists in the backup before Step 2 runs.
 - [ ] **Step 2: Link** `~/.config/mise/conf.d/dev-profile` and `conf.d/dotfiles`; remove the old single-file `~/.config/mise/conf.d/dev-profile.toml`; remove `~/.editorconfig` and `~/Developer/Personal/.editorconfig`; restore `~/.config/mise/config.toml` to a plain machine-only file; replace the `~/.agents` symlink with a real directory (keeping `hooks/state/`); run `mise dot apply --yes`.
 - [ ] **Step 3: Verify.** `mise dot status` shows every entry applied; `zsh -ic exit` prints nothing; `hk validate` passes in a repo under `~/Developer/Personal`; `readlink` of every target contains no `.worktrees`; `~/.config/opencode/service.json` and `~/.agents/hooks/state/completion-gate-judgments.jsonl` still exist.
