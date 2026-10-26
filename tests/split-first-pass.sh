@@ -11,6 +11,7 @@ tests=(
 	tests/profile-layout.sh
 	tests/no-worktree-paths.sh
 	tests/profile-deploy.sh
+	tests/bin-path-free.sh
 	tests/public-only.sh
 )
 base_branch=main
