@@ -44,10 +44,8 @@ if has_marker ':(glob)**/aube-lock.yaml' ':(glob)**/pnpm-lock.yaml' ':(glob)**/p
 if has_marker ':(glob)composer.json'; then run_adapter php; fi
 if has_marker ':(glob)uv.lock' ':(glob)pyproject.toml'; then run_adapter python; fi
 if has_marker ':(glob)**/*.sln' ':(glob)**/*.csproj'; then run_adapter dotnet; fi
-if has_marker ':(glob)Gemfile'; then run_adapter ruby; fi
 if has_marker ':(glob)cpanfile' ':(glob)Makefile.PL'; then run_adapter perl; fi
 if has_marker ':(glob)**/*.tf'; then run_adapter opentofu; fi
-if has_marker ':(glob)**/buf.yaml'; then run_adapter buf; fi
 if has_marker ':(glob)Package.swift'; then run_adapter swift; fi
 run_adapter repo
 

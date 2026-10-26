@@ -5,7 +5,7 @@
 # ///
 """PreToolUse (Bash|Glob|Grep matcher) — search-scope guard.
 
-Incident (2026-09): `find /Users/zbornheimer ...` and `grep -r` runs started
+Incident (2026-09): `find /Users/<name> ...` and `grep -r` runs started
 by agent sessions ran 35-95 minutes each and pushed this Mac's load average
 past 600. Nothing timed them out or scoped them before this hook existed.
 
@@ -153,7 +153,8 @@ def resolve_command(segment: Segment) -> tuple[int, str | None, int | None]:
         if word == "env":
             index += 1
             while index < length and (
-                segment[index].startswith("-") or ENV_ASSIGNMENT_RE.match(segment[index])
+                segment[index].startswith("-")
+                or ENV_ASSIGNMENT_RE.match(segment[index])
             ):
                 index += 1
             continue
@@ -215,7 +216,16 @@ def normalize_root(root_word: str, home: str) -> str:
 
 
 def is_denied_root(normalized: str, home: str) -> bool:
-    return normalized in {home, "/", "/System", "/Volumes", "/private", "/opt", "/usr", "/Users"}
+    return normalized in {
+        home,
+        "/",
+        "/System",
+        "/Volumes",
+        "/private",
+        "/opt",
+        "/usr",
+        "/Users",
+    }
 
 
 def is_huge_tree_root(normalized: str, home: str) -> bool:
@@ -274,7 +284,9 @@ def glob_pattern_root(pattern: str) -> str:
 
 def search_tool_reason(event: HookEvent, cwd: str, home: str) -> str | None:
     tool = event.raw_tool_name
-    root_word = glob_pattern_root(event.tool_input("pattern")) if tool.lower() == "glob" else ""
+    root_word = (
+        glob_pattern_root(event.tool_input("pattern")) if tool.lower() == "glob" else ""
+    )
     root_word = root_word or event.tool_input("path") or cwd
     if not root_word:
         return None

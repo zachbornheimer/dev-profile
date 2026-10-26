@@ -60,19 +60,24 @@ worktrunk = "0.80.0"
 "~/.config/git/dev-profile.gitconfig" = { source = "../gitconfig" }
 "~/.config/worktrunk/config.toml" = { source = "../config/worktrunk.toml" }
 
+# The scripts dprint's exec plugin, the wt aliases and hk call by absolute path. Nothing else
+# deploys this folder, so without the link every dev-profile-* command is missing.
+"~/.local/share/dev-profile/bin" = { source = "../bin" }
+
 # Formatter, linter and dev-tool configs. Each source sits in config/ in the checkout.
-"~/.config/dprint/dprint.jsonc" = { source = "../config/dprint.jsonc" }
+# dprint's exec plugin and ast-grep expand no home folder, so the files that name one are templates:
+# mise renders {{ env.HOME }} at apply time and writes a real file, not a link.
+"~/.config/dprint/dprint.jsonc" = { source = "../config/dprint.jsonc", mode = "template" }
 "~/.config/yamllint/config" = { source = "../config/yamllint.yaml" }
 "~/.markdownlintrc" = { source = "../config/markdownlintrc.json" }
-"~/Developer/Personal/dprint.jsonc" = { source = "../config/dprint.jsonc" }
+"~/Developer/Personal/dprint.jsonc" = { source = "../config/dprint.jsonc", mode = "template" }
 "~/Developer/Personal/.golangci.yml" = { source = "../config/golangci.yml" }
 "~/Developer/Personal/deny.toml" = { source = "../config/deny.toml" }
 "~/.config/php-cs-fixer" = { source = "../config/php-cs-fixer" }
 # phpcs reads no global config by itself; the PHP lint and format scripts take a repo's own phpcs.xml,
 # else the WordPress standard. This is the personal ruleset to copy into a repo that wants it.
 "~/.config/phpcs.xml" = { source = "../config/phpcs.xml" }
-"~/.config/ast-grep" = { source = "../config/ast-grep" }
-"~/.config/agent-hooks" = { source = "../config/agent-hooks" }
+"~/.config/ast-grep/sgconfig.yml" = { source = "../config/ast-grep/sgconfig.yml.tera", mode = "template" }
 # Debugger config.
 "~/.gdbinit" = { source = "../config/gdbinit" }
 # Format on save. Sits beside the rest of nvim, which dotfiles owns.

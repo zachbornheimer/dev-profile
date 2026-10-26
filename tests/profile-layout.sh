@@ -24,8 +24,6 @@ export XDG_CACHE_HOME="$HOME/.cache"
 export MISE_DATA_DIR="$scratch/mise-data"
 export MISE_STATE_DIR="$scratch/mise-state"
 export MISE_CACHE_DIR="$scratch/mise-cache"
-# `go = "1.27"` resolves against the network; the 3s default times out on a slow link.
-export MISE_FETCH_REMOTE_VERSIONS_TIMEOUT=30s
 unset MISE_GLOBAL_CONFIG_FILE MISE_TRUSTED_CONFIG_PATHS HK_CONFIG_DIR HK_FILE GITLEAKS_CONFIG
 
 [ "$HOME" != "$live_home" ] || fail "scratch HOME is the live HOME"
@@ -70,14 +68,26 @@ for task in setup fmt lint test build scan doctor ci; do
 $tasks"
 done
 
-tools="$(mise ls 2>&1)" || fail "mise ls exited nonzero under Personal: $tools"
+# No network: mise cannot list remote versions for a fuzzy pin such as go = "1.27", so such a pin has
+# no `mise ls` row until it resolves. MISE_OFFLINE keeps this run from waiting on a fetch. An exact
+# pin must show in `mise ls` at its version; a fuzzy pin must be declared by the code-root config
+# (`mise config ls`) with the text languages/<lang>/tools.toml holds.
+tools="$(MISE_OFFLINE=1 mise ls 2>&1)" || fail "mise ls exited nonzero under Personal: $tools"
+declared="$(MISE_OFFLINE=1 mise config ls 2>&1)" || fail "mise config ls exited nonzero under Personal: $declared"
 for entry in "go:go" "hk:common" "dprint:common" "aqua:gitleaks/gitleaks:common"; do
 	tool="${entry%:*}"
 	lang="${entry##*:}"
 	want="$(sed -n "s|^\"\{0,1\}$tool\"\{0,1\} = \"\(.*\)\"$|\1|p" "$checkout/languages/$lang/tools.toml")"
 	[ -n "$want" ] || fail "languages/$lang/tools.toml pins no $tool"
-	awk -v tool="$tool" -v want="$want" '$1 == tool && $NF == want { found = 1 } END { exit !found }' <<<"$tools" || fail "mise ls does not show $tool $want under Personal:
+	if [[ "$want" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+		awk -v tool="$tool" -v want="$want" '$1 == tool && $NF == want { found = 1 } END { exit !found }' <<<"$tools" || fail "mise ls does not show $tool $want under Personal:
 $tools"
+	else
+		awk -v tool="$tool" -v root="$HOME/Developer/Personal/mise.toml" '
+			index($0, root) { n = split($0, parts, /[ ,]+/); for (i = 1; i <= n; i++) if (parts[i] == tool) found = 1 }
+			END { exit !found }' <<<"$declared" || fail "mise config ls does not declare $tool (pin $want) in the code-root config:
+$declared"
+	fi
 done
 
 env_out="$(mise env --dotenv 2>&1)" || fail "mise env exited nonzero under Personal: $env_out"

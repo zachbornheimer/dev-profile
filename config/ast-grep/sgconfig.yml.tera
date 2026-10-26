@@ -3,7 +3,7 @@
 ruleDirs: []
 customLanguages:
   perl:
-    libraryPath: /Users/zbornheimer/.local/share/quality-guard/grammars/perl.dylib
+    libraryPath: {{ env.HOME }}/.local/share/quality-guard/grammars/perl.dylib
     extensions:
       - pl
       - pm

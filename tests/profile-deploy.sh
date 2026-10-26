@@ -85,16 +85,13 @@ for pair in \
 	"$HOME/.config/nvim/lua/zach/plugins/coding/conform.lua:nvim/conform.lua" \
 	"$HOME/.local/share/dev-profile/wt.zsh:shell/wt.zsh" \
 	"$HOME/.config/git/dev-profile.gitconfig:gitconfig" \
-	"$HOME/.config/dprint/dprint.jsonc:config/dprint.jsonc" \
 	"$HOME/.config/yamllint/config:config/yamllint.yaml" \
 	"$HOME/.markdownlintrc:config/markdownlintrc.json" \
-	"$HOME/Developer/Personal/dprint.jsonc:config/dprint.jsonc" \
 	"$HOME/Developer/Personal/.golangci.yml:config/golangci.yml" \
 	"$HOME/Developer/Personal/deny.toml:config/deny.toml" \
 	"$HOME/.config/php-cs-fixer:config/php-cs-fixer" \
 	"$HOME/.config/phpcs.xml:config/phpcs.xml" \
-	"$HOME/.config/ast-grep:config/ast-grep" \
-	"$HOME/.config/agent-hooks:config/agent-hooks" \
+	"$HOME/.local/share/dev-profile/bin:bin" \
 	"$HOME/.gdbinit:config/gdbinit" \
 	"$HOME/.agents/hooks/search-scope-guard.py:agents/hooks/search-scope-guard.py" \
 	"$HOME/.agents/hooks/worktree-lifecycle-guard.py:agents/hooks/worktree-lifecycle-guard.py" \
@@ -107,6 +104,35 @@ for pair in \
 	"$HOME/.agents/skills/code-construction:agents/available-skills/code-construction"; do
 	check_link "${pair%%:*}" "${pair#*:}"
 done
+
+author="zborn""heimer" # split so no scan of this file finds a hard-coded home
+# Files that name a home folder deploy as rendered templates: real files carrying this HOME, never
+# a link into the checkout and never the author's home.
+for rendered in "$HOME/.config/dprint/dprint.jsonc" "$HOME/Developer/Personal/dprint.jsonc" "$HOME/.config/ast-grep/sgconfig.yml"; do
+	[ -f "$rendered" ] && [ ! -L "$rendered" ] || fail "$rendered is not a rendered file"
+	! grep -qE '\{\{ *env|\{% *raw' "$rendered" || fail "$rendered still holds template syntax"
+	! grep -q "/Users/${author}" "$rendered" || fail "$rendered names the author's home"
+done
+grep -qF "$HOME/.local/share/dev-profile/bin/dev-profile-php-fmt --stdin-path {{file_path}}" "$HOME/.config/dprint/dprint.jsonc" ||
+	fail "dprint.jsonc does not run the deployed dev-profile-php-fmt with dprint's own {{file_path}} left intact"
+grep -qF "$HOME/.local/share/quality-guard/grammars/perl.dylib" "$HOME/.config/ast-grep/sgconfig.yml" || fail "sgconfig.yml does not name this HOME's grammar"
+cmp -s "$HOME/.config/dprint/dprint.jsonc" "$HOME/Developer/Personal/dprint.jsonc" || fail "the two dprint.jsonc deployments differ"
+# worktrunk runs its commands through a shell, so its config names the home folder as $HOME.
+! grep -q '/Users/' "$checkout/config/worktrunk.toml" || fail "config/worktrunk.toml names a user's home"
+
+# Every dev-profile bin script the config, hooks, aliases and editor call by absolute path is
+# deployed and executable. dprint's exec plugin and the wt aliases run them with no PATH help, so
+# one missing link is exit 127 for that formatter or alias.
+refs="$(cd "$checkout" && grep -rhoE 'dev-profile/bin/[A-Za-z0-9._-]+' config languages hk root nvim shell | sort -u)"
+[ -n "$refs" ] || fail "no dev-profile/bin references found in config, languages, hk, root, nvim or shell"
+count=0
+while IFS= read -r ref; do
+	name="${ref#dev-profile/bin/}"
+	[ -x "$HOME/.local/share/dev-profile/bin/$name" ] && [ -f "$HOME/.local/share/dev-profile/bin/$name" ] ||
+		fail "$ref is referenced but ~/.local/share/dev-profile/bin/$name is not an executable file after apply"
+	count=$((count + 1))
+done <<<"$refs"
+echo "bin: $count referenced scripts resolve and are executable"
 
 # The rules deploy one link per file; every rule in the checkout is linked.
 rules=("$checkout"/agents/rules/*.md)

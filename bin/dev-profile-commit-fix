@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# `wt commit-fix`: run `wt step commit`; if it fails, hand the errors to omp.
+# The worktrunk alias commit-fix calls this script with `step commit <args>`.
+# The notice goes through zsh `print` on stderr: alias bodies run under sh, and the
+# user is told in the shell they are using.
+
+task="We were unable to run wt step commit due to errors. please fix, and then commit with wt step commit."
+notice="wt step commit failed. Running: omp @task '${task}'"
+
+# Print the worktrunk binary on PATH.
+real_wt() {
+	local dir cand rest
+	rest=$PATH
+	while [ -n "$rest" ]; do
+		dir=${rest%%:*}
+		case $rest in
+		*:*) rest=${rest#*:} ;;
+		*) rest= ;;
+		esac
+		[ -n "$dir" ] || continue
+		cand=$dir/wt
+		[ -x "$cand" ] || continue
+		printf '%s\n' "$cand"
+		return 0
+	done
+	printf '%s\n' 'wt: no worktrunk binary on PATH' >&2
+	return 127
+}
+
+real=$(real_wt) || exit $?
+status=0
+"$real" "$@" || status=$?
+if [ "$status" -ne 0 ]; then
+	zsh -fc 'print -ru2 -- "$1"' _ "$notice" || printf '%s\n' "$notice" >&2
+	exec omp @task "$task"
+fi
+exit 0

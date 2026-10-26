@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# A Neovim save runs the profile's pinned dprint: not what a stale PATH holds, not
-# mise on the save path, and a new pin reaches the next save of a running Neovim.
-# One headless nvim loads the real conform.lua and the generated wrapper; the
-# dprint builds are stubs that name themselves.
-# Usage: conform-resolve-fixture.sh <generated-dir>
+# A Neovim save on a fresh Mac. A scratch HOME gets the dev-profile fragment applied; the deployed
+# conform.lua sends every dprint filetype to dprint, runs the pinned build the deployed wrapper
+# names (not what a stale PATH holds, not mise on the save path), and a new pin reaches the next
+# save of a running Neovim. One headless nvim loads the deployed conform.lua; the dprint builds
+# are stubs that name themselves. The live HOME is never touched.
+# Usage: conform-resolve-fixture.sh
 set -euo pipefail
-out="${1:?usage: conform-resolve-fixture.sh <generated-dir>}"
 fail() {
 	echo "FAIL conform-resolve fixture: $*" >&2
 	exit 1
@@ -15,12 +15,38 @@ nvim_bin=$(command -v nvim) || {
 	echo "conform-resolve fixture skipped: nvim not installed"
 	exit 0
 }
+live_home="$HOME"
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$work"' EXIT
 
-pin="$(sed -n 's/^dprint = "\(.*\)"$/\1/p' "${out}/mise-profile.toml")"
-[[ -n "${pin}" ]] || fail "the rendered profile has no dprint pin"
+pin="$(sed -n 's/^dprint = "\(.*\)"$/\1/p' "${root}/languages/common/tools.toml")"
+[[ -n "${pin}" ]] || fail "languages/common/tools.toml pins no dprint"
+grep -q "installs/dprint/${pin}/dprint" "${root}/bin/dev-profile-dprint" || fail "bin/dev-profile-dprint does not run the pinned dprint ${pin}"
+
+# Deploy the fragment into a scratch HOME the way a fresh Mac gets it.
+export HOME="${work}/home"
+export XDG_CONFIG_HOME="${HOME}/.config"
+export XDG_STATE_HOME="${HOME}/.local/state"
+export XDG_CACHE_HOME="${HOME}/.cache"
+export MISE_DATA_DIR="${work}/data"
+export MISE_STATE_DIR="${work}/mise-state"
+export MISE_CACHE_DIR="${work}/mise-cache"
+export GIT_CONFIG_NOSYSTEM=1
+unset MISE_GLOBAL_CONFIG_FILE MISE_TRUSTED_CONFIG_PATHS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM DEV_PROFILE_OUT
+[ "${HOME}" != "${live_home}" ] || fail "scratch HOME is the live HOME"
+checkout="${HOME}/Developer/Personal/dev-profile"
+mkdir -p "${checkout}" "${HOME}/.config/mise/conf.d"
+tar -C "${root}" --exclude=.git -cf - . | tar -C "${checkout}" -xf -
+ln -s "${checkout}/profile" "${HOME}/.config/mise/conf.d/dev-profile"
+(cd "${HOME}" && mise dot apply --yes) >"${work}/apply.out" 2>&1 || {
+	cat "${work}/apply.out" >&2
+	fail "mise dot apply --yes exited nonzero"
+}
+conform="${HOME}/.config/nvim/lua/zach/plugins/coding/conform.lua"
+[[ -f "${conform}" ]] || fail "conform.lua is not deployed at ${conform}"
+deployed_bin="${HOME}/.local/share/dev-profile/bin"
+[[ -x "${deployed_bin}/dev-profile-dprint" ]] || fail "${deployed_bin}/dev-profile-dprint is not deployed and executable"
 
 # A dprint that prints its name and logs `<name> <arguments>` to $DP_CALLS.
 stub() { # <path> <name>
@@ -29,9 +55,7 @@ stub() { # <path> <name>
 	chmod +x "$1"
 }
 
-mkdir -p "${work}/out/bin" "${work}/path"
-cp "${out}/bin/dev-profile-dprint" "${work}/out/bin/"
-printf '{"filetypes":{}}\n' >"${work}/out/profile.json"
+mkdir -p "${work}/path"
 stub "${work}/data/installs/dprint/${pin}/dprint" pinned
 stub "${work}/data/shims/dprint" shim
 stub "${work}/path/dprint" path # first on PATH, like a versioned install dir from before a pin change
@@ -69,6 +93,20 @@ local function logged(line)
 end
 
 expect("the save command is one fixed path", type(dprint), "string")
+expect("the save command is the deployed wrapper", dprint, os.getenv("HOME") .. "/.local/share/dev-profile/bin/dev-profile-dprint")
+
+-- No generated manifest feeds conform: every dprint filetype is wired in the file itself.
+local by_ft = spec.opts.formatters_by_ft
+for _, ft in ipairs({ "markdown", "go", "python", "typescript", "yaml", "json", "toml", "sh", "php", "rust", "lua" }) do
+  expect("filetype " .. ft .. " goes to dprint", vim.inspect(by_ft[ft]), vim.inspect({ "dprint" }))
+end
+local function save_for(ft)
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[buf].filetype = ft
+  return spec.opts.format_on_save(buf)
+end
+expect("a markdown buffer formats on save", type(save_for("markdown")), "table")
+expect("an unknown filetype is left alone", save_for("zzz-not-a-filetype"), nil)
 expect("a stale PATH does not pick the build", save(), "pinned")
 
 expect("conform.lua warms the plugin cache at startup", type(spec.init), "function")
@@ -78,8 +116,9 @@ expect("startup warms the plugin cache through the pinned build", vim.wait(5000,
   return logged("pinned fmt --stdin dev-profile-warm.md")
 end), true)
 
--- `mise run generate` rewrites the wrapper for the new pin; `mise install` adds the build.
-local wrapper = work .. "/out/bin/dev-profile-dprint"
+-- A pin bump rewrites the wrapper for the new pin; `mise install` adds the build. The deployed
+-- link resolves into the scratch checkout, so this never touches the real one.
+local wrapper = vim.uv.fs_realpath(dprint)
 local from, to = "/installs/dprint/" .. os.getenv("PIN") .. "/", "/installs/dprint/9.9.9/"
 vim.fn.writefile(vim.tbl_map(function(line)
   return (line:gsub(vim.pesc(from), to))
@@ -97,13 +136,15 @@ expect("without the build or the shim, dprint on PATH", save(), "path")
 EOF
 
 : >"${work}/calls"
-WORK="${work}" PIN="${pin}" CONFORM_LUA="${CONFORM_LUA:-${root}/nvim/conform.lua}" DEV_PROFILE_OUT="${work}/out" \
+WORK="${work}" PIN="${pin}" CONFORM_LUA="${conform}" \
 	MISE_DATA_DIR="${work}/data" DP_CALLS="${work}/calls" PATH="${work}/path:/usr/bin:/bin" \
 	"${nvim_bin}" --headless --clean -l "${work}/check.lua" || fail "nvim run (see above)"
 [[ ! -e "${work}/mise-called" ]] || fail "a save must never run mise"
 
-# Without MISE_DATA_DIR the wrapper finds mise's default data directory.
+# Without MISE_DATA_DIR the wrapper finds mise's default data directory. The nvim run rewrote the
+# scratch copy's pin; put the real wrapper back first.
+cat "${root}/bin/dev-profile-dprint" >"${checkout}/bin/dev-profile-dprint"
 stub "${work}/home/.local/share/mise/installs/dprint/${pin}/dprint" default
-got="$(env -u MISE_DATA_DIR -u XDG_DATA_HOME HOME="${work}/home" PATH="${work}/path:/usr/bin:/bin" "${out}/bin/dev-profile-dprint" fmt)"
+got="$(env -u MISE_DATA_DIR -u XDG_DATA_HOME HOME="${work}/home" PATH="${work}/path:/usr/bin:/bin" "${deployed_bin}/dev-profile-dprint" fmt)"
 [[ "${got}" == default ]] || fail "the default mise data directory: got ${got}"
 echo "conform-resolve fixture ok"

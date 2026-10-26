@@ -21,8 +21,8 @@ HOOK = "search-scope-guard.py"
 CURSOR_ADAPTER = Path.home() / ".cursor" / "hooks" / "search-scope-guard-cursor.py"
 DENY = "deny"
 SILENT = "none"
-REPO_CWD = "/Users/zbornheimer/Developer/Personal/dotfiles"
-HOME_CWD = "/Users/zbornheimer"
+HOME_CWD = str(Path.home())
+REPO_CWD = f"{HOME_CWD}/Developer/Personal/dotfiles"
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +61,7 @@ CASES = (
     Case("fd-tilde-slash-deny", "fd x ~/", DENY),
     Case("fd-dollar-home-deny", "fd x $HOME", DENY),
     Case("fd-braced-dollar-home-deny", "fd x ${HOME}", DENY),
-    Case("fd-literal-home-deny", "fd x /Users/zbornheimer", DENY),
+    Case("fd-literal-home-deny", f"fd x {HOME_CWD}", DENY),
     Case("fd-users-deny", "fd x /Users", DENY),
     Case("fd-bare-root-deny", "fd x /", DENY),
     Case("rg-system-deny", "rg foo /System", DENY),

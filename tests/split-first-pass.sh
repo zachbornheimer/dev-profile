@@ -13,17 +13,44 @@ tests=(
 	tests/profile-deploy.sh
 	tests/bin-path-free.sh
 	tests/public-only.sh
+	tests/conform-resolve-fixture.sh
+	tests/commit-fix-fixture.sh
 )
 base_branch=main
 
 failed=()
+
+# macOS ships bash 3.2 as /bin/bash, and a login `bash -lc` can resolve to it. It reads a comment
+# inside $(...) differently from bash 5, so a script that parses under Homebrew bash can fail to
+# parse here. Parse every bash script in the tests and bin folders with /bin/bash.
+echo "run: /bin/bash -n tests/*.sh bin/*"
+parse_failed=0
+for f in tests/*.sh tests/*/*.sh bin/*; do
+	[ -f "$f" ] || continue
+	case "$(head -n 1 "$f")" in
+	*bash*) ;;
+	*) continue ;;
+	esac
+	if ! /bin/bash -n "$f" 2>"${TMPDIR:-/tmp}/split-first-pass-parse.err"; then
+		echo "FAIL: /bin/bash -n $f" >&2
+		sed 's/^/  /' "${TMPDIR:-/tmp}/split-first-pass-parse.err" >&2
+		parse_failed=1
+	fi
+done
+rm -f "${TMPDIR:-/tmp}/split-first-pass-parse.err"
+if [ "$parse_failed" -eq 0 ]; then
+	echo "pass: /bin/bash -n"
+else
+	failed+=("/bin/bash -n")
+fi
+
 for t in "${tests[@]}"; do
 	if [ ! -f "$t" ]; then
 		echo "skip: $t (not written yet)"
 		continue
 	fi
 	echo "run: $t"
-	if bash "$t"; then
+	if "$BASH" "$t"; then
 		echo "pass: $t"
 	else
 		echo "FAIL: $t" >&2

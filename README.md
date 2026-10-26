@@ -30,11 +30,12 @@ Until step 4 clones this repo, `conf.d/dev-profile` is absent and mise commands 
 - `profile/mise.toml`: the fragment. It pins the worktree tools, deploys every file below, and holds the `git` shim exclusion and the weekly worktree-prune LaunchAgent.
 - `root/mise.toml`: the code-root config, deployed to `~/Developer/Personal/mise.toml`. It reaches every repo under that folder and nothing else.
 - `languages/<lang>/tools.toml` and `hk.pkl`: per-language pins and hook steps. `hk/hk.pkl` is the hook config; hk reads Pkl.
-- `config/`: formatter, linter and dev-tool configs: dprint, golangci-lint, cargo-deny, yamllint, markdownlint, gitleaks, perlcritic, perltidy, php-cs-fixer, phpcs, ast-grep, agent-hooks, worktrunk and gdb.
+- `config/`: formatter, linter and dev-tool configs: dprint, golangci-lint, cargo-deny, yamllint, markdownlint, gitleaks, perlcritic, perltidy, php-cs-fixer, phpcs, ast-grep, worktrunk and gdb. `dprint.jsonc` and `ast-grep/sgconfig.yml.tera` name a home folder that dprint's exec plugin does not expand (checked) and ast-grep documents no expansion for, so mise renders them as templates (`{{ env.HOME }}`) when it applies the fragment. Worktrunk runs its commands through a shell, so its config uses `$HOME`.
+- `bin/`: the `dev-profile-*` scripts, deployed to `~/.local/share/dev-profile/bin`. dprint's exec plugin, the `wt` aliases and the hk steps call them by absolute path.
 - `gitconfig`: git hook keys only. The dotfiles `~/.gitconfig` includes it under `~/Developer/Personal`.
 - `nvim/conform.lua`: format on save. `shell/wt.zsh`: the hook that lets `wt switch` change directory.
 - `agents/rules/`, `agents/hooks/` and `agents/available-skills/`: the coding rules, the search-scope, worktree-lifecycle and post-edit-lint hooks, and the `mise`, `worktrunk-index`, `prune-repo-devops`, `testing-practices` and `code-construction` skills. They deploy into `~/.agents`, which is a real folder both fragments fill.
-- `action.yml`: the CI action. It installs the same pins and hooks a Mac uses.
+- `action.yml`: the CI action. It installs the language pins a Mac uses and runs `mise run ci`. Tools only, no hooks.
 - `tests/`: a fixture per behavior and a sample repo per language.
 
 ## What stays out of this public repo

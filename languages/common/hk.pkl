@@ -36,7 +36,7 @@ yamllintConfig = configFor(List(".yamllint", ".yamllint.yaml", ".yamllint.yml"),
 gitleaksConfig = configFor(List(".gitleaks.toml", ".betterleaks.toml"), "gitleaks.toml")
 denyConfig = configFor(List("deny.toml", ".deny.toml"), "deny.toml")
 
-// Shellcheck receives shell files only. A script in home/*/bin carries no
+// Shellcheck receives shell files only. A script in a bin/ folder carries no
 // suffix, so the shebang is the second half of the rule; both are needed.
 // It is a function, not a prefix: a multi-line Pkl value cannot end in the
 // newline a caller needs between the filter and the shellcheck call.

@@ -1,19 +1,54 @@
--- Conform is only the Neovim frontend to dprint. Which filetypes it formats
--- comes from the Dev Profile manifest that `mise run generate` writes.
+-- Conform is only the Neovim frontend to dprint. dprint decides what each file looks like
+-- from the dprint.jsonc it finds; this file decides which filetypes go to dprint and runs it.
+-- The deployed bin folder (~/.local/share/dev-profile/bin) holds the wrapper that pins the build.
 local out = vim.env.DEV_PROFILE_OUT or vim.fn.expand("~/.local/share/dev-profile")
-local path = out .. "/profile.json"
 
 local FORMAT_TIMEOUT_MS = 3000
 
-local formatters_by_ft, skip = {}, {}
-if vim.fn.filereadable(path) == 1 then
-  local profile = vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
-  for ft, spec in pairs(profile.filetypes) do
-    formatters_by_ft[ft] = spec.formatters
-    skip[ft] = not spec.format_on_save
-  end
-else
-  vim.notify("dev-profile: " .. path .. " missing; run `mise run generate`", vim.log.levels.WARN)
+-- Every filetype dprint formats, with the plugins in config/dprint.jsonc: markup, data, styles,
+-- scripts and the exec-plugin languages. A filetype missing here is saved unformatted.
+local DPRINT_FILETYPES = {
+  "astro",
+  "bash",
+  "c",
+  "cpp",
+  "css",
+  "dockerfile",
+  "go",
+  "html",
+  "htmlangular",
+  "javascript",
+  "javascriptreact",
+  "jinja",
+  "json",
+  "jsonc",
+  "less",
+  "lua",
+  "markdown",
+  "mustache",
+  "perl",
+  "php",
+  "pkl",
+  "python",
+  "rust",
+  "sass",
+  "scss",
+  "sh",
+  "svelte",
+  "swift",
+  "terraform",
+  "toml",
+  "twig",
+  "typescript",
+  "typescriptreact",
+  "vue",
+  "yaml",
+  "zsh",
+}
+
+local formatters_by_ft = {}
+for _, ft in ipairs(DPRINT_FILETYPES) do
+  formatters_by_ft[ft] = { "dprint" }
 end
 
 -- dprint only formats files under its working directory. Files outside any
@@ -29,7 +64,7 @@ local function dprint_cwd(self, ctx)
   return root or vim.fs.dirname(ctx.filename)
 end
 
--- Generated from profile.pkl's dprint pin: always that build, whatever PATH holds.
+-- The wrapper runs the pinned build, whatever PATH holds.
 local dprint = out .. "/bin/dev-profile-dprint"
 
 -- A dprint run first downloads and compiles every plugin its config lists. With
@@ -72,7 +107,7 @@ return {
     formatters = { dprint = { command = dprint, cwd = dprint_cwd } },
     format_on_save = function(bufnr)
       local ft = vim.bo[bufnr].filetype
-      if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat or skip[ft] then
+      if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat or not formatters_by_ft[ft] then
         return nil
       end
       return { timeout_ms = FORMAT_TIMEOUT_MS, lsp_format = "fallback" }

@@ -1,2 +1,2 @@
-# Swift: swift-format and swiftlint are Homebrew packages (home/Brewfile). Nothing is pinned here.
+# Swift: swift-format and swiftlint are Homebrew packages (the dotfiles repo's Homebrew packages). Nothing is pinned here.
 [tools]
