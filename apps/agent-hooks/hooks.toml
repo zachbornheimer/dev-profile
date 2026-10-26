@@ -72,6 +72,22 @@ command = ["/Users/zbornheimer/.agents/hooks/aoe-status.sh running"]
 timeout = "2s"
 matcher = "AskUserQuestion"
 
+# Semgrep Guardian scans each file a Codex apply_patch writes and hands the
+# findings back as PostToolUse feedback. Claude Code runs Guardian through its
+# own semgrep plugin and omp through ~/.omp/agent/extensions/semgrep-guardian.ts;
+# omp reaches this catalog as `claude`, so `agents` must stay codex-only or both
+# would scan twice. Guardian ships inside the Claude plugin, so the launcher is
+# resolved from the newest plugin cache directory.
+[[hooks]]
+name = "posttooluse-semgrep-guardian-codex"
+events = ["tool.after"]
+agents = ["codex"]
+matcher = "apply_patch"
+timeout = "60s"
+command = [
+  "root=$(ls -td \"$HOME\"/.claude/plugins/cache/claude-plugins-official/semgrep/*/ 2>/dev/null | head -1); [ -n \"$root\" ] || exit 0; CLAUDE_PLUGIN_ROOT=\"${root%/}\" CLAUDE_PLUGIN_DATA=\"$HOME/.claude/plugins/data/semgrep-claude-plugins-official\" exec \"${root}scripts/hook\" auto PostToolUse",
+]
+
 [[hooks]]
 name = "precompact-goals-note-compaction-py"
 events = ["context.compact.before"]
