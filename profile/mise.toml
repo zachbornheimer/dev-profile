@@ -33,7 +33,7 @@ worktrunk = "0.80.0"
 "cargo:https://github.com/zachbornheimer/worktrunk-sync" = "rev:dc72a388ed2e4dba123b7bb20ee55d35e40f7543"
 
 [dotfiles]
-"~/Developer/Personal/mise.toml" = { source = "../root/mise.toml", mode = "symlink" }
+"~/Developer/Personal/mise.toml" = { source = "../root/mise.toml" }
 # hk imports languages/<lang>/hk.pkl relative to config.pkl, so the languages folder is linked beside it.
-"~/.config/hk/config.pkl" = { source = "../hk/hk.pkl", mode = "symlink" }
-"~/.config/hk/languages" = { source = "../languages", mode = "symlink" }
+"~/.config/hk/config.pkl" = { source = "../hk/hk.pkl" }
+"~/.config/hk/languages" = { source = "../languages" }

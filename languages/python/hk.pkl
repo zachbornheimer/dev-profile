@@ -8,6 +8,7 @@ steps: Mapping<String, Config.Step> = new {
   ["ruff-fix"] {
     fix =
       "ruff check --force-exclude --fix-only --unsafe-fixes --extend-select UP,FURB,SIM,PERF,C4,PIE {{files}}"
+    glob = List("**/*.py", "**/*.pyi")
   }
   ["uv-instead-of-python-in-tasks"] {
     fix = "dev-profile-uv-instead-of-python-in-tasks {{files}}"
@@ -22,10 +23,12 @@ slow: Mapping<String, Config.Step> = new {
     fix = "ruff check --force-exclude --fix {{files}}"
     check_diff =
       "ruff check --force-exclude --diff --exit-non-zero-on-fix {{ files }} && ruff check --force-exclude {{ files }}"
+    glob = List("**/*.py", "**/*.pyi")
     profiles = List("slow")
   }
   ["ty"] {
     check = "dev-profile-ty {{files}}"
+    glob = List("**/*.py", "**/*.pyi")
     profiles = List("slow")
   }
 }

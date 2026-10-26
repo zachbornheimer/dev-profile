@@ -36,6 +36,24 @@ yamllintConfig = configFor(List(".yamllint", ".yamllint.yaml", ".yamllint.yml"),
 gitleaksConfig = configFor(List(".gitleaks.toml", ".betterleaks.toml"), "gitleaks.toml")
 denyConfig = configFor(List("deny.toml", ".deny.toml"), "deny.toml")
 
+// Shellcheck receives shell files only. A script in home/*/bin carries no
+// suffix, so the shebang is the second half of the rule; both are needed.
+// It is a function, not a prefix: a multi-line Pkl value cannot end in the
+// newline a caller needs between the filter and the shellcheck call.
+local shellFiles =
+  """
+  shell_files() {
+    for f in "$@"; do
+      case "$f" in
+        *.sh|*.bash|*.zsh|*.ksh|*.dash|*.bats) echo "$f" ;;
+        *)
+          if [ "$(head -c 2 "$f" 2>/dev/null)" = '#!' ]; then echo "$f"; fi
+          ;;
+      esac
+    done
+  }
+  """
+
 /// The formatter that runs after every fixer: dprint waits for each step in `after`.
 function dprint(after: List<String>): Config.Step = new {
   check = "dprint check --config \(dprintConfig) --allow-no-files {{files}}"
@@ -250,8 +268,10 @@ slow: Mapping<String, Config.Step> = new {
     profiles = List("slow")
   }
   ["shellcheck"] {
-    check = "shellcheck --severity=warning {{files}}"
-    check_diff = "shellcheck --format=diff {{files}}"
+    check =
+      "\(shellFiles)\nFILES=$(shell_files {{files}})\n[ -n \"$FILES\" ] || exit 0\nshellcheck --severity=warning $FILES"
+    check_diff =
+      "\(shellFiles)\nFILES=$(shell_files {{files}})\n[ -n \"$FILES\" ] || exit 0\nshellcheck --format=diff $FILES"
     profiles = List("slow")
   }
   ["yamllint"] {
