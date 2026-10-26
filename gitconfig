@@ -1,17 +1,20 @@
 # Git hook keys for the dev profile, and nothing else. ~/.gitconfig includes this file only
 # under ~/Developer/Personal (includeIf "gitdir:~/Developer/Personal/"), so repos elsewhere
 # get no hooks. mise deploys it to ~/.config/git/dev-profile.gitconfig.
+# Git runs these from any process (agents, launchd, cron), so the PATH a login shell
+# builds is not guaranteed. hk steps call the dev-profile-* helpers by bare name; the
+# hook puts their directory on PATH itself, after the caller's dirs so nothing is shadowed.
 [hook "hk-commit-msg"]
-	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run commit-msg
+	command = test \"${HK:-1}\" = \"0\" || PATH=\"${PATH}:${HOME}/.local/share/dev-profile/bin\" /opt/homebrew/bin/mise x hk -- hk run commit-msg
 	event = commit-msg
 [hook "hk-pre-commit"]
-	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run pre-commit --staged
+	command = test \"${HK:-1}\" = \"0\" || PATH=\"${PATH}:${HOME}/.local/share/dev-profile/bin\" /opt/homebrew/bin/mise x hk -- hk run pre-commit --staged
 	event = pre-commit
 [hook "hk-pre-push"]
-	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run pre-push
+	command = test \"${HK:-1}\" = \"0\" || PATH=\"${PATH}:${HOME}/.local/share/dev-profile/bin\" /opt/homebrew/bin/mise x hk -- hk run pre-push
 	event = pre-push
 [hook "hk-prepare-commit-msg"]
-	command = test \"${HK:-1}\" = \"0\" || /opt/homebrew/bin/mise x hk -- hk run prepare-commit-msg --from-hook
+	command = test \"${HK:-1}\" = \"0\" || PATH=\"${PATH}:${HOME}/.local/share/dev-profile/bin\" /opt/homebrew/bin/mise x hk -- hk run prepare-commit-msg --from-hook
 	event = prepare-commit-msg
 [hook "wt-worktree-bootstrap"]
 	command = \"$HOME/.agents/hooks/wt-post-checkout\"

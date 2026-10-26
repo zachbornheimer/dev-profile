@@ -9,6 +9,8 @@ fail() {
 HK_FILE="$root/hk/hk.pkl" hk validate >/dev/null || fail hk/hk.pkl
 dprint output-resolved-config --config "$root/config/dprint.jsonc" >/dev/null || fail config/dprint.jsonc
 zsh -n "$root/shell/wt.zsh" || fail shell/wt.zsh
+bash "$root/tests/hook-path-free.sh" >/dev/null || fail "hook path fixture"
+bash "$root/tests/ban-trunk-prettier-fixture.sh" >/dev/null || fail "ban-trunk-prettier fixture"
 for f in "$root"/bin/*; do
 	bash -n "$f" || fail "bin/${f##*/}"
 done

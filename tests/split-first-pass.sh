@@ -11,7 +11,7 @@ tests=(
 	tests/profile-layout.sh
 	tests/no-worktree-paths.sh
 	tests/profile-deploy.sh
-	tests/bin-path-free.sh
+	tests/hook-path-free.sh
 	tests/public-only.sh
 	tests/conform-resolve-fixture.sh
 	tests/commit-fix-fixture.sh
