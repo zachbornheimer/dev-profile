@@ -33,6 +33,10 @@
 !/hk/*
 !/config/
 !/config/*
+!/languages/
+!/languages/**
+!/profile/
+!/profile/*
 !/shell/
 !/shell/**
 !/nvim/

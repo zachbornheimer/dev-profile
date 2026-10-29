@@ -90,7 +90,8 @@ process_type = "Background"
 # and `mise dot apply` see it from any directory. Sources are full paths: a relative
 # source resolves from ~/.config/mise (where this file is linked), not from the repo.
 "~/.config/hk/config.pkl" = { source = "~/Developer/Personal/dev-profile/hk/hk.pkl" }
-"~/.config/mise/conf.d/dev-profile.toml" = { source = "~/Developer/Personal/dev-profile/config/tools.toml" }
+# A folder fragment, so profile/mise.toml resolves its include paths inside the checkout.
+"~/.config/mise/conf.d/dev-profile" = { source = "~/Developer/Personal/dev-profile/profile" }
 "~/.config/dprint/dprint.jsonc" = { source = "~/Developer/Personal/dev-profile/config/dprint.jsonc" }
 "~/.config/worktrunk/config.toml" = { source = "~/Developer/Personal/dev-profile/config/worktrunk.toml" }
 "~/.config/yamllint/config" = { source = "~/Developer/Personal/dev-profile/config/yamllint.yaml" }
