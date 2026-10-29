@@ -21,6 +21,12 @@ Bash commands are checked in two layers, in union:
      layer that sees a flag built by command substitution (`...` or $(...)).
      It also runs alone when the quoting can't be parsed at all.
 
+A pin_decision answer that grants the bypass (`Decision <id> (<question>):
+<choice>`, the choice naming it) is the user's explicit, direct instruction
+and stands the tripwire down for the hook-skip family only — see the user
+authorisation section. That lookup fails CLOSED: without such a message in the
+current turn, every denial below stands.
+
 Fails OPEN (via run_hook) on any parse error or unexpected input.
 """
 
@@ -36,6 +42,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 
+from completion_gate_transcript import read_transcript_facts
 from eval_code import shell_candidates
 from hook_common import Decision, HookEvent, ShellCommand, run_hook
 
@@ -430,11 +437,107 @@ def existing_text(file_path: str) -> str:
         return ""
 
 
+# --- user authorisation: a pin_decision answer in the current turn -----------
+#
+# pin_decision delivers the user's pick as a user message of the form
+# `Decision <id> (<question>): <choice>` (omp: a steering user row in the
+# session transcript). When its CHOICE grants the bypass — names the hook-off
+# switches, the no-verify flag, "bypass", or an equivalent — that message is
+# the user's explicit, direct instruction and this tripwire stands down for
+# the hook-skip family (AUTHORISABLE_REASONS). The grant is scoped so nothing
+# else weakens: the choice must name the bypass (a Decision about anything
+# else, or one that refuses, authorises nothing), it must be the current
+# turn's user message (a grant from an earlier turn is stale), and the
+# non-hook-skip reasons stay denied whatever the user picks.
+
+DECISION_ANSWER = re.compile(r"Decision\s+\d+\s+\(.*\):\s*(?P<choice>.*)")
+BYPASS_GRANT = re.compile(
+    r"(-{0,2}no[-_ ]?verify"
+    r"|\bbypass"
+    r"|\b(HK|HUSKY|LEFTHOOK)=[\"']?(0|false|no|off)\b"
+    r"|\bHK_SKIP_HOOKS?\b|\bLEFTHOOK_EXCLUDE\b"
+    r"|\bhookspath\b"
+    r"|\bskip(ping)?\s+(?:the\s+)?hooks?\b"
+    r"|\bhooks?\s+(?:are\s+)?off\b"
+    r"|\bwithout\s+(?:the\s+)?hooks?\b"
+    r"|\bdisable\s+(?:the\s+)?hooks?\b)",
+    re.IGNORECASE,
+)
+GRANT_REFUSED = re.compile(
+    r"^\W*(?:no|nope|nah|never|not|don'?t|dont)(?![\w-])", re.IGNORECASE
+)
+
+# A granting Decision covers exactly the denials about skipping hooks. A
+# forced push to a protected target, a lockfile edit, a generated-file edit and
+# a new suppression pragma are not hook skips and stay denied whatever the user
+# picks — "do not weaken the guard for anything else". (Those reasons are
+# formatted per target/pragma anyway, so they sit outside this set.)
+AUTHORISABLE_REASONS = frozenset(
+    {
+        NO_VERIFY_REASON,
+        TEXT_NO_VERIFY_REASON,
+        TEXT_SHORT_N_REASON,
+        HOOKS_PATH_REASON,
+        HOOK_ENV_REASON,
+        HOOK_CONFIG_REASON,
+        WT_REASON,
+        SCRIPT_REASON,
+        HELPER_REASON,
+    }
+)
+
+
+def granting_answer(message: str) -> str | None:
+    """The `Decision <id> (<question>): <choice>` line of ``message`` granting the bypass.
+
+    Only the choice counts — it is the user's own text — and it must both name
+    the bypass and not refuse it. None for a plain message, a Decision about
+    something else, or a refusal.
+    """
+    for line in message.splitlines():
+        answer = DECISION_ANSWER.match(line.strip())
+        if answer is None:
+            continue
+        choice = answer.group("choice")
+        if GRANT_REFUSED.match(choice) or not BYPASS_GRANT.search(choice):
+            continue
+        return line
+    return None
+
+
+def authorising_decision(event: HookEvent) -> str | None:
+    """The current turn's user message granting the bypass, or None (fail closed).
+
+    pin_decision's answer arrives as a user message in the session transcript
+    (``transcript_path`` is on every hook payload the omp bridge builds); the
+    current turn's message is the one being answered now. No transcript, an
+    undecodable one, or an answer that does not grant returns None and the
+    denial stands.
+    """
+    transcript_path = event.field("transcript_path", "transcriptPath")
+    if not transcript_path:
+        return None
+    try:
+        facts = read_transcript_facts(transcript_path)
+    except Exception:  # fail closed: an authorisation check must never fail open
+        return None
+    return granting_answer(facts.user_prompt) if facts is not None else None
+
+
 # --- entry ----------------------------------------------------------------------
 
 
-def _verdict(reason: str | None, tool_name: str) -> Decision:
+def _verdict(reason: str | None, tool_name: str, event: HookEvent) -> Decision:
     if reason is not None:
+        granted = (
+            authorising_decision(event) if reason in AUTHORISABLE_REASONS else None
+        )
+        if granted is not None:
+            return Decision.allow(
+                "The user explicitly instructed this bypass: their pin_decision "
+                "answer in the current turn grants it.",
+                log_detail=f"user-decision: {granted}",
+            )
         return Decision.deny(reason)
     return Decision.no_objection(f"{tool_name}:no-bypass-pattern")
 
@@ -494,7 +597,7 @@ def decide(event: HookEvent) -> Decision | None:
     xd_command = xd_run_command(event) if tool_name == "Write" else None
     if xd_command is not None:
         return _verdict(
-            bash_bypass_reason(xd_command) if xd_command else None, "run_command"
+            bash_bypass_reason(xd_command) if xd_command else None, "run_command", event
         )
     if event.raw_tool_name == "eval":
         code = event.tool_input("code")
@@ -503,13 +606,13 @@ def decide(event: HookEvent) -> Decision | None:
         # code can hand a shell (lib/eval_code.py; ZYS-1758 ruling 3).
         commands = eval_run_commands(code) + shell_candidates(code, language)
         reasons = (bash_bypass_reason(c) for c in commands)
-        return _verdict(next((r for r in reasons if r), None), "eval")
+        return _verdict(next((r for r in reasons if r), None), "eval", event)
     match tool_name:
         case "Bash":
             command = event.tool_input("command")
             if not command:
                 return None
-            return _verdict(bash_bypass_reason(command), tool_name)
+            return _verdict(bash_bypass_reason(command), tool_name, event)
         case "Edit" | "Write":
             file_path = event.tool_input("file_path")
             if not file_path:
@@ -520,7 +623,9 @@ def decide(event: HookEvent) -> Decision | None:
             else:
                 old_text = existing_text(file_path)
                 new_text = event.tool_input("content")
-            return _verdict(file_edit_reason(file_path, old_text, new_text), tool_name)
+            return _verdict(
+                file_edit_reason(file_path, old_text, new_text), tool_name, event
+            )
         case _:
             return None
 
