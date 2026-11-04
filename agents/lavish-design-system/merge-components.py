@@ -3,8 +3,9 @@
 
 import pathlib
 import re
+import subprocess
 
-root = pathlib.Path("/Users/zbornheimer/.lavish-axi/design-system/components")
+root = pathlib.Path(__file__).resolve().parent / "components"
 decls = {}
 order = []
 
@@ -34,13 +35,14 @@ for path in sorted(root.glob("*/preview.html")):
     for sel, body in re.findall(r"([^{}]+)\{([^{}]+)\}", match.group(1)):
         add(sel, body, path.parent.name)
 
-out = pathlib.Path("/Users/zbornheimer/.lavish-axi/design-system/components.css")
+out = root.parent / "components.css"
 lines = [
-    "/* Generated from components/*/preview.html. Cover's canvas rules are omitted. */",
+    "/* Generated from component preview.html files. Cover's canvas rules are omitted. */",
     "/* Regenerate with the merge script if the design-system zip is replaced. Do not edit by hand. */",
     "",
 ]
 for sel in order:
     lines.append(f"{sel} {{{decls[sel]}}}")
 out.write_text("\n".join(lines) + "\n")
+subprocess.run(["dprint", "fmt", str(out)], check=True)
 print(f"wrote {out} selectors={len(order)} bytes={out.stat().st_size}")

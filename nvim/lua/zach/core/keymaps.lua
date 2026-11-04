@@ -175,3 +175,14 @@ end, { expr = true, desc = "Exit insert mode and save" })
 
 vim.keymap.set("n", "<C-8>", 'viw"-y:%s/<C-r>-/<C-r>-/g<Left><Left>')
 vim.keymap.set("v", "<C-8>", '"-y:%s/<C-r>-/<C-r>-/g<Left><Left>')
+
+-- Reveal the current file in Snacks Explorer.
+vim.keymap.set("n", "<leader>cf", function()
+  Snacks.explorer.reveal()
+end, { desc = "Reveal current file in Explorer" })
+
+vim.keymap.set("n", "<leader>cd", function()
+  Snacks.picker.explorer({
+    cwd = vim.fn.expand("%:p:h"),
+  })
+end, { desc = "Explore current file's directory" })

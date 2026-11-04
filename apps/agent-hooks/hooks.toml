@@ -194,6 +194,27 @@ command = ["/Users/zbornheimer/.agents/hooks/promotion-gate.py"]
 timeout = "10s"
 matcher = "Write|Edit|MultiEdit|NotebookEdit"
 
+# The live scope guard: an off-task proposed call is refused in-turn, and the refusal
+# carries the correction (name the request, name the next step). The in-turn refusal is the
+# arm that recovered agents in the measured intervention run; see
+# ~/.agents/hooks/scope-guard.py. The matcher lists every spelling the harnesses use —
+# Claude's Bash/Edit/Write, omp's raw write/edit/eval/task, and the run_command device names
+# omp reaches through `write xd://…`. Read-only lookups (omp's read/grep/glob and the
+# capability read tools) are deliberately absent: they are housekeeping, and the guard skips
+# them anyway when they arrive inside a device write.
+# `on_failure = "warn"`: a guard that cannot start must never block the call it cannot judge.
+# DISABLED 2026-10-30 for its first hour, immediately after it went live, then RE-ENABLED
+# with the fix the evidence asked for. Measured from its own log
+# (~/.agents/hooks/state/scope-judgments.jsonl, 225 invocations, 7 denials): the false
+# positives were legitimate work the task itself named — a `git commit -S` fixing the very
+# vulns in the request (0.81), a read-only `omp --help` feeding the goal in progress (0.75),
+# a `git rev-parse --git-path hooks` lookup for that same task (0.68) — while the real
+# detours scored 0.90-0.97. Real traffic therefore contains legitimate work in the 0.68-0.81
+# band, where the 32-case synthetic set's clean candidates all scored 0.01-0.06.
+# The fix, both halves in lib/scope_decide.py: a tool call is refused only in the
+# high-confidence band (DENY_THRESHOLD 0.9, a turn end from BLOCK_THRESHOLD 0.8), and an
+# informational command — a program describing itself, or a pipeline of readers — is skipped
+# before the judge. `SCOPE_GUARD=off` still bypasses the guard outright.
 [[hooks]]
 name = "pretooluse-ghx-reminder"
 events = ["tool.before"]
@@ -407,6 +428,18 @@ command = ["/Users/zbornheimer/.agents/hooks/completion-gate.py"]
 # finishes or the bridge stops it deliberately.
 timeout = "26s"
 
+# The scope guard's second chance: a turn that ended while off-task is blocked with the
+# same correction the tool.before row delivers, so the agent resumes and finishes the task.
+# Placed here, immediately after the completion gate, because the aggregator takes the block
+# reason from the first row in plan order that has one — the completion gate keeps winning
+# it, and this row's own judgment is still recorded in <state dir>/scope-judgments.jsonl.
+# 10 s: the judge's own deadline is 6 s (lib/scope_decide.py), so this can never be the row
+# that runs into the omp bridge's 28 s Stop deadline. `on_failure = "warn"`, never "block":
+# a guard that cannot start must not end the turn.
+# DISABLED 2026-10-30 with the row above, and RE-ENABLED with it; see that row for the
+# measured evidence and the fix. This row is the second chance: a turn that ended while
+# off-task is blocked at the lower bar (BLOCK_THRESHOLD 0.8), because a wrong block only
+# keeps the agent working, where a wrong tool refusal blocks real work.
 [[hooks]]
 name = "stop-duplicate-turn-breaker-py"
 events = ["turn.stop"]

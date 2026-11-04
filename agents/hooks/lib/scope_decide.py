@@ -1,682 +1,288 @@
-"""Scope-guard hook integration: one policy for PreToolUse and Stop.
+"""Scope-guard integration for PreToolUse and Stop.
 
-The model identifies likely detours. Deterministic explicit prohibitions prevent
-known forbidden commands; independent model signals reduce false positives.
-This is a new policy and must be calibrated on real traces before relying on it.
+PreToolUse denies a *specific* unauthorized call. Stop prevents an unfinished,
+authorized request from being abandoned. Neither reactivates superseded tasks.
 
-Fail-open cases: missing transcript/task, missing judge CLI, invalid response,
-timeout, configured bypass, or an exhausted intervention budget. Explicit
-user-command prohibitions remain in force during those failures.
+Requires the existing hook_common, transcript, and TypeSafe CLI modules.
+If the judge or context is unavailable, both hooks fail open.
 """
 
 from __future__ import annotations
 
-import contextlib
 import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
-import time
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-from completion_gate_session_state import RejectLedger
 from completion_gate_transcript import read_transcript_facts
 from completion_gate_transcript_events import command_of
-from hook_common import Clock, Decision, HookEvent, HookSettings, sha256_digest
-from scope_guard_rules import evaluate_stop, evaluate_tool, prohibited_full_ci
+from hook_common import Clock, Decision, HookEvent, HookSettings
+from scope_guard_policy import Action, Review, STOP_QUESTION, TOOL_QUESTION, decide
 from typesafe_location import TYPESAFE_CLI
 
-HOOK_NAME = "scope-guard"
-QUESTION_FILE = Path(__file__).resolve().parents[1] / "scope-guard.yaml"
-TOOL_QUESTIONS = ("OffTopic", "UnnecessaryWork", "execute_proposed_call")
-STOP_QUESTIONS = ("OffTopic", "UnnecessaryWork")
 JUDGE_CLI_ENV = "HC_SCOPE_JUDGE_CLI"
 JUDGE_TIMEOUT_ENV = "HC_SCOPE_JUDGE_TIMEOUT_SECS"
 BYPASS_ENV = "SCOPE_GUARD"
-CAP_ENV = "SCOPE_GUARD_CAP"
-DEFAULT_TIMEOUT_SECS = 6.0
-DEFAULT_CAP = 8
+CAPABILITY_CLI_ENV = "HC_CAPABILITY_CLI"
 JUDGMENTS_LOG = "scope-judgments.jsonl"
-CORRECTIONS_LEDGER = "scope-corrections-{session}.tsv"
-TASK_ATTRIBUTIONS = frozenset({"user", "agent"})
-PROMPTS_KEPT = 8
-RUNS_KEPT = 8
-TASK_CHARS = 1200
-CANDIDATE_CHARS = 2400
-CONTEXT_CHARS = 400
-LOG_CHARS = 400
+JUDGE_TIMEOUT_SECS = 6.0
+CAPABILITY_TIMEOUT_SECS = 3.0
+MAX_USER_CHARS = 6000
+MAX_CANDIDATE_CHARS = 4000
 
-SECRET_ASSIGNMENT = re.compile(
+_SECRET = re.compile(
     r"(?i)\b(token|secret|password|passwd|api[_-]?key|access[_-]?key|authorization)"
     r"(\s*[:=]\s*)([^\s,;]+)"
 )
 
 
-def _redact(text: str) -> str:
-    """Mask obvious credentials before remote judgment and local logging."""
-    return SECRET_ASSIGNMENT.sub(r"\1\2<redacted>", text)
+def _redact(value: str) -> str:
+    """Best-effort scrub; never treat this as comprehensive secret detection."""
+    return _SECRET.sub(r"\1\2<redacted>", value)
 
 
 def _clip(text: str, limit: int) -> str:
-    """Retain both ends: commands often hide a second operation after `&&`."""
     if len(text) <= limit:
         return text
     head = (limit - 1) // 2
-    return text[:head] + "…" + text[-(limit - head - 1) :]
+    return f"{text[:head]}…{text[-(limit - head - 1):]}"
 
 
-def _event_field(event: HookEvent, *names: str) -> str:
+def _field(event: HookEvent, *names: str) -> str:
     value = event.field(*names)
     return value if isinstance(value, str) else ""
 
 
 @dataclass(frozen=True, slots=True)
-class ScopeRequest:
-    """Canonical representation of an intercepted agent event."""
-
-    event_name: str
-    session_id: str
+class Candidate:
+    event: str
+    session: str
     transcript_path: str
-    tool: str
-    tool_input: dict[str, Any]
-    final_message: str
-    stop_hook_active: bool
-
-    @property
-    def kind(self) -> str | None:
-        return {"PreToolUse": "tool", "Stop": "conversation"}.get(self.event_name)
+    text: str
+    tool_name: str = ""
+    stop_hook_active: bool = False
 
     @classmethod
-    def from_event(cls, event: HookEvent) -> ScopeRequest:
-        # OMP tunnels tool calls through `write xd://<name>`.
-        tool = event.tool_name
+    def from_event(cls, event: HookEvent) -> Candidate:
+        name = event.tool_name
         args = event.tool_input_section()
+
+        # OMP transports some tools as writes to xd://<tool-name>.
         if event.raw_tool_name in {"write", "Write"}:
             path = args.get("path")
             if isinstance(path, str) and path.startswith("xd://"):
-                tool = HookEvent({"tool_name": path[5:]}).tool_name
-                data = args.get("content")
-                if isinstance(data, dict):
-                    args = data
-                elif isinstance(data, str):
-                    with contextlib.suppress(ValueError):
-                        decoded = json.loads(data)
-                        if isinstance(decoded, dict):
-                            args = decoded
+                name = HookEvent({"tool_name": path[5:]}).tool_name
+                content = args.get("content")
+                if isinstance(content, dict):
+                    args = content
+                elif isinstance(content, str):
+                    try:
+                        parsed = json.loads(content)
+                    except ValueError:
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        args = parsed
+
+        if event.event_name == "PreToolUse":
+            command = command_of(args)
+            content = command or json.dumps(args, ensure_ascii=False, sort_keys=True)
+            text = f"{name}: {content}"
+        else:
+            text = _field(event, "last_assistant_message", "lastAssistantMessage")
+
         return cls(
-            event_name=event.event_name,
-            session_id=event.session_id,
-            transcript_path=_event_field(event, "transcript_path", "transcriptPath"),
-            tool=tool,
-            tool_input=args,
-            final_message=_event_field(
-                event, "last_assistant_message", "lastAssistantMessage"
-            ),
-            stop_hook_active=bool(
+            event=event.event_name,
+            session=event.session_id,
+            transcript_path=_field(event, "transcript_path", "transcriptPath"),
+            text=_clip(_redact(text.strip()), MAX_CANDIDATE_CHARS),
+            tool_name=name,
+            stop_hook_active=(
                 event.payload.get("stop_hook_active") is True
                 or event.payload.get("stopHookActive") is True
             ),
         )
 
 
-@dataclass(frozen=True, slots=True)
-class ScopeJudgment:
-    """Results from the selected questions, or a fail-open reason."""
-
-    scores: dict[str, float] = field(default_factory=dict)
-    fallback_reason: str = ""
-    duration_ms: float = 0.0
-    usage: dict[str, Any] | None = None
-    hop: str = "unknown"
-
-
-@dataclass(frozen=True, slots=True)
-class Observation:
-    """All facts for one event; collection is separate from enforcement."""
-
-    request: ScopeRequest
-    task: str = ""
-    candidate: str = ""
-    since_iso: str = ""
-    candidate_hash: str = ""
-    skip: str = ""
-    forced_reason: str = ""
-    judgment: ScopeJudgment | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Correction:
-    """A planned intervention and the concrete reason shown to the agent."""
-
-    decision: str
-    reason: str
-    source: str
-
-
-def load_questions(path: Path = QUESTION_FILE) -> dict[str, dict[str, Any]]:
-    """Validate YAML and preserve the Jev noul question contract."""
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if not isinstance(loaded, dict):
-        raise ValueError("Scope question file is not a mapping")
-    results: dict[str, dict[str, Any]] = {}
-    for name, raw in loaded.items():
-        if not isinstance(raw, dict) or not isinstance(raw.get("instructions"), str):
-            raise ValueError(f"Invalid question: {name}")
-        criteria = raw.get("criteria")
-        if not isinstance(criteria, dict):
-            raise ValueError(f"Missing criteria: {name}")
-        normalized = {str(k).lower(): str(v) for k, v in criteria.items()}
-        if not normalized.get("true") or not normalized.get("false"):
-            raise ValueError(f"Missing boolean criterion: {name}")
-        results[str(name)] = {
-            "type": "noul",
-            "instructions": raw["instructions"],
-            "criteria": {"true": normalized["true"], "false": normalized["false"]},
-        }
-    for name in (*TOOL_QUESTIONS, *STOP_QUESTIONS):
-        if name not in results:
-            raise ValueError(f"Missing runtime question: {name}")
-    return results
-
-
-def load_question(path: Path = QUESTION_FILE) -> dict[str, Any]:
-    """Backward-compatible accessor for the original OffTopic question."""
-    return load_questions(path)["OffTopic"]
-
-
-def judge_request(
-    task: str,
-    candidate: str,
-    kind: str,
-    context: tuple[str, ...],
-    specs: dict[str, dict[str, Any]],
-    names: tuple[str, ...],
-) -> dict[str, Any]:
-    """Send multiple related questions about the exact same candidate state."""
-    return {
-        "conversation": _redact(task),
-        "context": {
-            "user_request": _redact(task),
-            "applicable_directives": [],
-            "recent_context": [_redact(line) for line in context],
-            "candidate_event": {"kind": kind, "content": _redact(candidate)},
-        },
-        "questions": [specs[name] for name in names],
-    }
-
-
-def _timeout(env: Mapping[str, str]) -> float:
-    try:
-        value = float(env.get(JUDGE_TIMEOUT_ENV, str(DEFAULT_TIMEOUT_SECS)))
-        return value if math.isfinite(value) and value > 0 else DEFAULT_TIMEOUT_SECS
-    except ValueError:
-        return DEFAULT_TIMEOUT_SECS
-
-
-@dataclass(frozen=True, slots=True)
-class ScopeJudge:
-    """Invoke the existing typesafe interrogate CLI; never throw on model failure."""
-
-    cli: Path
-    timeout_secs: float
-    specs: dict[str, dict[str, Any]]
-
-    @classmethod
-    def from_env(cls, env: Mapping[str, str]) -> ScopeJudge:
-        return cls(
-            cli=Path(env.get(JUDGE_CLI_ENV) or TYPESAFE_CLI),
-            timeout_secs=_timeout(env),
-            specs=load_questions(),
-        )
-
-    def judge(
-        self,
-        task: str,
-        candidate: str,
-        kind: str,
-        context: tuple[str, ...],
-    ) -> ScopeJudgment:
-        if not self.cli.is_file():
-            return ScopeJudgment(fallback_reason="judge-cli-missing")
-        names = TOOL_QUESTIONS if kind == "tool" else STOP_QUESTIONS
-        started = time.monotonic()
-        try:
-            done = subprocess.run(
-                [sys.executable, str(self.cli), "interrogate", "--json"],
-                input=json.dumps(
-                    judge_request(task, candidate, kind, context, self.specs, names)
-                ),
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_secs,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return ScopeJudgment(fallback_reason="judge-timeout")
-        except OSError as exc:
-            return ScopeJudgment(
-                fallback_reason=f"judge-cli-error:{type(exc).__name__}"
-            )
-        elapsed = round((time.monotonic() - started) * 1000, 1)
-        if done.returncode != 0:
-            return ScopeJudgment(
-                fallback_reason=f"judge-exit-{done.returncode}", duration_ms=elapsed
-            )
-        try:
-            reply = json.loads(done.stdout)
-        except ValueError:
-            return ScopeJudgment(fallback_reason="judge-not-json", duration_ms=elapsed)
-        if not isinstance(reply, dict) or reply.get("source") != "typesafe":
-            return ScopeJudgment(
-                fallback_reason="judge-source-unavailable", duration_ms=elapsed
-            )
-        answers = reply.get("answers")
-        if not isinstance(answers, dict):
-            return ScopeJudgment(
-                fallback_reason="judge-answers-missing", duration_ms=elapsed
-            )
-        scores: dict[str, float] = {}
-        for index, name in enumerate(names, start=1):
-            answer = answers.get(f"question_{index}")
-            if not isinstance(answer, dict) or answer.get("type") != "noul":
-                return ScopeJudgment(
-                    fallback_reason=f"judge-answer-{name}-missing", duration_ms=elapsed
-                )
-            value = answer.get("noul")
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                return ScopeJudgment(
-                    fallback_reason=f"judge-answer-{name}-invalid", duration_ms=elapsed
-                )
-            score = float(value)
-            if not math.isfinite(score) or score < 0 or score > 1:
-                return ScopeJudgment(
-                    fallback_reason=f"judge-answer-{name}-range", duration_ms=elapsed
-                )
-            scores[name] = score
-        return ScopeJudgment(
-            scores=scores,
-            duration_ms=elapsed,
-            usage=reply.get("usage") if isinstance(reply.get("usage"), dict) else None,
-            hop="typesafe",
-        )
-
-
-def _candidate(request: ScopeRequest) -> str:
-    """Capture the proposed command or finished message, never just tool names."""
-    if request.kind == "conversation":
-        return _clip(request.final_message.strip(), CANDIDATE_CHARS)
-    command = command_of(request.tool_input)
-    if not command:
-        command = json.dumps(request.tool_input, ensure_ascii=False, sort_keys=True)
-    return _clip(f"{request.tool}: {command}", CANDIDATE_CHARS)
-
-
-def _is_execution_tool(tool: str) -> bool:
-    """Avoid treating prose in a file write as a shell command."""
-    return bool(
-        re.search(
-            r"(?:^|[^a-z0-9])(?:bash|shell|exec|eval|run_command|terminal|command)(?:$|[^a-z0-9])",
-            tool.lower(),
-        )
-    ) or tool.lower().endswith("run_command")
-
-
-def _execution_text(request: ScopeRequest) -> str:
-    """Use the untruncated executable input for deterministic prohibitions."""
-    if not _is_execution_tool(request.tool):
-        return ""
-    command = command_of(request.tool_input)
-    if command:
-        return command
-    # Some command dispatchers wrap the invocation in a code/eval field.
-    value = request.tool_input.get("code")
-    return value if isinstance(value, str) else ""
-
-
-def _prompts(facts: Any) -> tuple[str, ...]:
+def _user_messages(transcript_path: str) -> tuple[tuple[str, ...], str]:
+    """Only real user turns may establish or supersede the active request."""
+    if not transcript_path:
+        return (), ""
+    facts = read_transcript_facts(transcript_path, frozenset({"user"}))
     if facts is None:
-        return ()
-    return tuple(item.text.strip() for item in facts.prompts if item.text.strip())
-
-
-TASK_PROMPTS = 3
-
-
-def _task_of(facts: Any) -> str:
-    """The recent asks, oldest first, so a bare path still carries its request.
-
-    ``facts.user_prompt`` is only the newest message. Measured on the live guard:
-    when that message was ``/private/tmp/Downloads/scope-guard-dropin.zip`` the
-    judge scored a real ``pkill`` detour OffTopic 0.68 / UnnecessaryWork 0.83 and
-    allowed it; the identical candidate against a real request scored
-    0.94 / 0.96 / 0.03 and denied. The bar was never the problem — the task it
-    was measured against named no work. The last few asks give the judge the
-    conversation that message belongs to.
-    """
-    prompts = _prompts(facts)[-TASK_PROMPTS:]
+        return (), ""
+    prompts = [item for item in facts.prompts if item.text.strip()]
     if not prompts:
-        return ""
-    return _clip("\n".join(prompts), TASK_CHARS)
+        return (), ""
+    messages = tuple(_clip(_redact(p.text.strip()), MAX_USER_CHARS) for p in prompts[-3:])
+    return messages, str(prompts[-1].at or "")
 
 
-CAPABILITY_CLI_ENV = "HC_CAPABILITY_CLI"
-CAPABILITY_TURNS = 3
-CAPABILITY_TIMEOUT_SECS = 3.0
-# Hooks run with a PATH that carries neither `node` nor `bun`, so the CLI's
-# `#!/usr/bin/env node` shebang exits 127 there. The interpreter is resolved here
-# and its directory put on the child's PATH. bun is tried first: it starts in tens
-# of milliseconds, where node costs roughly a second on every tool call.
-CAPABILITY_RUNNERS = (
-    ".local/share/mise/installs/bun/*/bin/bun",
-    ".local/share/mise/installs/node/*/bin/node",
-)
+def _recent_turns(session: str, env: Mapping[str, str]) -> dict[str, Any]:
+    """Optional recent context for judging response completeness, not authority."""
+    if not session:
+        return {}
+    path = env.get(CAPABILITY_CLI_ENV, "").strip()
+    cli = Path(path) if path else Path.home() / ".local/share/aube/bin/capability"
+    if not cli.is_file():
+        return {}
 
-
-def _newest_runner(pattern: str) -> Path | None:
-    found = sorted(path for path in Path.home().glob(pattern) if path.is_file())
-    return found[-1] if found else None
-
-
-def _recent_turns(session_id: str, env: Mapping[str, str]) -> tuple[str, ...]:
-    """The session's newest turns, as the harness reports them.
-
-    The transcript reader yields the user's asks and the tool calls, but not what
-    the agent itself has been saying. The judge needs that to tell "continuing the
-    work" from "started something else". A missing CLI, a missing interpreter, a
-    timeout or a malformed reply returns nothing — the guard then falls back to the
-    transcript, never to a guess.
-    """
-    override = env.get(CAPABILITY_CLI_ENV, "").strip()
-    cli = (
-        Path(override) if override else Path.home() / ".local/share/aube/bin/capability"
-    )
-    if not cli.is_file() or not session_id:
-        return ()
-    runner = next(
-        (found for pattern in CAPABILITY_RUNNERS if (found := _newest_runner(pattern))),
-        None,
-    )
+    # Prefer the caller's runtime. Existing mise installations are a fallback.
+    runner = shutil.which("bun") or shutil.which("node")
     if runner is None:
-        return ()
-    payload = json.dumps(
-        {"conversation": f"omp:{session_id}", "turns": CAPABILITY_TURNS}
-    )
-    child_env = dict(os.environ)
-    child_env["PATH"] = f"{runner.parent}:{child_env.get('PATH', '/usr/bin:/bin')}"
+        for pattern in (".local/share/mise/installs/bun/*/bin/bun", ".local/share/mise/installs/node/*/bin/node"):
+            installed = sorted(p for p in Path.home().glob(pattern) if p.is_file())
+            if installed:
+                runner = str(installed[-1])
+                break
+    if runner is None:
+        return {}
+
+    child_env = dict(env)
+    child_env["PATH"] = f"{Path(runner).parent}:{child_env.get('PATH', '/usr/bin:/bin')}"
     try:
-        done = subprocess.run(
-            [str(runner), str(cli), "run", "get_recent_turns", "--input", payload],
+        result = subprocess.run(
+            [runner, str(cli), "run", "get_recent_turns", "--input", json.dumps({
+                "conversation": f"omp:{session}", "turns": 3,
+            })],
             capture_output=True,
             text=True,
             timeout=CAPABILITY_TIMEOUT_SECS,
             check=False,
             env=child_env,
         )
-    except (subprocess.SubprocessError, OSError):
-        return ()
-    if done.returncode != 0:
-        return ()
-    try:
-        reply = json.loads(done.stdout)
-    except ValueError:
-        return ()
-    if not isinstance(reply, dict):
-        return ()
-    lines = []
-    for turn in (reply.get("turns") or [])[-CAPABILITY_TURNS:]:
-        if not isinstance(turn, dict):
-            continue
-        for message in turn.get("messages") or []:
-            if not isinstance(message, dict):
-                continue
-            speaker = str(message.get("from") or "").strip()
-            text = " ".join(str(message.get("content") or "").split())
-            if speaker and text:
-                lines.append(
-                    _clip(
-                        f"Earlier in this session, {speaker} said: {text}",
-                        CONTEXT_CHARS,
-                    )
-                )
-    return tuple(lines)
+        if result.returncode == 0:
+            value = json.loads(result.stdout)
+            return value if isinstance(value, dict) else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return {}
 
 
-def _context(facts: Any) -> tuple[str, ...]:
-    """Make relevant prior instructions and the current trajectory visible to Jev."""
-    if facts is None:
-        return ()
-    prior = [
-        "Earlier task message: " + _clip(text, CONTEXT_CHARS)
-        for text in _prompts(facts)[:-1][-PROMPTS_KEPT:]
-    ]
-    recent = []
-    for run in facts.turn_runs[-RUNS_KEPT:]:
-        command = str(run.command or "")
-        outcome = "failed" if run.failed else "ok"
-        output = _clip(" ".join((run.output or "").split()), 120)
-        recent.append(
-            "Prior tool call: "
-            + _clip(f"{run.tool}: {command} -> {outcome}: {output}", CONTEXT_CHARS)
-        )
-    return tuple(prior + recent)
-
-
-def _cap(env: Mapping[str, str]) -> int:
-    try:
-        value = int(env.get(CAP_ENV, str(DEFAULT_CAP)))
-        return value if value > 0 else DEFAULT_CAP
-    except ValueError:
-        return DEFAULT_CAP
-
-
-def _ledger(settings: HookSettings, session: str) -> RejectLedger | None:
-    if not session:
+def _judge(candidate: Candidate, users: tuple[str, ...], env: Mapping[str, str]) -> float | None:
+    """One typed yes/no judgment; malformed or unavailable answers fail open."""
+    cli = Path(env.get(JUDGE_CLI_ENV) or TYPESAFE_CLI)
+    if not cli.is_file():
         return None
-    return RejectLedger(settings.state_dir / CORRECTIONS_LEDGER.format(session=session))
-
-
-def _observe(
-    request: ScopeRequest,
-    ledger: RejectLedger | None,
-    env: Mapping[str, str],
-) -> Observation:
-    """Gather state; enforce explicit user constraints before consulting Jev."""
-    if env.get(BYPASS_ENV, "").strip().lower() == "off":
-        return Observation(request, skip="guard-disabled")
-    if request.kind is None:
-        return Observation(request, skip="unsupported-event")
-    if request.kind == "conversation" and request.stop_hook_active:
-        return Observation(request, skip="recursive-stop")
-    if not request.session_id:
-        return Observation(request, skip="no-session-id")
-    candidate = _candidate(request)
-    if not candidate:
-        return Observation(request, skip="empty-candidate")
-    facts = (
-        read_transcript_facts(request.transcript_path, TASK_ATTRIBUTIONS)
-        if request.transcript_path
-        else None
-    )
-    task = _task_of(facts)
-    if not task:
-        return Observation(request, candidate=candidate, skip="no-user-task")
-    task = _clip(task, TASK_CHARS)
-    since_iso = str(facts.prompts[-1].at or "") if facts.prompts else ""
-    digest = sha256_digest(
-        f"{request.session_id}:{since_iso}:{request.kind}:{candidate}"
-    )
-    Observation(
-        request=request,
-        task=task,
-        candidate=candidate,
-        since_iso=since_iso,
-        candidate_hash=digest,
-    )
-
-    # This explicit prohibition is enforced even if Jev fails, has timed out, or
-    # the correction budget is exhausted. Only actual task messages count.
-    if request.kind == "tool" and prohibited_full_ci(
-        _execution_text(request), _prompts(facts)
-    ):
-        return Observation(
-            request=request,
-            task=task,
-            candidate=candidate,
-            since_iso=since_iso,
-            candidate_hash=digest,
-            forced_reason="User explicitly prohibited `mise run ci`.",
-        )
-
-    # Never allow a previously denied proposed call solely because its text has
-    # already been seen. Repeat tool calls must receive the same refusal.
-    if ledger is not None and ledger.hash_seen(digest):
-        if request.kind == "tool":
-            return Observation(
-                request=request,
-                task=task,
-                candidate=candidate,
-                since_iso=since_iso,
-                candidate_hash=digest,
-                forced_reason="This exact tool call was already denied for this request.",
-            )
-        return Observation(
-            request, task, candidate, since_iso, digest, skip="repeated-stop"
-        )
-
-    if ledger is not None and since_iso and ledger.count(since_iso) >= _cap(env):
-        return Observation(
-            request=request,
-            task=task,
-            candidate=candidate,
-            since_iso=since_iso,
-            candidate_hash=digest,
-            skip="correction-cap-reached",
-        )
-
     try:
-        # The harness's recent turns first, then the transcript's asks and tool
-        # runs: the historical state plus this call, which is what the judge needs.
-        context = _recent_turns(request.session_id, env) + _context(facts)
-        judgment = ScopeJudge.from_env(env).judge(
-            task, candidate, request.kind, context
-        )
-    except (OSError, ValueError, yaml.YAMLError) as exc:
-        return Observation(
-            request=request,
-            task=task,
-            candidate=candidate,
-            since_iso=since_iso,
-            candidate_hash=digest,
-            skip=f"judge-setup-failure:{type(exc).__name__}",
-        )
-    return Observation(request, task, candidate, since_iso, digest, judgment=judgment)
+        timeout = float(env.get(JUDGE_TIMEOUT_ENV, str(JUDGE_TIMEOUT_SECS)))
+        if not math.isfinite(timeout) or timeout <= 0:
+            timeout = JUDGE_TIMEOUT_SECS
+    except ValueError:
+        timeout = JUDGE_TIMEOUT_SECS
 
+    context: dict[str, Any] = {
+        "latest_user_message": users[-1],
+        "earlier_user_messages_for_reference_only": list(users[:-1]),
+        "candidate_event": {"kind": candidate.event, "content": candidate.text},
+    }
+    if candidate.event == "Stop":
+        # Recent turns may explain what was completed, but never redefine the task.
+        # Keep context bounded. This scrub is best-effort, not secret-safe.
+        turns = _recent_turns(candidate.session, env)
+        context["recent_turns_as_evidence_only"] = _clip(
+            _redact(json.dumps(turns, ensure_ascii=False)), 8000
+        )
 
-def _plan(observation: Observation) -> Correction | None:
-    """Turn one verdict into actionable feedback, with no system mutations."""
-    if observation.skip:
+    question = TOOL_QUESTION if candidate.event == "PreToolUse" else STOP_QUESTION
+    payload = {
+        "conversation": f"omp:{candidate.session}",
+        "context": context,
+        "questions": [question],
+    }
+    try:
+        result = subprocess.run(
+            [sys.executable, str(cli), "interrogate", "--json"],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if result.returncode:
+            return None
+        response = json.loads(result.stdout)
+        if not isinstance(response, dict) or response.get("source") != "typesafe":
+            return None
+        answers = response.get("answers")
+        if not isinstance(answers, dict):
+            return None
+        answer = answers.get("question_1")
+        if not isinstance(answer, dict) or answer.get("type") != "noul":
+            return None
+        score = answer.get("noul")
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            return None
+        score = float(score)
+        return score if math.isfinite(score) and 0 <= score <= 1 else None
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
         return None
-    request = observation.request
-    source = "explicit-constraint" if observation.forced_reason else "model"
-    if observation.forced_reason:
-        reason = observation.forced_reason
-    else:
-        if observation.judgment is None or observation.judgment.fallback_reason:
-            return None
-        scores = observation.judgment.scores
-        outcome = (
-            evaluate_tool(scores) if request.kind == "tool" else evaluate_stop(scores)
-        )
-        if not outcome.deny:
-            return None
-        reason = outcome.reason
-
-    if request.kind == "tool":
-        details = (
-            "Scope guard: DO NOT execute that proposed tool call.\n"
-            f"Current task: {observation.task}\n"
-            f"Rejected call: {_clip(observation.candidate, 400)}\n"
-            f"Reason: {reason}.\n"
-            "Return to the user's request. Use only the smallest necessary next action; "
-            "do not replace this detour with another CPU, disk, or CI investigation. "
-            "If verification is unnecessary, answer with the evidence available."
-        )
-        return Correction("off-task-tool-call", details, source)
-    details = (
-        "Scope guard: the assistant ended off-task.\n"
-        f"Current task: {observation.task}\n"
-        f"Reason: {reason}.\n"
-        "Finish the requested work and provide the result. Do not continue an "
-        "incidental investigation; ask only for information unavailable to the agent."
-    )
-    return Correction("off-task-turn-end", details, source)
 
 
-def _write_log(
-    settings: HookSettings,
-    clock: Clock,
-    observation: Observation,
-    correction: Correction | None,
-    decision: Decision,
-) -> None:
-    """Audit each event without allowing a log failure to stop agent work."""
-    judgment = observation.judgment
+def _audit(settings: HookSettings, clock: Clock, candidate: Candidate, action: Action, score: float | None) -> None:
+    """Keep only metadata: logging transcript excerpts risks leaking secrets."""
     record = {
         "ts": clock.now_iso(),
-        "event": observation.request.event_name,
-        "session_id": observation.request.session_id,
-        "decision": correction.decision if correction else "allow",
-        "decision_kind": decision.kind.value,
-        "source": correction.source if correction else "",
-        "reason": observation.skip or (judgment.fallback_reason if judgment else ""),
-        "scores": judgment.scores if judgment else {},
-        "duration_ms": judgment.duration_ms if judgment else None,
-        "hop": judgment.hop if judgment else "none",
-        "usage": judgment.usage if judgment else None,
-        "task": _redact(_clip(observation.task, LOG_CHARS)),
-        "candidate": _redact(_clip(observation.candidate, LOG_CHARS)),
+        "event": candidate.event,
+        "session_id": candidate.session,
+        "action": action.value,
+        "score": score,
     }
-    with contextlib.suppress(OSError, TypeError, ValueError):
+    try:
         target = settings.state_dir / JUDGMENTS_LOG
         target.parent.mkdir(parents=True, exist_ok=True)
         with target.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, sort_keys=True) + "\n")
+    except OSError:
+        pass
 
 
-def scope_decision(
-    event: HookEvent, *, env: Mapping[str, str] | None = None
-) -> Decision:
-    """Entrypoint for either hook; emits a decision immediately in this turn."""
+def scope_decision(event: HookEvent, *, env: Mapping[str, str] | None = None) -> Decision:
+    """Public hook entrypoint; never use a prior task as a reason to resume work."""
     environment = os.environ if env is None else env
-    request = ScopeRequest.from_event(event)
-    settings = HookSettings.from_env(environment)
-    clock = Clock.from_env(environment)
-    ledger = _ledger(settings, request.session_id)
-    observation = _observe(request, ledger, environment)
-    correction = _plan(observation)
-    if correction is None:
-        decision = Decision.no_objection(
-            observation.skip
-            or (
-                observation.judgment.fallback_reason
-                if observation.judgment
-                else "allow"
-            )
+    candidate = Candidate.from_event(event)
+    if environment.get(BYPASS_ENV, "").strip().lower() == "off":
+        return Decision.no_objection("guard-disabled")
+    if candidate.event not in {"PreToolUse", "Stop"}:
+        return Decision.no_objection("unsupported-event")
+    if candidate.event == "Stop" and candidate.stop_hook_active:
+        return Decision.no_objection("already-continued")
+
+    try:
+        messages, _ = _user_messages(candidate.transcript_path)
+    except (OSError, ValueError):
+        messages = ()
+
+    score = _judge(candidate, messages, environment) if messages and candidate.text else None
+    action = decide(Review(
+        event=candidate.event,  # type: ignore[arg-type]  # Checked above.
+        latest_user_message=messages[-1] if messages else "",
+        candidate=candidate.text,
+        probability=score,
+        stop_hook_active=candidate.stop_hook_active,
+    ))
+
+    if action == Action.DENY_TOOL:
+        decision = Decision.deny(
+            "This tool call conflicts with the user's latest instruction. "
+            "Do not resume earlier work. Reassess the latest request: "
+            "take only a clearly authorized next step, or answer directly.",
+            log_detail="unauthorized-tool-call",
+        )
+    elif action == Action.CONTINUE_RESPONSE:
+        decision = Decision.block(
+            "The latest user request has not been fulfilled, and you can take a "
+            "specific authorized next step. Finish that request; do not resume "
+            "older tasks. If only the user can unblock progress, explain why."
         )
     else:
-        # Repeated forbidden calls remain denied without using up the model budget.
-        if ledger is not None and not ledger.hash_seen(observation.candidate_hash):
-            with contextlib.suppress(OSError, ValueError):
-                ledger.record(clock.now_iso(), observation.candidate_hash)
-        if request.kind == "tool":
-            decision = Decision.deny(correction.reason, log_detail=correction.decision)
-        else:
-            decision = Decision.block(correction.reason)
-    _write_log(settings, clock, observation, correction, decision)
+        decision = Decision.no_objection("no-intervention")
+
+    _audit(HookSettings.from_env(environment), Clock.from_env(environment), candidate, action, score)
     return decision

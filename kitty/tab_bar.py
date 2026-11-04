@@ -211,7 +211,7 @@ def _real_tab_count(tab: TabBarData) -> int:
         if manager is None:
             return 0
         return len(tuple(manager.tabs_to_be_shown_in_tab_bar))
-    except Exception as error:
+    except (AttributeError, RuntimeError) as error:
         log_error(f"tab_bar.py: tab count failed: {error}")
         return 0
 
@@ -221,7 +221,7 @@ def _plus_width() -> int:
         dragging = bool(get_window_being_dragged()[1])
         if get_options().tab_bar_show_new_tab_button or dragging:
             return PLUS_WIDTH
-    except Exception as error:
+    except (AttributeError, RuntimeError) as error:
         log_error(f"tab_bar.py: plus button check failed: {error}")
     return 0
 

@@ -190,6 +190,8 @@ Its output must be deterministic for identical task state.
 
 <!-- /block:atask-contract -->
 
+ATASK is exclusviely for agent use. It should never be mentioned in PRs, tickets outside of specific required markers applied per issue.
+
 ## Communication
 
 ### Core rules

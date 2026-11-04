@@ -37,8 +37,10 @@
     "generated",
     "mise/conf.d/**",
     "dprint.jsonc",
-    "**/.beads/**"
-  ],
+    "**/.beads/**",
+    // bats @test blocks are not valid shell: dprint-plugin-sh cannot parse them (hk test/*.bats fails at HEAD)
+    "**/*.bats"
+  ]
   "exec": {
     "cwd": "${configDir}",
     "timeout": 30,

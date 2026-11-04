@@ -6,7 +6,7 @@
 # hk stanzas and any repo-local hooks). Every creator fires this — wt, Claude
 # Code, herdr, plain `git worktree add` — and Worktrunk's global config owns
 # what happens: only the named user hook runs (`pre-start user:bootstrap`), so
-# agent worktrees skip the dev-server post-start entirely.
+# agent worktrees skip the post-start copy entirely.
 [ "${3:-}" = "1" ] || exit 0
 [ "${1:-}" = "0000000000000000000000000000000000000000" ] || exit 0
 command -v wt >/dev/null 2>&1 || exit 0

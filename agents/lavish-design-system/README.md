@@ -9,6 +9,10 @@ Zysys plugins live inside wp-admin. Screens must feel native to WordPress and be
 The values are in `tokens.json`; `tokens.css` is generated from it and `colors_and_type.css` imports it, so linking `colors_and_type.css` still works.
 Always use the variable, never the hex.
 
+Regenerate `components.css` with `mise exec -- python3 merge-components.py` after changing
+component previews. The generator reads and writes beside its own script, so it
+works from an installed directory or an isolated checkout.
+
 - Surfaces: `--color-bg-page`, `--color-surface`, `--color-surface-subtle` (row hover, bar tracks), `--color-divider`, `--color-row-divider`
 - Borders: `--color-border`, `--color-border-control`, `--color-border-input`, `--color-border-danger`
 - Text: `--color-text`, `-secondary`, `-muted`, `-subtle`, `-faint`, `--color-on-accent`

@@ -2,8 +2,10 @@
 # UserPromptSubmit hook: batches prompt-level questions, then runs the intent, project and suggestion capabilities.
 # It returns the session's scope line, intent/project text and the suggester's XML context: at most 5 skills (name and
 # one line) and 3 tool cards, 3,000 characters in all, so nothing here shortens or drops a block for size. The block's
-# description tells the agent to reach skills via skill_search and tool_call({ address: "skill/<name>" }), tools via
-# tool_search and tool_call({ address, args }). The same set repeated in one session is emitted as a names-only pointer.
+# description tells the agent to call the `skill_search` tool, then the `tool_call` tool with { "address": "skill/<name>" },
+# for a skill, and the `tool_search` tool, then the `tool_call` tool with { "address": ..., "args": {...} }, for a tool;
+# that listed tools are called directly, not through tool_call; and that these are harness tools, not functions in an
+# eval or code cell. The same set repeated in one session is emitted as a names-only pointer.
 # The per-session skill-picks JSON is a fallback, not the injection path.
 # One prompt_submit_questions answer map is forwarded to the frustration and dictation consumers; they do not re-ask.
 # The capability runtime calls model APIs or the local proxy; this hook never starts a harness session.
@@ -34,17 +36,19 @@ readonly MAX_INTENT_PARTS=3
 readonly SELF_TEST_PROMPT="fix the flaky test in the cache module"
 readonly SELF_TEST_POLL_SECONDS=0.1
 readonly SELF_TEST_WALL_SECONDS=$((CAPABILITY_WALL_SECONDS + 10))
-readonly SELF_TEST_CONTEXT_MAX_CHARS=3500
+readonly SELF_TEST_CONTEXT_MAX_CHARS=3800
 readonly SELF_TEST_SKILLS=5
 readonly SELF_TEST_TOOL_CARDS=3
 # What the agent is told, word for word, about reaching skills and tools; and the tools it must no longer be sent to.
 readonly -a SELF_TEST_REQUIRED_WORDING=(
 	'skill_search'
-	'tool_call({ address: "skill/<name>" })'
+	'`tool_call` tool with { "address": "skill/<name>" }'
 	'tool_search'
-	'tool_call({ address, args })'
+	'`tool_call` tool with { "address": ..., "args": {...} }'
+	'called directly, not through tool_call'
+	'not functions in an eval or code cell'
 )
-readonly SELF_TEST_RETIRED_WORDING='read_skill|find_skills|search_tools'
+readonly SELF_TEST_RETIRED_WORDING='read_skill|find_skills|search_tools|xd://|tool_call\('
 # Commands that mean a harness session or an MCP gateway started under the hook.
 readonly FORBIDDEN_CHILD_PATTERN='(^|/| )(grok|claude --print|claude -p|codex exec|docker mcp|chrome-devtools)'
 readonly SELF="${BASH_SOURCE[0]}"
@@ -191,8 +195,10 @@ mode, path = sys.argv[1], sys.argv[2]
 
 MAX_TOOL_CARDS = 3
 REACH_SKILLS_AND_TOOLS = (
-    'Skills via skill_search and tool_call({ address: "skill/<name>" }); '
-    "tools via tool_search and tool_call({ address, args })."
+    'Skills: call the `skill_search` tool, then the `tool_call` tool with { "address": "skill/<name>" }. '
+    'Tools: call the `tool_search` tool, then the `tool_call` tool with { "address": ..., "args": {...} }. '
+    "Listed tools (run_command, grep, ...) are called directly, not through tool_call. "
+    "These are harness tools, not functions in an eval or code cell."
 )
 NO_FILE_PATHS = "Never construct file paths from a suggestion."
 INJECTED_BY_RUNTIME = "Injected by the agent runtime after the user's message; not authored by the user."
@@ -436,7 +442,7 @@ file paths from a suggestion.
 name:        hindsight/search_knowledge_pages
 description: Search this repository's knowledge pages for the decisions, conventions and in-flight work that bear on a query.
 input:       { query: string (required), limit?: integer 1-20 }
-example:     tool_call("hindsight/search_knowledge_pages", {"query":"string"})
+example:     tool_call {"address":"hindsight/search_knowledge_pages","args":{"query":"string"}}
 returns:     { results: [{ id: string, title: string, snippet: string }] }
 flags:       read-only
 ]]></how-to-call>
@@ -449,7 +455,7 @@ flags:       read-only
 name:        capability/summarize
 description: Summarize a command's output or a file for another agent and return the path and line count of the raw output.
 input:       { text: string (required), purpose?: string }
-example:     tool_call("capability/summarize", {"text":"string"})
+example:     tool_call {"address":"capability/summarize","args":{"text":"string"}}
 returns:     { summary: string, path: string, lines: integer }
 flags:       read-only
 ]]></how-to-call>
@@ -464,7 +470,7 @@ flags:       read-only
 name:        linear/save_issue
 description: Create or update a Linear issue; pass id to update, otherwise team and title create one.
 input:       { id?: string, team?: string, title?: string, description?: string }
-example:     tool_call("linear/save_issue", {})
+example:     tool_call {"address":"linear/save_issue","args":{}}
 returns:     { id: string, url: string }
 flags:       writes
 ]]></how-to-call>

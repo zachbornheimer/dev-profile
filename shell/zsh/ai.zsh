@@ -104,3 +104,41 @@ SH
 		return 1
 	fi
 }
+
+repair() {
+	# Require a command.
+	(($#)) || {
+		printf 'Usage: repair <command> [args...]\n' >&2
+		return 2
+	}
+
+	local log invocation exit_code
+	log=$(mktemp) || return 1
+	invocation=$(printf '%q ' "$@")
+
+	# Stream stdout/stderr live and capture a copy.
+	if [[ -n ${ZSH_VERSION:-} ]]; then
+		"$@" 2>&1 | tee "$log"
+		exit_code=${pipestatus[1]}
+	else
+		"$@" 2>&1 | tee "$log"
+		exit_code=${PIPESTATUS[0]}
+	fi
+
+	# Automatically diagnose and repair failures.
+	if ((exit_code != 0)); then
+		htab -- omp --model @task -p "Fix the following command and verify it succeeds.
+
+Command: $invocation
+Exit code: $exit_code
+
+Output:
+\`\`\`
+$(cat "$log")
+\`\`\`"
+	fi
+
+	# Clean up and preserve the original exit status.
+	rm -f -- "$log"
+	return "$exit_code"
+}

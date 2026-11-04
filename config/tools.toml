@@ -1,6 +1,10 @@
 [tools]
 pkl = "0.32.1"
-hk = "2.5.0"
+# hk 2.5.0-fork.1: the aqua 2.5.0 pre-push hook picked the wrong base for a
+# new-branch push (the default branch, not the remote ref the push builds on)
+# and had no from_ref/to_ref hook vars to scope a step to the pushed range; the
+# fork build adds both. Local install: ~/.local/share/mise/installs/hk/2.5.0-fork.1.
+hk = "2.5.0-fork.1"
 dprint = "0.64.3"
 worktrunk = "0.80.0"
 go = "1.27"

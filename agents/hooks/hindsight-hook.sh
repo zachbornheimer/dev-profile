@@ -8,7 +8,7 @@
 set -u
 hook=${1:?usage: hindsight-hook.sh <hook file in ~/.hindsight/coding-agents/dist>}
 if [ "${AGENT_HOOKS_HOST:-}" = omp ]; then
-	omp_line='In this harness the hindsight_* tools are reached through the capability gateway: call tool_call({ address: "hindsight/<tool name>", args }), e.g. tool_call({ address: "hindsight/hindsight_search_knowledge_pages", args: { query: "..." } }).'
+	omp_line='In this harness the hindsight_* tools are reached through the capability gateway: call the `tool_call` tool with { "address": "hindsight/<tool name>", "args": {...} }, e.g. { "address": "hindsight/hindsight_search_knowledge_pages", "args": { "query": "..." } }. `tool_call` is a tool you call like any other, not a function in an eval or code cell.'
 	nl=$'\n'
 	export HINDSIGHT_TOOL_GUIDE_EXTRA="${HINDSIGHT_TOOL_GUIDE_EXTRA:+${HINDSIGHT_TOOL_GUIDE_EXTRA}${nl}}${omp_line}"
 fi

@@ -436,8 +436,16 @@ steps {
     profiles = List("slow")
   }
   ["gitleaks"] {
+    // A repo without .gitleaks.toml is normal, not fatal: gitleaks FTLs on a
+    // --config path that does not exist and would veto every push out of a
+    // repo that never had one. Pass --config only when the repo ships one;
+    // without it gitleaks scans with its own embedded default rules (the
+    // same default hk's built-in gitleaks step relies on). The scan stays on
+    // either way. An `if`, not `[ -f ] &&`: hk runs step checks under
+    // `sh -o errexit`, where a failed test on the left of `&&` aborts the
+    // shell before gitleaks runs.
     check =
-      "gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts=\"HEAD --not --remotes\""
+      "config=\"\"\nif [ -f .gitleaks.toml ]; then\n  config=\"--config .gitleaks.toml\"\nfi\ngitleaks git $config --redact --no-banner --log-opts=\"HEAD --not --remotes\""
     profiles = List("slow")
   }
   ["hardcoded-dev-port"] {
@@ -844,8 +852,15 @@ hooks {
       // files, and an empty {{files}} makes `betterleaks dir` scan the process cwd and the
       // hk util checks exit with a usage error (tests/pre-push-empty-file-list-fixture.sh).
       ["betterleaks"] {
+        // Medium confidence at push: gitleaks (also in pre-push, over the pushed
+        // commits with the repo's or the default rules) is the zero-floor secret
+        // scanner. betterleaks' low-confidence findings are heuristic guesses at
+        // placeholder examples in comments and docs (`postgres://user:pass@host`
+        // in a URI-shape doc comment), which vetoed pushes of files whose only
+        // change touched another part of the file. Medium and high confidence
+        // findings still veto.
         check =
-          "dev-profile-if-installed betterleaks betterleaks dir --redact --verbose --no-banner {{files}}"
+          "dev-profile-if-installed betterleaks betterleaks dir --redact --verbose --no-banner --confidence medium {{files}}"
         glob = List("**/*")
       }
       ["case-conflicts"] {
@@ -853,7 +868,15 @@ hooks {
         glob = List("**/*")
       }
       ["check-added-large-files"] {
-        check = "hk util check-added-large-files {{files}}"
+        // Scoped to the push range (--from-ref/--to-ref, hook vars hk fills
+        // from the refs git hands pre-push): the guard judges files the push
+        // introduces, not every file at HEAD — a pre-existing large file the
+        // push merely touches is already on the remote at size and must not
+        // veto the push. The util falls back to checking every given file
+        // when the range cannot be diffed, so a genuinely new large file the
+        // push adds still blocks it.
+        check =
+          "hk util check-added-large-files --from-ref {{from_ref}} --to-ref {{to_ref}} {{files}}"
         glob = List("**/*")
         exclude =
           List(
@@ -882,8 +905,15 @@ hooks {
         glob = List("**/.gitmodules")
       }
       ["gitleaks"] {
+        // A repo without .gitleaks.toml is normal, not fatal: gitleaks FTLs on
+        // a --config path that does not exist and would veto every push out of
+        // a repo that never had one. Pass --config only when the repo ships
+        // one; without it gitleaks scans with its own embedded default rules
+        // (the same default hk's built-in gitleaks step relies on). An `if`,
+        // not `[ -f ] &&`: hk runs step checks under `sh -o errexit`, where a
+        // failed test on the left of `&&` aborts the shell before gitleaks runs.
         check =
-          "gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts=\"HEAD --not --remotes\""
+          "config=\"\"\nif [ -f .gitleaks.toml ]; then\n  config=\"--config .gitleaks.toml\"\nfi\ngitleaks git $config --redact --no-banner --log-opts=\"HEAD --not --remotes\""
       }
       ["hardcoded-dev-port"] {
         check = "dev-profile-hardcoded-dev-port {{files}}"
