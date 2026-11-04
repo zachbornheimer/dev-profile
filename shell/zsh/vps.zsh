@@ -132,7 +132,13 @@ omp() {
 	emulate -L zsh
 	local db_url_file="$HOME/.config/dev-env/runtime/omp-session-db-url"
 	local -a args=("$@")
-	if [[ $OSTYPE == darwin* && -z ${SESSIONS_DB_URL:-} && -s $db_url_file ]]; then
+	# The takeback must run whenever the shared store is readable — including when
+	# SESSIONS_DB_URL is already exported (mise exports it at shell start). `omp
+	# --resume <id>` lists sessions from local *.jsonl files only: its CLI never
+	# opens the SQL store, so a session living only in Neon is invisible by id and
+	# this pull is the only fallback. Gating on `-z ${SESSIONS_DB_URL:-}` disabled
+	# exactly that case and produced "Session ... not found".
+	if [[ $OSTYPE == darwin* && -s $db_url_file ]]; then
 		local i sid="" mode=""
 		for ((i = 1; i <= $#args; i++)); do
 			case "${args[i]}" in
