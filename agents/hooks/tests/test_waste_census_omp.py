@@ -75,6 +75,22 @@ def test_results_the_harness_skipped_are_not_tool_errors(tmp_path: Path) -> None
     assert "tool_error" not in run(path)
 
 
+def test_an_eviction_receipt_is_context_loss_not_a_tool_error(tmp_path: Path) -> None:
+    """omp replaces an evicted tool result with a shaken receipt; the call succeeded.
+
+    On omp_01a18dd0 the receipt carried ``isError`` and the census called 37 of them
+    tool errors, overstating failure 7x and hiding that the agent worked from
+    amputated context.
+    """
+    path = write_session(
+        tmp_path / "s.jsonl",
+        [result("read", "[shaken ~131 tokens — recover: artifact://82 (region 4)]")],
+    )
+    found = run(path)
+    assert found["eviction"] == ["item:3"]
+    assert "tool_error" not in found
+
+
 def test_identical_repeated_call_is_a_duplicate(tmp_path: Path) -> None:
     path = write_session(
         tmp_path / "s.jsonl",

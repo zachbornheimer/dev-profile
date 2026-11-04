@@ -327,6 +327,11 @@ me a menu or make me triage my own list.
 - **A discussion ask gets discussion first.** When the user says discuss, brainstorm,
   or "set it up right", nothing is written — no artifacts, plans, or bookkeeping —
   until the user accepts a direction.
+- **A status question gets an answer, then a stop.** "What's the assessment?",
+  "how is it going?", "what did you find?" ask for the answer only: report it, then
+  end the turn. Any continuation — subagents, worktrees, edits, filings — needs a
+  new user instruction, not inferred scope. (Evidence: omp session 01a1884f, two
+  correction turns for exactly this drift.)
 - **An accepted design is written to a file in the turn it is accepted.** Chat-only
   agreements die at compaction: the sketch, the chosen option, and the user's own
   words go into a durable file immediately.
