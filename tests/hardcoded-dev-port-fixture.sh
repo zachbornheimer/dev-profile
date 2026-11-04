@@ -3,13 +3,34 @@
 # are judged, so a file that already names localhost:NNNN can still be edited.
 # Covers SAH_PUSH_REFS (pre-push stdin saved to a file) and the merge-base
 # fallback for a branch with no remote base.
-# Usage: hardcoded-dev-port-fixture.sh <generated-dir>
+# Usage: hardcoded-dev-port-fixture.sh <source-dir> [gateway-startup-script]
 set -euo pipefail
 
-out="${1:?usage: hardcoded-dev-port-fixture.sh <generated-dir>}"
+out="${1:?usage: hardcoded-dev-port-fixture.sh <source-dir> [gateway-startup-script]}"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "${work}"' EXIT
 judge="${out}/bin/dev-profile-hardcoded-dev-port"
+# An optional real launcher lets the same regression judge original and repaired
+# consumer sources without installing either or starting a network service.
+if [[ -n "${2:-}" ]]; then
+	gateway_startup="$(<"$2")"
+else
+	gateway_startup="$(cat <<'EOF'
+read -r gateway_host gateway_port gateway_url < <(
+  python3 - <<'PY'
+from pathlib import Path
+from urllib.parse import urlsplit
+import yaml
+url = yaml.safe_load((Path.home() / ".config/contextforge/servers.yaml").read_text())["gateway"]["url"]
+endpoint = urlsplit(url)
+print(endpoint.hostname, endpoint.port, url.rstrip("/"))
+PY
+)
+gateway --host "$gateway_host" --port "$gateway_port" &
+curl -f "$gateway_url/health"
+EOF
+	)"
+fi
 
 fail() {
 	echo "FAIL hardcoded-dev-port fixture: $*" >&2
@@ -128,5 +149,28 @@ add_file client/own.ts 'const base = "http://localhost:7421/health";'
 expect_fail client/own.ts "localhost:7421" "a URL on the port the repo's server listens on"
 add_file client/other.ts 'const base = "http://localhost:7422/health";'
 expect_pass client/other.ts "a URL on a port no listen site in the repo uses"
+
+# Runtime configuration owns a machine daemon endpoint; its launcher consumes
+# that configuration rather than declaring a second hardcoded app bind.
+add_file machine/start.sh "${gateway_startup}"
+add_file machine/servers.yaml 'gateway:
+  url: http://127.0.0.1:4444'
+expect_pass machine/start.sh "a daemon launcher reading its runtime endpoint configuration"
+expect_pass machine/servers.yaml "a runtime endpoint with no hardcoded app bind"
+expect_pass mastra/src/mastra/hindsight.ts "an unrelated memory API alongside the daemon"
+expect_pass mastra/src/runtime/adapters/ollama-system-one.ts "an unrelated Ollama address alongside the daemon"
+
+# The same number is still app-owned when another checkout-launched server
+# hardcodes it. No filename, daemon comment, or numeric exception may waive it.
+add_file machine/app.sh 'app --host 127.0.0.1 --port 4444'
+add_file client/same-port.ts 'const base = "http://127.0.0.1:4444";'
+expect_fail client/same-port.ts "127.0.0.1:4444" "an app client on the daemon numeric port"
+expect_fail machine/servers.yaml "127.0.0.1:4444" "runtime config once the repo also hardcodes an app bind"
+add_file machine/app.js 'app.listen(4444);'
+expect_fail machine/app.js ".listen(4444" "an app bind on the daemon numeric port"
+
+# Exercise real pre-push ranges as well as the merge-base fallback.
+printf 'refs/heads/feature %s refs/heads/feature %s\n' "$(git rev-parse HEAD)" "${remote_sha}" >"${work}/refs"
+if SAH_PUSH_REFS="${work}/refs" run_judge client/same-port.ts; then fail "the same-port app client must fail with SAH_PUSH_REFS"; fi
 
 echo "hardcoded-dev-port fixture ok"
