@@ -496,6 +496,13 @@ twelve hypotheses while three user recoveries (items 57, 72, 76) — the user
 diagnosing the agent's own tool catalog — were uncounted. Read the census, name the
 classes the diagnosis leaves out, then propose.
 
+**Prefer fresh `write` over hash-anchored `edit` in long sessions.** Hours-long
+turns drift files underneath hash-anchored edits: `Edit rejected … hash #0000`
+rejections and duplicate re-writes are retry waste, not retrieval waste
+(`omp_01a17a86`: 2 rejected edits, 2 duplicate writes, items 84, 113, 498, 556).
+In a session past ~10 turns, or after any eviction receipt, re-read the file and
+`write` it whole instead of `edit`-patching a stale hash.
+
 One row is unwired, and it is not the row this transcript exercised. Claude Code
 answered four Bash calls with "No such tool available" (items 3, 24, 61, 74), so the
 call never reached a hook: no `tool.before` guard could fire, and the recovery hook
