@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# dprint passes source bytes on stdin and the real source path as its argument.
+# Chezmoi's symlink_ files serialize a destination; their suffix is not a language.
+[[ $# == 2 && "$1" == --stdin-path ]] || {
+	echo 'usage: dev-profile-lua-format --stdin-path FILE' >&2
+	exit 2
+}
+file="$2"
+name="${file##*/}"
+while [[ "$name" == private_* || "$name" == readonly_* ]]; do
+	name="${name#*_}"
+done
+if [[ "$name" == symlink_* ]]; then
+	dir="$(cd "$(dirname "$file")" && pwd -P)"
+	source_file="${dir}/${file##*/}"
+	while :; do
+		if [[ -f "$dir/.chezmoiroot" ]]; then
+			root=''
+			IFS= read -r root <"$dir/.chezmoiroot" || [[ -n "$root" ]]
+			if [[ "$source_file" == "$dir/$root/"* ]]; then
+				exec cat
+			fi
+			break
+		fi
+		if [[ -f "$dir/.chezmoiignore" || -f "$dir/.chezmoi.toml" || -f "$dir/.chezmoi.toml.tmpl" ]]; then
+			exec cat
+		fi
+		[[ "$dir" != / ]] || break
+		dir="${dir%/*}"
+		[[ -n "$dir" ]] || dir=/
+	done
+fi
+exec stylua --stdin-filepath "$file" -

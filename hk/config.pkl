@@ -1,0 +1,2 @@
+// HK_CONFIG_DIR reads config.pkl; keep the policy in the existing hk.pkl owner.
+amends "./hk.pkl"

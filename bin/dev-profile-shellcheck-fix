@@ -1,43 +1,92 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Apply the fixes shellcheck is sure of to the staged shell files. Its parser
-# understands heredocs, and it leaves expansions that may split on purpose
-# ($(seq 3), ${CMD:-mise latest}) as warnings for a person, so a fix never
-# changes what the script does. The pre-push shellcheck reports the rest.
-#
-# Shellcheck reads any text as shell, and a template literal in a source file
-# looks like an unquoted command substitution, so a file that is not shell is
-# refused before anything is patched: a wrong selection fails loudly and
-# corrupts nothing.
-if [[ $# -eq 0 ]]; then
-	exit 0
-fi
+# One language decision for hk checks, diffs and safe commit-time fixes.
+# A shebang is authoritative, including a non-shell interpreter on a .sh file.
+mode=fix
+case "${1:-}" in
+--check | --diff | --fix)
+	mode="${1#--}"
+	shift
+	;;
+esac
 
-# A shell file is named *.sh or *.bash, or opens with a bash, sh, dash or ksh
-# shebang (directly or through env). zsh is not shellcheck's language.
-shebang='^#![[:space:]]*(/[^[:space:]]*/)?(env[[:space:]]+(-S[[:space:]]+)?)?(ba|da|k)?sh([[:space:]]|$)'
-is_shell_file() {
-	case "$1" in
-	*.sh | *.bash) return 0 ;;
-	esac
-	local first=''
-	IFS= read -r first <"$1" || [[ -n "${first}" ]] || return 1
-	[[ "${first}" =~ ${shebang} ]]
+shell_language() {
+	local file="$1" first='' interpreter
+	IFS= read -r first <"$file" || [[ -n "$first" ]] || true
+	if [[ "$first" == '#!'* ]]; then
+		local shebang='^#![[:space:]]*([^[:space:]]*/)?(env[[:space:]]+(-S[[:space:]]+)?)?(sh|bash|zsh|ksh|dash|bats)([[:space:]]|$)'
+		[[ "$first" =~ $shebang ]] || return 1
+		interpreter="${BASH_REMATCH[4]}"
+	else
+		case "$file" in
+		*.sh) interpreter=sh ;;
+		*.bash | *.bats) interpreter=bash ;;
+		*.zsh) interpreter=zsh ;;
+		*.ksh) interpreter=ksh ;;
+		*.dash) interpreter=dash ;;
+		*) return 1 ;;
+		esac
+	fi
+	[[ "$interpreter" != bats ]] || interpreter=bash
+	printf '%s\n' "$interpreter"
 }
 
+bash_files=() sh_files=() dash_files=() ksh_files=() zsh_files=()
 refused=0
 for file in "$@"; do
-	if ! is_shell_file "${file}"; then
-		echo "dev-profile-shellcheck-fix: ${file}: not a shell file, refusing to rewrite it" >&2
+	if [[ ! -f "$file" || ! -r "$file" ]]; then
+		printf 'dev-profile-shellcheck-fix: cannot read %s\n' "$file" >&2
+		refused=1
+	elif language="$(shell_language "$file")"; then
+		case "$language" in
+		bash) bash_files+=("$file") ;;
+		sh) sh_files+=("$file") ;;
+		dash) dash_files+=("$file") ;;
+		ksh) ksh_files+=("$file") ;;
+		zsh) zsh_files+=("$file") ;;
+		esac
+	elif [[ "$mode" == fix ]]; then
+		printf 'dev-profile-shellcheck-fix: %s: not a shell file, refusing to rewrite it\n' "$file" >&2
 		refused=1
 	fi
 done
-if ((refused)); then
-	exit 2
+((refused == 0)) || exit 2
+
+# zsh has no ShellCheck frontend. Parse without user startup files or execution;
+# a syntax failure blocks every mode, and zsh is never rewritten by ShellCheck.
+status=0
+# Bash 3.2 treats empty arrays as unset under nounset; preserve zero arguments.
+for file in ${zsh_files[@]+"${zsh_files[@]}"}; do
+	zsh -f -n -- "$file" || status=1
+done
+((status == 0)) || exit "$status"
+
+patches=''
+check_language() {
+	local language="$1" patch='' result=0
+	shift
+	(($#)) || return 0
+	case "$mode" in
+	check) shellcheck --severity=warning --shell="$language" -- "$@" || status=1 ;;
+	diff) shellcheck --format=diff --shell="$language" -- "$@" || status=1 ;;
+	fix)
+		patch="$(shellcheck --format=diff --shell="$language" -- "$@")" || result=$?
+		# Exit 1 means diagnostics, including fixable warnings; operational errors
+		# must not be swallowed or allow a partial rewrite of another language.
+		if ((result > 1)); then
+			status="$result"
+		elif [[ -n "$patch" ]]; then
+			patches+="${patch}"$'\n'
+		fi
+		;;
+	esac
+}
+check_language bash ${bash_files[@]+"${bash_files[@]}"}
+check_language sh ${sh_files[@]+"${sh_files[@]}"}
+check_language dash ${dash_files[@]+"${dash_files[@]}"}
+check_language ksh ${ksh_files[@]+"${ksh_files[@]}"}
+((status == 0)) || exit "$status"
+if [[ "$mode" == fix && -n "$patches" ]]; then
+	git apply --whitespace=nowarn <<<"$patches"
 fi
-patch="$(shellcheck --format=diff "$@" 2>/dev/null || true)"
-if [[ -z "${patch}" ]]; then
-	exit 0
-fi
-git apply --whitespace=nowarn <<<"${patch}"

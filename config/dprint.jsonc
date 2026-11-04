@@ -58,7 +58,7 @@
         ]
       },
       {
-        "command": "stylua -",
+        "command": "/Users/zbornheimer/.local/share/dev-profile/bin/dev-profile-lua-format --stdin-path {{file_path}}",
         "exts": [
           "lua"
         ]

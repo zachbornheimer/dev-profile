@@ -18,43 +18,19 @@ phpcbf_ok() {
 # $1 = file to rewrite; $2 = path whose repo decides the context (defaults to $1).
 format_file() {
 	local file="$1"
-	local ctx root
+	local ctx standard
 	ctx="$("${here}/dev-profile-php-context" "${2:-$1}")"
-	root="${ctx#* }"
+	standard="${ctx#* }"
 	case "${ctx%% *}" in
-	wordpress)
-		if [[ -f "${root}/phpcs.xml" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/phpcs.xml" "${file}"
-		elif [[ -f "${root}/phpcs.xml.dist" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/phpcs.xml.dist" "${file}"
-		elif [[ -f "${root}/.phpcs.xml" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/.phpcs.xml" "${file}"
-		elif [[ -f "${root}/.phpcs.xml.dist" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/.phpcs.xml.dist" "${file}"
-		else
-			phpcbf_ok phpcbf --standard=WordPress "${file}"
-		fi
+	wordpress | phpcs)
+		phpcbf_ok phpcbf --standard="${standard}" "${file}"
 		;;
 	php-cs-fixer)
-		php-cs-fixer fix --using-cache=no "${file}"
-		;;
-	phpcs)
-		if [[ -f "${root}/phpcs.xml" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/phpcs.xml" "${file}"
-		elif [[ -f "${root}/phpcs.xml.dist" ]]; then
-			phpcbf_ok phpcbf --standard="${root}/phpcs.xml.dist" "${file}"
-		else
-			phpcbf_ok phpcbf "${file}"
-		fi
+		php-cs-fixer fix --using-cache=no --config="${standard}" "${file}"
 		;;
 	*)
-		if command -v php-cs-fixer >/dev/null 2>&1 && [[ -f "${HOME}/.config/php-cs-fixer/.php-cs-fixer.dist.php" ]]; then
-			php-cs-fixer fix --using-cache=no --config="${HOME}/.config/php-cs-fixer/.php-cs-fixer.dist.php" "${file}"
-		elif command -v phpcbf >/dev/null 2>&1; then
-			phpcbf_ok phpcbf "${file}"
-		else
-			cat "${file}" >/dev/null
-		fi
+		echo "dev-profile-php-fmt: unsupported context: ${ctx}" >&2
+		return 2
 		;;
 	esac
 }

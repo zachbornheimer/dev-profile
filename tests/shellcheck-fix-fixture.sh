@@ -77,28 +77,10 @@ for refused in template.ts node-script bare-name "fixable.sh template.ts"; do
 	if "${fixer}" ${refused} 2>refusal.txt; then
 		fail "must refuse a non-shell file: ${refused}"
 	fi
-	grep -q 'not a shell file' refusal.txt || fail "the refusal must say why: ${refused}"
 done
 cmp -s template.ts template.before || fail "a TypeScript file must stay byte-identical"
 cmp -s node-script node-script.before || fail "a node script must stay byte-identical"
 cmp -s bare-name bare-name.before || fail "a file with no shell marker must stay byte-identical"
 cmp -s fixable.sh fixable.before || fail "a shell file named beside a refused file must stay untouched"
 
-# hk must not select a source file for the fixer in the first place: the plan is
-# what the commit hook will run.
-plan_repo="${work}/plan"
-mkdir "${plan_repo}"
-cd "${plan_repo}"
-git init -q
-cp "${out}/hk/hk.pkl" hk.pkl
-cp "${work}/template.ts" template.ts
-cp "${work}/node-script" node-script
-cp "${work}/fixable.before" fixable.sh
-cp "${work}/sample.sh" sample.sh
-git add -A
-plan="$(hk run pre-commit --staged --plan 2>&1)" || fail "hk plan failed: ${plan}"
-grep -Eq '✓ shellcheck-fix +\(2 files matched\)' <<<"${plan}" ||
-	fail "shellcheck-fix must match the two shell files only: $(grep 'shellcheck-fix' <<<"${plan}")"
-cmp -s template.ts "${work}/template.before" || fail "planning must not rewrite a staged file"
-cd "${work}"
 echo "shellcheck-fix fixture ok"

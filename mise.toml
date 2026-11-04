@@ -35,6 +35,26 @@ run = "mise run doctor"
 description = "Check the installed files"
 run = "mise run doctor"
 
+[tasks."test:lint-routing"]
+description = "Exercise source-owned shell, Lua and hk configuration routing"
+run = [
+  "bash tests/shell-routing-fixture.sh .",
+  "bash tests/lua-source-routing-fixture.sh .",
+  "bash tests/hk-config-inheritance-fixture.sh .",
+]
+
+[tasks."test:php-routing"]
+description = "Check shared PHP formatter and lint context with real PHP tools"
+run = "bash tests/php-routing-fixture.sh"
+
+[tasks."test:gate-inputs"]
+description = "Exercise repository secret policy and introduced-file size scope"
+run = [
+  "bash tests/gate-inputs-fixture.sh",
+  "bash tests/introduced-blobs-fixture.sh",
+  "bash tests/gate-inputs-consumer-fixture.sh",
+]
+
 [tasks.ci]
 description = "lint, then the file check"
 run = ["mise run lint", "mise run test"]
