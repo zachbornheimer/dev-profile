@@ -236,6 +236,13 @@ def main() -> None:
     parser.add_argument("ref", help="<harness>:<id>, a bare omp id, mastra:thread:<id>, or a Studio thread URL")
     parser.add_argument("--reason", default="manual /learn", help="why the run started; recorded only")
     parser.add_argument(
+        "--timeout",
+        type=int,
+        default=RUN_TIMEOUT_SECS,
+        metavar="SECONDS",
+        help=f"how long to wait for the whole pipeline (default: {RUN_TIMEOUT_SECS}s)",
+    )
+    parser.add_argument(
         "--dispatch",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -269,11 +276,17 @@ def main() -> None:
             exec_cmd,
             capture_output=True,
             text=True,
-            timeout=RUN_TIMEOUT_SECS,
+            timeout=args.timeout,
             env=child_env,
         )
     except OSError as exc:
         fail(f"could not start capability CLI: {exc}")
+    except subprocess.TimeoutExpired:
+        fail(
+            f"learn-from-transcript still running after {args.timeout}s; the workflow runs to "
+            "its own end in the capability process, so nothing was recorded. Re-run with a "
+            "larger --timeout, or run it with `capability run learn-from-transcript` directly."
+        )
     if run.returncode != 0:
         detail = error_excerpt(run.stderr or run.stdout or "")
         fail(f"learn-from-transcript failed ({run.returncode}): {detail}")
