@@ -160,3 +160,29 @@ def test_port_decides_on_payload(hooks: HookRunner, tmp_path: Path, name: str) -
 
     assert_clean_run(run)
     assert run.decision == PAYLOAD_EXPECTED_DECISION[name], run.stdout
+
+
+def test_pragma_name_in_data_is_not_a_directive(
+    hooks: HookRunner, tmp_path: Path
+) -> None:
+    name = PRAGMA_LINE_CONTENT.splitlines()[0].removeprefix("// ")
+    run = hooks.run_payload(
+        PY_HOOK, _write(tmp_path / "auditor.py", f'audit_setting = "{name}"\n')
+    )
+    assert_clean_run(run)
+    assert run.decision == SILENT, run.stdout
+
+
+def test_agent_message_is_not_a_source_edit(hooks: HookRunner) -> None:
+    run = hooks.run_payload(
+        PY_HOOK,
+        {
+            "tool_name": "Write",
+            "tool_input": {
+                "file_path": "agent://worker",
+                "content": PRAGMA_LINE_CONTENT,
+            },
+        },
+    )
+    assert_clean_run(run)
+    assert run.decision == SILENT, run.stdout
