@@ -28,10 +28,10 @@ questions = {
             "account": "...",
         },
     ),
-    "bug_severity": Score(...),  # speculative — only used if category == bug_report
-    "has_repro": Noul(...),  # speculative
-    "refund_requested": Noul(...),  # speculative — only used if category == billing
-    "frustration": Score(...),  # used across every branch
+    "bug_severity": Score(...),        # speculative — only used if category == bug_report
+    "has_repro": Noul(...),            # speculative
+    "refund_requested": Noul(...),     # speculative — only used if category == billing
+    "frustration": Score(...),         # used across every branch
 }
 
 response = client.system_one(state=state, questions=questions)
