@@ -35,6 +35,10 @@ run = "mise run doctor"
 description = "Check the installed files"
 run = "mise run doctor"
 
+[tasks."test:gate-inputs"]
+description = "Exercise repository secret policy and introduced-file size scope"
+run = ["bash tests/gate-inputs-fixture.sh", "bash tests/introduced-blobs-fixture.sh", "bash tests/gate-inputs-consumer-fixture.sh"]
+
 [tasks.ci]
 description = "lint, then the file check"
 run = ["mise run lint", "mise run test"]
