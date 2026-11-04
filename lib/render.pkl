@@ -216,6 +216,58 @@ worktrunk: Dynamic = new {
       `template-append` = conventionalCommitRule
     }
   }
+  aliases {
+    pr =
+      """
+      wt switch {{ args }} -x sh -- -eu -c '
+        # Validate prerequisites before changing repository state.
+        command -v gh >/dev/null || {
+          echo "GitHub CLI (gh) is required" >&2
+          exit 1
+        }
+        git remote get-url origin >/dev/null || exit 1
+
+        # Never publish the default branch or a detached HEAD.
+        branch=$(git symbolic-ref --quiet --short HEAD) || {
+          echo "Cannot publish detached HEAD" >&2
+          exit 1
+        }
+        base=$(gh repo view --json defaultBranchRef \\
+          --jq ".defaultBranchRef.name")
+
+        [ -n "$base" ] && [ "$branch" != "$base" ] || {
+          echo "Refusing to publish the default branch" >&2
+          exit 1
+        }
+
+        # Prevent accidentally replacing a different upstream.
+        upstream=$(git rev-parse --abbrev-ref \\
+          --symbolic-full-name "@{upstream}" 2>/dev/null || :)
+        [ -z "$upstream" ] || [ "$upstream" = "origin/$branch" ] || {
+          echo "Unexpected upstream: $upstream" >&2
+          exit 1
+        }
+
+        # Commit only when changes exist; honor commit hooks.
+        if [ -n "$(git status --porcelain)" ]; then
+          wt step commit
+        fi
+
+        # Publish safely; never force-push.
+        git push --set-upstream origin "HEAD:refs/heads/$branch"
+
+        # Reuse an open PR rather than creating a duplicate.
+        url=$(gh pr list --head "$branch" --state open \\
+          --json url --jq ".[0].url // empty")
+
+        if [ -n "$url" ]; then
+          printf "PR: %s\\n" "$url"
+        else
+          gh pr create --fill --head "$branch"
+        fi
+      '
+      """
+  }
 }
 
 // ---- profile.json (Conform manifest)
