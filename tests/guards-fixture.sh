@@ -17,6 +17,9 @@ mkdir -p "${work}/hk-config"
 ln -s "${out}/hk-config.pkl" "${work}/hk-config/config.pkl"
 export PATH="${out}/bin:${PATH}"
 unset HK_FILE
+# shellcheck source=tests/hk-binding.sh
+source "$(dirname "${BASH_SOURCE[0]}")/hk-binding.sh"
+plant_decoy_hk_config "$work"
 
 new_repo() {
 	local dir="${work}/$1"
