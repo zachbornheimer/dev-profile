@@ -18,6 +18,16 @@ runs:
         install: false
         cache: false
 
+    # Git dependency resolvers may normalize SSH URLs to HTTPS. Preserve the
+    # caller's agent authentication for private GitHub dependencies in that case.
+    - name: Preserve SSH authentication for Git dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
+          git config --global url."ssh://git@github.com/".insteadOf "https://github.com/"
+        fi
+
     # Same code path as bootstrap: `mise run generate` renders profile.pkl. It
     # lands at the profile's default path, so `extends: ~/.local/share/dev-profile/...`
     # in a repo's dprint.jsonc resolves here as on a Mac.
