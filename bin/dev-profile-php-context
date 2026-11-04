@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Walk up from a path and print: wordpress | php-cs-fixer | phpcs | generic
-# Used by php fmt/lint so editor and hk share one detector.
+# Print the checker family and its explicit config/standard, separated by a space.
+# This owns selection for both formatting and linting; never use tool-global defaults.
 
 start="${1:-.}"
 # The directory the walk starts from. A file need not exist yet: dprint and
@@ -16,34 +16,27 @@ start_dir() {
 }
 dir="$(start_dir)"
 
-has_wordpress_marker() {
-	local root="$1"
-	[[ -d "${root}/wp-content" || -f "${root}/wp-config.php" || -f "${root}/wp-load.php" ]] && return 0
-	local f
-	for f in phpcs.xml .phpcs.xml phpcs.xml.dist .phpcs.xml.dist; do
-		if [[ -f "${root}/${f}" ]] && grep -Eq 'WordPress(-Core|-Extra|-Docs|-VIP-Go)?' "${root}/${f}"; then
+phpcs_config() {
+	local root="$1" f
+	for f in phpcs.xml phpcs.xml.dist .phpcs.xml .phpcs.xml.dist; do
+		if [[ -f "${root}/${f}" ]]; then
+			printf '%s\n' "${root}/${f}"
 			return 0
 		fi
 	done
 	return 1
 }
 
-has_phpcs() {
-	local root="$1" f
-	for f in phpcs.xml .phpcs.xml phpcs.xml.dist .phpcs.xml.dist; do
-		[[ -f "${root}/${f}" ]] && return 0
-	done
-	return 1
-}
-
-has_php_cs_fixer() {
-	local root="$1"
-	[[ -f "${root}/.php-cs-fixer.php" || -f "${root}/.php-cs-fixer.dist.php" ]]
+has_wordpress_marker() {
+	local root="$1" config
+	[[ -d "${root}/wp-content" || -f "${root}/wp-config.php" || -f "${root}/wp-load.php" ]] && return 0
+	config="$(phpcs_config "${root}")" || return 1
+	grep -Eq 'WordPress(-Core|-Extra|-Docs|-VIP-Go)?' "${config}"
 }
 
 while [[ "${dir}" != "/" ]]; do
 	if has_wordpress_marker "${dir}"; then
-		echo "wordpress ${dir}"
+		printf 'wordpress %s\n' "$(phpcs_config "${dir}" || printf 'WordPress')"
 		exit 0
 	fi
 	dir="$(dirname "${dir}")"
@@ -52,15 +45,21 @@ done
 dir="$(start_dir)"
 
 while [[ "${dir}" != "/" ]]; do
-	if has_php_cs_fixer "${dir}"; then
-		echo "php-cs-fixer ${dir}"
+	if config="$(phpcs_config "${dir}")"; then
+		printf 'phpcs %s\n' "${config}"
 		exit 0
 	fi
-	if has_phpcs "${dir}"; then
-		echo "phpcs ${dir}"
-		exit 0
-	fi
+	for f in .php-cs-fixer.php .php-cs-fixer.dist.php; do
+		if [[ -f "${dir}/${f}" ]]; then
+			printf 'php-cs-fixer %s\n' "${dir}/${f}"
+			exit 0
+		fi
+	done
 	dir="$(dirname "${dir}")"
 done
 
-echo "generic ${PWD}"
+if [[ -f "${HOME}/.config/php-cs-fixer/.php-cs-fixer.dist.php" ]]; then
+	printf 'php-cs-fixer %s\n' "${HOME}/.config/php-cs-fixer/.php-cs-fixer.dist.php"
+else
+	printf 'phpcs PSR12\n'
+fi

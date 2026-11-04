@@ -38,6 +38,7 @@ shellcheck = "0.11.0"
 opentofu = "1.13"
 "pypi:yamllint" = "1.38.0"
 "pypi:semgrep" = "1.182.1"
+"github:PHP-CS-Fixer/PHP-CS-Fixer" = { version = "3.95.27", asset_pattern = "php-cs-fixer.phar", format = "raw", bin = "php-cs-fixer" }
 
 [settings]
 experimental = true

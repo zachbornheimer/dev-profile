@@ -8,9 +8,16 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "${scratch}"' EXIT
 
-# A bare PATH: no profile bin, no mise shims, so the formatter falls back to
-# passing the file through unchanged.
-bare="/usr/bin:/bin"
+# A bare PATH plus a formatter double: sibling resolution must not depend on
+# profile bin or mise shims, but a missing formatter is no longer silent success.
+mkdir -p "${scratch}/tools"
+cat >"${scratch}/tools/phpcbf" <<'EOF'
+#!/bin/sh
+[ "$1" = "--standard=PSR12" ] || exit 3
+exit 0
+EOF
+chmod +x "${scratch}/tools/phpcbf"
+bare="${scratch}/tools:/usr/bin:/bin"
 src=$'<?php\necho 1;\n'
 mkdir -p "${scratch}/Downloads"
 

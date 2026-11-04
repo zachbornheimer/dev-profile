@@ -3,37 +3,26 @@ set -euo pipefail
 # Sibling scripts are called by path: hk runs this without the bin dir on PATH.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Full PHP lint for push. WordPress → PHPCS/WPCS. Never a generic PHP formatter.
+# Check the same per-file config as formatting. PHPCS contexts retain full checks.
 
 if [[ $# -eq 0 ]]; then
 	echo "dev-profile-php-lint: files required" >&2
 	exit 2
 fi
 
-ctx="$("${here}/dev-profile-php-context" "$1")"
-root="${ctx#* }"
-case "${ctx%% *}" in
-wordpress)
-	if [[ -f "${root}/phpcs.xml" ]]; then
-		phpcs --standard="${root}/phpcs.xml" "$@"
-	elif [[ -f "${root}/phpcs.xml.dist" ]]; then
-		phpcs --standard="${root}/phpcs.xml.dist" "$@"
-	elif [[ -f "${root}/.phpcs.xml" ]]; then
-		phpcs --standard="${root}/.phpcs.xml" "$@"
-	elif [[ -f "${root}/.phpcs.xml.dist" ]]; then
-		phpcs --standard="${root}/.phpcs.xml.dist" "$@"
-	else
-		phpcs --standard=WordPress "$@"
-	fi
-	;;
-phpcs)
-	phpcs "$@"
-	;;
-*)
-	if command -v phpcs >/dev/null 2>&1; then
-		phpcs "$@"
-	else
-		echo "phpcs not on PATH; skipping PHP lint" >&2
-	fi
-	;;
-esac
+for file in "$@"; do
+	ctx="$("${here}/dev-profile-php-context" "${file}")"
+	standard="${ctx#* }"
+	case "${ctx%% *}" in
+	wordpress | phpcs)
+		phpcs --standard="${standard}" "${file}"
+		;;
+	php-cs-fixer)
+		php-cs-fixer fix --dry-run --diff --using-cache=no --config="${standard}" "${file}"
+		;;
+	*)
+		echo "dev-profile-php-lint: unsupported context: ${ctx}" >&2
+		exit 2
+		;;
+	esac
+done

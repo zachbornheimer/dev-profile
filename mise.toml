@@ -35,6 +35,10 @@ run = "mise run doctor"
 description = "Check the installed files"
 run = "mise run doctor"
 
+[tasks."test:php-routing"]
+description = "Check shared PHP formatter and lint context with real PHP tools"
+run = "bash tests/php-routing-fixture.sh"
+
 [tasks.ci]
 description = "lint, then the file check"
 run = ["mise run lint", "mise run test"]
