@@ -17,8 +17,9 @@ Rules, every repository:
   `--continue`, `--quit`, `--skip`) stays allowed: that is recovery.
 - `wt merge` / `wt land` are allowed (that is how a worktree branch lands).
 
-oh-my-pi is stricter, because its `main` is a read-only mirror of
-can1357/oh-my-pi: `wt merge` and `wt land` are denied there too.
+oh-my-pi is stricter, because its local `main` must equal `fork/main`
+(upstream plus one carry commit): `wt merge` and `wt land` are denied there
+too. Changes reach `main` through a PR on the fork.
 
 Fails OPEN on parse errors, a missing git, or unexpected input, like every
 guard here: a false block costs more than a missed check.

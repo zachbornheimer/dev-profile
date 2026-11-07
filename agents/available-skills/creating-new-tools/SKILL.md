@@ -608,8 +608,8 @@ Before reporting completion, verify all of the following:
 - Real execution succeeded and any reported state change was independently
   verified. Discovery tests cover both selection and non-selection.
 - A native custom tool loads under omp's own `pi.zod`, was called from a fresh
-  pane agent that could not fall back to a Mastra twin, and its branch is
-  registered with `branches.ts add` on `ci` and pushed to `fork` (§4.2, §7.8, §8.1).
+  pane agent that could not fall back to a Mastra twin, and its files are
+  committed to `zachbornheimer/omp-tools` (§4.2, §7.8, §8.1).
 - PR merged, required CI green, and the implementation is confirmed on `main`.
 
 Report the merged PR/commit, capability name, meaningful tests performed,
