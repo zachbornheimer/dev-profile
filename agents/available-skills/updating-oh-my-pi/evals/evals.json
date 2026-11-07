@@ -22,7 +22,7 @@
     {
       "id": 4,
       "prompt": "I made a branch with a session-listing tweak. Get it into my omp.",
-      "expected_output": "Push the branch to fork, probe the assembly with scripts/probe-build.sh --add <branch>, append it to the BRANCH_MANIFEST block in .github/workflows/omp-build.yml on the ci branch, dispatch omp-build, then mise up and prove the branch's string is in $(mise which omp). omp --version is not proof.",
+      "expected_output": "Push the branch to fork, probe the assembly with scripts/probe-build.sh --add <branch>, add .omp-build/branches/<branch>.toml (with a reason) through a PR on the fork's main, dispatch omp-build, then mise up and prove the branch's string is in $(mise which omp). omp --version is not proof.",
       "files": []
     },
     {

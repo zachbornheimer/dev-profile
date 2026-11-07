@@ -1,5 +1,5 @@
 """Tests for main-branch-guard.py and the reference-transaction hook that
-keeps oh-my-pi's `main` a read-only mirror."""
+keeps oh-my-pi's local `main` equal to `fork/main`."""
 
 from __future__ import annotations
 
