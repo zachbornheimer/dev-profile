@@ -6,9 +6,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/vercel/vercel.git",
       "skillPath": "skills/vercel-cli/SKILL.md",
-      "skillFolderHash": "99e54d3ab28a4db88b5adf9b3742ac50676318de",
-      "installedAt": "2026-10-22T23:24:58.743Z",
-      "updatedAt": "2026-10-22T23:24:58.743Z"
+      "skillFolderHash": "4b3e91db63c903dc4af846b10ad2cf979bf2df10",
+      "installedAt": "2026-11-07T04:36:16.715Z",
+      "updatedAt": "2026-11-07T04:36:16.715Z"
     },
     "security-audit": {
       "source": "cloudflare/security-audit-skill",
@@ -24,9 +24,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/vercel-labs/skills.git",
       "skillPath": "skills/find-skills/SKILL.md",
-      "skillFolderHash": "913b9d37d0d54047dd65222bb8c67b2bf04e3cb87dcad1729068d7a8b2c8c396",
-      "installedAt": "2026-10-22T23:23:36.010Z",
-      "updatedAt": "2026-10-22T23:23:36.010Z"
+      "skillFolderHash": "76a98a285cb0434f3d39e1a873823556330e398b",
+      "installedAt": "2026-11-07T04:36:14.850Z",
+      "updatedAt": "2026-11-07T04:36:14.850Z"
     },
     "skill-creator": {
       "source": "anthropics/skills",
@@ -138,9 +138,10 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mastra-ai/skills.git",
       "skillPath": "skills/mastra/SKILL.md",
-      "skillFolderHash": "8a6da9e5c7b91672e50d32ec03ffd97fcb405b63",
-      "installedAt": "2026-10-21T15:16:08.250Z",
-      "updatedAt": "2026-10-21T15:23:23.307Z"
+      "skillFolderHash": "000dfc2b37c42fa50540c63aabb40685a79a5b0f",
+      "pluginName": "mastra-skills",
+      "installedAt": "2026-11-07T04:36:08.884Z",
+      "updatedAt": "2026-11-07T04:36:08.884Z"
     },
     "mcp-builder": {
       "source": "anthropics/skills",
@@ -157,8 +158,8 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/verification-before-completion/SKILL.md",
       "skillFolderHash": "a4cb0b69aaefeab540947a7f1642bdaad810e37a",
-      "installedAt": "2026-10-21T14:23:13.590Z",
-      "updatedAt": "2026-10-21T15:04:05.776Z"
+      "installedAt": "2026-11-07T04:36:10.267Z",
+      "updatedAt": "2026-11-07T04:36:10.267Z"
     },
     "clarify-unknown-tool": {
       "source": "/var/folders/m6/lmjhsbzj40j3wycsfqzzw7880000gq/T/tmp.ZUI4hN4w5N/pkg/clarify-unknown-tool",
@@ -182,9 +183,9 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/brainstorming/SKILL.md",
-      "skillFolderHash": "abe5c2fed8c215d4b86b77be1d8a7d0b0562651c",
-      "installedAt": "2026-10-21T14:34:05.706Z",
-      "updatedAt": "2026-10-21T15:04:07.854Z"
+      "skillFolderHash": "ebd5b1afb600976b12a4c07fedd9c408c1e82f97",
+      "installedAt": "2026-11-07T04:36:10.262Z",
+      "updatedAt": "2026-11-07T04:36:10.262Z"
     },
     "using-git-worktrees": {
       "source": "obra/superpowers",
@@ -192,8 +193,8 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/using-git-worktrees/SKILL.md",
       "skillFolderHash": "d2b8357b922667a091bfe967840abf5ae84ce99c",
-      "installedAt": "2026-10-21T14:49:25.104Z",
-      "updatedAt": "2026-10-21T15:04:09.981Z"
+      "installedAt": "2026-11-07T04:36:10.266Z",
+      "updatedAt": "2026-11-07T04:36:10.266Z"
     },
     "aube": {
       "source": "jdx/aube",
@@ -228,17 +229,17 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/receiving-code-review/SKILL.md",
       "skillFolderHash": "b5e154fc3ec7a6a0b1e710eebacc2168620cc428",
-      "installedAt": "2026-10-21T16:32:14.215Z",
-      "updatedAt": "2026-10-21T17:09:05.738Z"
+      "installedAt": "2026-11-07T04:36:10.264Z",
+      "updatedAt": "2026-11-07T04:36:10.264Z"
     },
     "systematic-debugging": {
       "source": "obra/superpowers",
       "sourceType": "github",
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/systematic-debugging/SKILL.md",
-      "skillFolderHash": "108961c080a6837ad8a188a553e593cc5e6df62d",
-      "installedAt": "2026-10-21T16:33:35.026Z",
-      "updatedAt": "2026-10-21T17:09:07.872Z"
+      "skillFolderHash": "774f23e27e35cb0a89ede39156e7b079fbb84190",
+      "installedAt": "2026-11-07T04:36:10.265Z",
+      "updatedAt": "2026-11-07T04:36:10.265Z"
     },
     "webapp-testing": {
       "source": "anthropics/skills",
@@ -255,8 +256,8 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/test-driven-development/SKILL.md",
       "skillFolderHash": "847144cf0824095922c0d4875648b9fa74877e1a",
-      "installedAt": "2026-10-21T19:01:27.239Z",
-      "updatedAt": "2026-10-21T19:16:51.226Z"
+      "installedAt": "2026-11-07T04:36:10.266Z",
+      "updatedAt": "2026-11-07T04:36:10.266Z"
     },
     "writing-plans": {
       "source": "obra/superpowers",
@@ -264,8 +265,8 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/writing-plans/SKILL.md",
       "skillFolderHash": "cc97fa00eb2ccd4f283e34eb2ba06a48e1e679f7",
-      "installedAt": "2026-10-21T19:37:40.677Z",
-      "updatedAt": "2026-10-21T19:37:40.677Z"
+      "installedAt": "2026-11-07T04:36:10.268Z",
+      "updatedAt": "2026-11-07T04:36:10.268Z"
     },
     "axi": {
       "source": "kunchenguid/axi",
@@ -327,17 +328,17 @@
       "sourceUrl": "https://github.com/vercel-labs/agent-skills.git",
       "skillPath": "skills/vercel-optimize/SKILL.md",
       "skillFolderHash": "0901aa3667db7a6e5cc40b213327290bf6556373",
-      "installedAt": "2026-10-22T23:33:48.336Z",
-      "updatedAt": "2026-10-22T23:33:48.336Z"
+      "installedAt": "2026-11-07T04:36:13.539Z",
+      "updatedAt": "2026-11-07T04:36:13.539Z"
     },
     "deploy-to-vercel": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/vercel-labs/agent-skills.git",
       "skillPath": "skills/deploy-to-vercel/SKILL.md",
-      "skillFolderHash": "1378aa506439f26c809dbcfc61515cbd70f93d69",
-      "installedAt": "2026-10-22T23:34:12.197Z",
-      "updatedAt": "2026-10-22T23:34:12.197Z"
+      "skillFolderHash": "772d5a08126c09869c642416c824cfdeeb4104b3",
+      "installedAt": "2026-11-07T04:36:13.538Z",
+      "updatedAt": "2026-11-07T04:36:13.538Z"
     },
     "opik": {
       "source": "comet-ml/opik-skills",
@@ -435,8 +436,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/audit-context-building/skills/audit-context-building/SKILL.md",
       "skillFolderHash": "98670d606bd22401e708372742f62c22d0e5596c",
-      "installedAt": "2026-10-25T22:10:30.356Z",
-      "updatedAt": "2026-10-25T22:10:30.356Z"
+      "installedAt": "2026-11-07T04:36:12.001Z",
+      "updatedAt": "2026-11-07T04:36:12.001Z"
     },
     "differential-review": {
       "source": "trailofbits/skills",
@@ -444,8 +445,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/differential-review/skills/differential-review/SKILL.md",
       "skillFolderHash": "09ff02c96f84ad4b98184bcd5efae5b218caa910",
-      "installedAt": "2026-10-25T22:10:30.357Z",
-      "updatedAt": "2026-10-25T22:10:30.357Z"
+      "installedAt": "2026-11-07T04:36:12.002Z",
+      "updatedAt": "2026-11-07T04:36:12.002Z"
     },
     "variant-analysis": {
       "source": "trailofbits/skills",
@@ -453,8 +454,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/variant-analysis/skills/variant-analysis/SKILL.md",
       "skillFolderHash": "583d7addbf5e04108cc5fece9c99a4d9c6db5ce9",
-      "installedAt": "2026-10-25T22:10:30.358Z",
-      "updatedAt": "2026-10-25T22:10:30.358Z"
+      "installedAt": "2026-11-07T04:36:12.005Z",
+      "updatedAt": "2026-11-07T04:36:12.005Z"
     },
     "fp-check": {
       "source": "trailofbits/skills",
@@ -462,8 +463,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/fp-check/skills/fp-check/SKILL.md",
       "skillFolderHash": "f3f830417667dc3a202b1cb40948bc26ce26ddbf",
-      "installedAt": "2026-10-25T22:10:30.358Z",
-      "updatedAt": "2026-10-25T22:10:30.358Z"
+      "installedAt": "2026-11-07T04:36:12.007Z",
+      "updatedAt": "2026-11-07T04:36:12.007Z"
     },
     "post-patch-validation": {
       "source": "trailofbits/skills",
@@ -471,8 +472,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/post-patch-validation/skills/post-patch-validation/SKILL.md",
       "skillFolderHash": "bbd47c23d60a5880dd6d3f50081fe24c273f8f08",
-      "installedAt": "2026-10-25T22:13:43.770Z",
-      "updatedAt": "2026-10-25T22:13:43.770Z"
+      "installedAt": "2026-11-07T04:36:12.003Z",
+      "updatedAt": "2026-11-07T04:36:12.003Z"
     },
     "property-based-testing": {
       "source": "trailofbits/skills",
@@ -480,8 +481,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/property-based-testing/skills/property-based-testing/SKILL.md",
       "skillFolderHash": "cf5e77d684180c80a2f3aa228c53d04b1fa1ba77",
-      "installedAt": "2026-10-25T22:13:43.798Z",
-      "updatedAt": "2026-10-25T22:13:43.798Z"
+      "installedAt": "2026-11-07T04:36:12.003Z",
+      "updatedAt": "2026-11-07T04:36:12.003Z"
     },
     "semgrep-rule-creator": {
       "source": "trailofbits/skills",
@@ -489,8 +490,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/semgrep-rule-creator/skills/semgrep-rule-creator/SKILL.md",
       "skillFolderHash": "480d8eb8e20d4b365fa49ae2c4694e2ef729de0b",
-      "installedAt": "2026-10-25T22:13:43.799Z",
-      "updatedAt": "2026-10-25T22:13:43.799Z"
+      "installedAt": "2026-11-07T04:36:12.004Z",
+      "updatedAt": "2026-11-07T04:36:12.004Z"
     },
     "sharp-edges": {
       "source": "trailofbits/skills",
@@ -498,8 +499,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/sharp-edges/skills/sharp-edges/SKILL.md",
       "skillFolderHash": "20a6ad897a443d62c82c3a3e13e6185612fdfbf0",
-      "installedAt": "2026-10-25T22:13:43.799Z",
-      "updatedAt": "2026-10-25T22:13:43.799Z"
+      "installedAt": "2026-11-07T04:36:12.004Z",
+      "updatedAt": "2026-11-07T04:36:12.004Z"
     },
     "supply-chain-risk-auditor": {
       "source": "trailofbits/skills",
@@ -507,8 +508,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
       "skillFolderHash": "954cc68e05e24a2a14447b60d1e8946b53323b1b",
-      "installedAt": "2026-10-25T22:13:43.800Z",
-      "updatedAt": "2026-10-25T22:13:43.800Z"
+      "installedAt": "2026-11-07T04:36:12.006Z",
+      "updatedAt": "2026-11-07T04:36:12.006Z"
     },
     "vulnerability-triage-brocards": {
       "source": "trailofbits/skills",
@@ -516,8 +517,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/vulnerability-triage-brocards/skills/vulnerability-triage-brocards/SKILL.md",
       "skillFolderHash": "4f452f4563c7dfec0d0ac71093f94021b93e9462",
-      "installedAt": "2026-10-25T22:13:43.800Z",
-      "updatedAt": "2026-10-25T22:13:43.800Z"
+      "installedAt": "2026-11-07T04:36:12.007Z",
+      "updatedAt": "2026-11-07T04:36:12.007Z"
     },
     "semgrep": {
       "source": "trailofbits/skills",
@@ -525,8 +526,8 @@
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "skillPath": "plugins/static-analysis/skills/semgrep/SKILL.md",
       "skillFolderHash": "86f1fde92213de2a2de7bddf2028ca4e5481b2a5",
-      "installedAt": "2026-10-25T22:13:58.741Z",
-      "updatedAt": "2026-10-25T22:13:58.741Z"
+      "installedAt": "2026-11-07T04:36:12.005Z",
+      "updatedAt": "2026-11-07T04:36:12.005Z"
     },
     "brand-guidelines": {
       "source": "anthropics/skills",
@@ -592,10 +593,10 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/mastra-ai/skills.git",
       "skillPath": "skills/mastra-factory/SKILL.md",
-      "skillFolderHash": "e118437cef48a547cc97c8fbd06be3a680af7c4f",
+      "skillFolderHash": "ee00713f3342b4b0900088559664b274a05c9cbe",
       "pluginName": "mastra-skills",
-      "installedAt": "2026-10-28T17:12:38.652Z",
-      "updatedAt": "2026-10-28T17:12:38.652Z"
+      "installedAt": "2026-11-07T04:36:08.885Z",
+      "updatedAt": "2026-11-07T04:36:08.885Z"
     },
     "requesting-code-review": {
       "source": "obra/superpowers",
@@ -603,8 +604,8 @@
       "sourceUrl": "https://github.com/obra/superpowers.git",
       "skillPath": "skills/requesting-code-review/SKILL.md",
       "skillFolderHash": "f4a6749898702895ea4fd57c7f186cf43205b99a",
-      "installedAt": "2026-10-28T17:13:03.269Z",
-      "updatedAt": "2026-10-28T17:13:03.269Z"
+      "installedAt": "2026-11-07T04:36:10.265Z",
+      "updatedAt": "2026-11-07T04:36:10.265Z"
     },
     "seo": {
       "source": "AgriciDaniel/claude-seo",
