@@ -65,12 +65,13 @@ WORKTRUNK_FLOW = (
     "then `wt step commit`; land with `wt land` or open a PR with `wt pr`."
 )
 OH_MY_PI_FLOW = (
-    "oh-my-pi's `main` is a read-only mirror of can1357/oh-my-pi. Create a topic "
-    "branch off origin/main (`wt switch --create <branch> --base origin/main`), "
-    "push it to `fork` first (a listed branch missing from `fork` fails the whole "
-    "CI assembly), then add a {branch, reason} entry to the BRANCH_MANIFEST JSON "
-    "array in `.github/workflows/omp-build.yml` on the fork's default branch `ci` "
-    "so CI builds the next release."
+    "oh-my-pi's local `main` only tracks `fork/main` (upstream plus one carry "
+    "commit); never commit or push to it. Create a topic branch off origin/main "
+    "(`wt switch --create <branch> --base origin/main`; off fork/main if it is "
+    "personal), push it to `fork` first (a listed branch missing from `fork` "
+    "fails the whole CI assembly), then add `.omp-build/branches/<branch>.toml` "
+    "(a `reason` is required) on a second branch off fork/main and merge that "
+    "to the fork's `main` with a PR on the fork, so CI builds the next release."
 )
 
 

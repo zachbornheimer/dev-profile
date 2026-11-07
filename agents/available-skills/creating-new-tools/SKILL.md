@@ -146,11 +146,11 @@ Rules:
 
 ```ts
 export const process_snapshot_description =
-  "Analyze a supplied ps aux process snapshot for CPU and memory pressure, " +
-  "repeated commands, and unusual processes. Use when diagnosing process load " +
-  "from output the agent already collected. Input is process-list text; " +
-  "returns structured observations and supporting process rows. " +
-  "Do not use for live server inspection, root-cause proof, or process termination.";
+  "Analyze a supplied ps aux process snapshot for CPU and memory pressure, "
+  + "repeated commands, and unusual processes. Use when diagnosing process load "
+  + "from output the agent already collected. Input is process-list text; "
+  + "returns structured observations and supporting process rows. "
+  + "Do not use for live server inspection, root-cause proof, or process termination.";
 ```
 
 **Poor alternative:** `"Helps agents investigate server problems efficiently."`
@@ -163,11 +163,11 @@ not an unsupported diagnosis.
 
 ```ts
 export const update_ticket_readiness_description =
-  "Update the readiness fields of an explicitly identified Linear ticket " +
-  "using verified evidence supplied by the caller. Use when the user has " +
-  "authorized changing that ticket's readiness state; not for researching " +
-  "tickets, creating tickets, or making unapproved changes. Returns the " +
-  "ticket identifier and verified persisted state, or a structured failure.";
+  "Update the readiness fields of an explicitly identified Linear ticket "
+  + "using verified evidence supplied by the caller. Use when the user has "
+  + "authorized changing that ticket's readiness state; not for researching "
+  + "tickets, creating tickets, or making unapproved changes. Returns the "
+  + "ticket identifier and verified persisted state, or a structured failure.";
 ```
 
 These examples are **patterns, not declarations of existing tool behavior**.
@@ -284,8 +284,8 @@ register tools as side effects. See the existing comment in
 `mastra/src/capability/edit/edit.ts`.
 
 ```ts
+import { runX, X_NAME } from "@zab-ai/ai/tools/<family>/<name>";
 import { x_description } from "@zab-ai/ai/tools/<family>/description";
-import { X_NAME, runX } from "@zab-ai/ai/tools/<family>/<name>";
 import {
   x_input_schema,
   x_output_schema,
@@ -347,16 +347,17 @@ import { x_description } from "@zab-ai/ai/tools/<family>/description";
 import { typedTool } from "./types.js";
 import type { ToolFactory } from "./types.js";
 
-const factory: ToolFactory = (pi) => typedTool({
-  name: "<name>", // a builtin's own name overrides it; a new name adds a tool
-  label: "<Label>",
-  description: x_description,
-  parameters: pi.zod.object({ /* same fields as the kit schema */ }),
-  async execute(_toolCallId, params, signal, _onUpdate, context) {
-    // call the kit with the omp-process ports; context.invokeTool(params)
-    // delegates to the builtin of the same name.
-  },
-});
+const factory: ToolFactory = (pi) =>
+  typedTool({
+    name: "<name>", // a builtin's own name overrides it; a new name adds a tool
+    label: "<Label>",
+    description: x_description,
+    parameters: pi.zod.object({/* same fields as the kit schema */}),
+    async execute(_toolCallId, params, signal, _onUpdate, context) {
+      // call the kit with the omp-process ports; context.invokeTool(params)
+      // delegates to the builtin of the same name.
+    },
+  });
 export default factory;
 ```
 
@@ -398,10 +399,13 @@ const factory: CustomToolFactory = (pi) => {
     name: "<name>",
     label: "<Label>",
     description: "<routing contract, §2.1>",
-    parameters: z.object({ /* fields with .describe(...) */ }),
+    parameters: z.object({/* fields with .describe(...) */}),
     async execute(_toolCallId, params, onUpdate, ctx, signal) {
       // ctx.sessionManager is the live session; pi.exec runs subprocesses.
-      return { content: [{ type: "text", text: "<rendering>" }], details: output };
+      return {
+        content: [{ type: "text", text: "<rendering>" }],
+        details: output,
+      };
     },
   };
 };
@@ -578,25 +582,18 @@ rebase, and rerun verification. Never overwrite another tool's registration.
 
 ### 8.1 Landing a native tool branch in the oh-my-pi fork
 
-One branch per tool, named `tools/<name>`. The fork's default branch is `ci`;
-`main` is a read-only mirror of upstream and is never pushed. The branches CI
-assembles into the custom omp build are listed, with a reason each, in the
-`BRANCH_MANIFEST` JSON array in `.github/workflows/omp-build.yml` on `ci`.
+Native tools are not carried as fork branches any more. Stock omp discovers
+custom tools from `~/.omp/agent/tools` and `.omp/tools`, so a tool needs no
+build of its own. Put the tool's files in the private repo
+`zachbornheimer/omp-tools` (`.omp/tools/<name>/`, `~/Developer/Personal/omp-tools`)
+and install them from there. Do not create a `tools/<name>` branch on the fork
+and do not add a file for one under `.omp-build/branches/`.
 
-1. Push the tool branch to the `fork` remote first, never `origin`. A listed
-   branch that is missing from `fork` fails the whole assembly, and the command
-   refuses to add one.
-2. From a checkout of `ci`, register it with the command, not by hand:
-
-```sh
-bun scripts/omp-build/branches.ts add tools/<name> --reason "<why this branch is built>"
-bun scripts/omp-build/branches.ts check
-bun scripts/omp-build/branches.ts list
-```
-
-`add` appends one `{branch, reason}` entry at the end (entries merge in listed
-order), editing only the lines it needs. Commit it signed with a conventional
-subject and push `ci` to `fork`.
+Only a change to omp's own source is a fork branch. Push it to the `fork`
+remote (never `origin`), then add `.omp-build/branches/<branch>.toml` with a
+`reason` on a branch off `fork/main` and merge it with a PR on the fork. The
+`updating-oh-my-pi` skill and the fork's `.omp-build/README.md` have the
+commands.
 
 ## Definition of done
 

@@ -221,8 +221,8 @@ retire-legacy-hooks = "~/.local/share/dev-profile/bin/dev-profile-retire-legacy-
 [pre-merge]
 protect-omp-main = """
 {% if repo == 'oh-my-pi' and (target == 'main' or target == 'master') %}
-echo "Merging into '{{ target }}' in oh-my-pi is forbidden ('main' is a read-only mirror of upstream can1357/oh-my-pi)." >&2
-echo "Keep your change on a topic branch and push it to 'fork' first ('git push -u fork {{ branch }}'); a listed branch that is missing from 'fork' fails the whole CI assembly. Then add an entry (branch, reason) to the BRANCH_MANIFEST JSON array in .github/workflows/omp-build.yml on the fork's default branch 'ci' so CI builds the next release; 'mise up' installs it." >&2
+echo "Merging into '{{ target }}' in oh-my-pi is forbidden (local 'main' must equal fork/main: upstream plus one carry commit)." >&2
+echo "Keep your change on a topic branch and push it to 'fork' first ('git push -u fork {{ branch }}'); a listed branch that is missing from 'fork' fails the whole CI assembly. Then add .omp-build/branches/<branch>.toml (a reason is required) on a branch off fork/main and merge that to the fork's 'main' with a PR on the fork, so CI builds the next release; 'mise up' installs it." >&2
 exit 1
 {% else %}
 true

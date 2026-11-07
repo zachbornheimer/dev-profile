@@ -84,4 +84,6 @@ A fork is healthy only when these are measured, not inferred:
 
 ## omp status
 
-Live today: `main` is an exact upstream mirror, `ci` is the default branch and holds the workflow, `BRANCH_MANIFEST` is a JSON block in the workflow, and builds poll hourly. Chosen direction, not yet migrated: carry on `main`, manifest as one TOML file per branch, `tools/*` moved out of the fork, upstream-bound branches split off `steering-fixes`. Until that lands, follow `updating-oh-my-pi` for every command; it describes the live layout. When the migration lands, update both skills in the same change so neither describes a state that is not live.
+Live: `main` is upstream plus one carry commit (the build workflow and `.omp-build/`) and is the default branch; the branch list is one TOML file per branch under `.omp-build/branches/`; the 130 `tools/*` branches left the fork for `zachbornheimer/omp-tools`; builds poll hourly. `ci` no longer exists. To land a branch: push it to `fork`, add its `.omp-build/branches/<branch>.toml` through a PR on the fork's `main`. `updating-oh-my-pi` has the exact commands.
+
+Not done yet: `steering-fixes` is still a stack, and the 12 `upstream = "candidate"` branches are not split onto `upstream/main`. When a skill and the fork disagree, the fork's `.omp-build/README.md` wins; fix the skill in the same change.

@@ -116,7 +116,7 @@ def test_denies_push_to_fork_main_in_oh_my_pi(
     run = _run_command(hooks, f"cd {repo} && git push fork main")
     assert run.decision == "deny"
     assert (
-        "omp-rebuild.toml"
+        ".omp-build/branches"
         in run.output["hookSpecificOutput"]["permissionDecisionReason"]
     )
 
@@ -162,4 +162,4 @@ def test_git_reference_transaction_hook_blocks_non_upstream_main_mutation() -> N
         check=False,
     )
     assert proc.returncode != 0
-    assert "refs/heads/main is read-only and must match origin/main" in proc.stderr
+    assert "refs/heads/main must match fork/main" in proc.stderr
