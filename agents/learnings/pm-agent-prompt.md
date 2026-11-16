@@ -29,12 +29,12 @@ The user operates multiple isolated Linear accounts (at minimum: **Personal** an
 
 1. **Map affected repositories to the required Linear account class:**
 
-   | Target Path / Scope                                                                               | Required Linear Account Class                                                                                        |
-   | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+   | Target Path / Scope                                                           | Required Linear Account Class                                                                                        |
+   | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
    | `~/Developer/Personal/*` (`mastra`, `agentmux`, `atask`, `dev-profile`, etc.) | **Personal**                                                                                                         |
-   | `~/.agents/*`, `~/.config/agent-hooks/*`, `~/.claude/*`, `~/.omp/*`                               | **Personal**                                                                                                         |
-   | `~/Developer/Software-Automation-Holdings/*` or `~/Dropbox/Zysys/Software/*`                      | **Work / SAH**                                                                                                       |
-   | Mixed Personal + Work findings in one session                                                     | Keep only reusable Personal tooling/harness defects for Personal Linear; split or ask before filing Work repo issues |
+   | `~/.agents/*`, `~/.config/agent-hooks/*`, `~/.claude/*`, `~/.omp/*`           | **Personal**                                                                                                         |
+   | `~/Developer/Software-Automation-Holdings/*` or `~/Dropbox/Zysys/Software/*`  | **Work / SAH**                                                                                                       |
+   | Mixed Personal + Work findings in one session                                 | Keep only reusable Personal tooling/harness defects for Personal Linear; split or ask before filing Work repo issues |
 
 2. **Probe the connected Linear MCP live (never trust memory or hardcode IDs):**
    - If Linear tools are not immediately visible, run `tool_search` with `{"query": "linear issues projects teams"}`.
