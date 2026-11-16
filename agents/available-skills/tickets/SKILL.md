@@ -92,13 +92,13 @@ Run **before** drafting or creating any issue:
 
 1. **Repo / work context → expected account class**
 
-   | Path / context                               | Expected Linear class                            |
-   | -------------------------------------------- | ------------------------------------------------ |
-   | `~/Developer/Personal/…`                     | **Personal**                                     |
-   | `~/Developer/Software-Automation-Holdings/…` | **Work / SAH**                                   |
-   | Dropbox `Zysys/Software/…` legacy work trees | **Work / SAH** (confirm if mixed)                |
+   | Path / context                                   | Expected Linear class                            |
+   | ------------------------------------------------ | ------------------------------------------------ |
+   | `~/Developer/Personal/…`                         | **Personal**                                     |
+   | `~/Developer/Software-Automation-Holdings/…`     | **Work / SAH**                                   |
+   | Dropbox `Zysys/Software/…` legacy work trees     | **Work / SAH** (confirm if mixed)                |
    | User names a project (“orchestrator”, “eapp”, …) | Resolve project **after** account class is known |
-   | Ambiguous / no repo                          | **Ask** which Linear account                     |
+   | Ambiguous / no repo                              | **Ask** which Linear account                     |
 
 2. **Probe the connected MCP** (live discovery only)
 
@@ -130,13 +130,13 @@ Report that lock when you publish ticket IDs (“Filed in personal Linear → te
 
 ### Anti-patterns (account safety)
 
-| Bad                                                   | Good                                                       |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| Default team `Zysys`                                  | `list_teams` → use what this connection returns            |
-| “orchestrator always goes to ZYS”                         | Find `orchestrator` via `list_projects` on **this** connection |
-| Reuse label list from last week                       | `list_issue_labels` on this team/workspace                 |
-| Create project on the wrong account to “make it work” | Stop; fix MCP account or get explicit approval             |
-| Silent file when project missing                      | Treat as account mismatch until proven otherwise           |
+| Bad                                                   | Good                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------------- |
+| Default team `Zysys`                                  | `list_teams` → use what this connection returns                |
+| “orchestrator always goes to ZYS”                     | Find `orchestrator` via `list_projects` on **this** connection |
+| Reuse label list from last week                       | `list_issue_labels` on this team/workspace                     |
+| Create project on the wrong account to “make it work” | Stop; fix MCP account or get explicit approval                 |
+| Silent file when project missing                      | Treat as account mismatch until proven otherwise               |
 
 ---
 

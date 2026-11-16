@@ -6,10 +6,10 @@ Nine local invocations: {'failed': 3, 'completed': 6}; completed windows cover 3
 | --------------------- | --------- | ----------------: | ---------------------: |
 | dev-profile-1         | failed    |                 0 |                   45.9 |
 | dev-profile-2         | completed |                 0 |                 22.849 |
-| omp-live-3       | completed |                 0 |                 24.572 |
+| omp-live-3            | completed |                 0 |                 24.572 |
 | zq-live-4             | completed |                 0 |                 53.766 |
-| omp-baseline-5   | completed |                 0 |                 13.553 |
-| omp-revised-6    | completed |                 3 |                 42.641 |
+| omp-baseline-5        | completed |                 0 |                 13.553 |
+| omp-revised-6         | completed |                 3 |                 42.641 |
 | dev-profile-revised-7 | failed    |                 0 |                 20.328 |
 | dev-profile-revised-8 | failed    |                 0 |                 18.804 |
 | dev-profile-bounded-9 | completed |                 0 |                 22.387 |

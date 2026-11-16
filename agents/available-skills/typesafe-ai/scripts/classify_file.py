@@ -312,7 +312,10 @@ def _extract_zip_text(path: Path) -> str | None:
 
 
 def _extract_text_for(
-    path: Path, extension: str, run_textutil: TextExtractor, run_pdftotext: TextExtractor
+    path: Path,
+    extension: str,
+    run_textutil: TextExtractor,
+    run_pdftotext: TextExtractor,
 ) -> str:
     """Dispatch content extraction by extension. Fails open to "" — a file classify-file
     cannot read text from is still classified from its filename and metadata."""
@@ -338,7 +341,9 @@ def _dir_entries(path: Path) -> list[str]:
     return names[:FILE_MAX_DIR_ENTRIES]
 
 
-def _sample_dir_text(path: Path, run_textutil: TextExtractor, run_pdftotext: TextExtractor) -> str:
+def _sample_dir_text(
+    path: Path, run_textutil: TextExtractor, run_pdftotext: TextExtractor
+) -> str:
     """Text of the first few text-like files found inside a directory or bundle (e.g.
     a .scriv project), bounded in count, size, and walk depth."""
     collected: list[str] = []
@@ -490,7 +495,9 @@ def load_linear_projects(raw: str) -> list[dict[str, Any]]:
     return projects
 
 
-def _catalog_by_name(catalog_entries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _catalog_by_name(
+    catalog_entries: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
     by_name: dict[str, dict[str, Any]] = {}
     for entry in catalog_entries:
         full_name = str(entry.get("full_name") or "").strip()
@@ -712,7 +719,9 @@ def _shortlist(
     repo/Linear candidates, then the always-offered personal:* buckets. TypeSafe judges
     only this shortlist; it never sees the whole catalog as a single Choice."""
     catalog_scored = _catalog_matches(observation, catalog_entries)
-    shadowed_by_repo = {_normalize_name(_repo_basename(name)) for name, _, _ in catalog_scored}
+    shadowed_by_repo = {
+        _normalize_name(_repo_basename(name)) for name, _, _ in catalog_scored
+    }
     linear_scored = [
         item
         for item in _linear_matches(observation, linear_projects)
@@ -736,7 +745,9 @@ def _shortlist(
         description = str(entry.get("description_proposed") or "").strip()
         keywords = entry.get("keywords")
         keyword_text = (
-            ", ".join(str(word) for word in keywords if word) if isinstance(keywords, list) else ""
+            ", ".join(str(word) for word in keywords if word)
+            if isinstance(keywords, list)
+            else ""
         )
         shortlist.append((name, description or keyword_text or name))
     shortlist.extend(FILE_PERSONAL_BUCKET_CRITERIA.items())
@@ -828,7 +839,10 @@ def destination_hint_for(
 ) -> str:
     if disposition in (FILE_DISPOSITION_TRASH_CANDIDATE, FILE_DISPOSITION_KEEP):
         return ""
-    if disposition in (FILE_DISPOSITION_FILE_TO_LINEAR, FILE_DISPOSITION_ATTACH_EVIDENCE):
+    if disposition in (
+        FILE_DISPOSITION_FILE_TO_LINEAR,
+        FILE_DISPOSITION_ATTACH_EVIDENCE,
+    ):
         return ""
     if project in FILE_PERSONAL_DESTINATIONS:
         return FILE_PERSONAL_DESTINATIONS[project]
@@ -890,14 +904,21 @@ def _is_evidence(flags: dict[str, float]) -> bool:
     return flags[FILE_FLAG_EVIDENCE] >= FILE_FLAG_FLOORS["evidence"]
 
 
-def _movable_to_repo(project: str, kind: str, catalog_by_name: dict[str, dict[str, Any]]) -> bool:
-    if project_kind(project) != FILE_PROJECT_KIND_REPO or kind not in FILE_KINDS_MOVABLE_TO_REPO:
+def _movable_to_repo(
+    project: str, kind: str, catalog_by_name: dict[str, dict[str, Any]]
+) -> bool:
+    if (
+        project_kind(project) != FILE_PROJECT_KIND_REPO
+        or kind not in FILE_KINDS_MOVABLE_TO_REPO
+    ):
         return False
     entry = catalog_by_name.get(project) or {}
     return bool(str(entry.get("local_path") or "").strip())
 
 
-def _linear_sibling_for(project: str, linear_projects: list[dict[str, Any]]) -> str | None:
+def _linear_sibling_for(
+    project: str, linear_projects: list[dict[str, Any]]
+) -> str | None:
     """The Linear project this file's resolved project can attach evidence to or file
     an issue list into, if any -- `project` itself when it already is a Linear
     project, or the Linear project whose normalized name matches the repo's basename
@@ -953,12 +974,16 @@ def _resolve_disposition(
             1 - flags[FILE_FLAG_PRIVATE],
             1 - flags[FILE_FLAG_LOSS_RECORD],
         )
-        return _DispositionOutcome(FILE_DISPOSITION_TRASH_CANDIDATE, confidence, REASON_SELECTED)
+        return _DispositionOutcome(
+            FILE_DISPOSITION_TRASH_CANDIDATE, confidence, REASON_SELECTED
+        )
 
     if _is_issue_list(flags):
         if _linear_sibling_for(project, linear_projects) is not None:
             confidence = min(flags[FILE_FLAG_ISSUE_LIST], project_probability)
-            return _DispositionOutcome(FILE_DISPOSITION_FILE_TO_LINEAR, confidence, reason)
+            return _DispositionOutcome(
+                FILE_DISPOSITION_FILE_TO_LINEAR, confidence, reason
+            )
         # F2: no Linear project to attach to -- queue for triage instead of guessing
         # a repo docs/ home for it.
         return _DispositionOutcome(
@@ -969,10 +994,14 @@ def _resolve_disposition(
         )
 
     if _movable_to_repo(project, kind, catalog_by_name):
-        return _DispositionOutcome(FILE_DISPOSITION_MOVE_TO_REPO, project_probability, reason)
+        return _DispositionOutcome(
+            FILE_DISPOSITION_MOVE_TO_REPO, project_probability, reason
+        )
 
     if project_kind(project) == FILE_PROJECT_KIND_PERSONAL:
-        return _DispositionOutcome(FILE_DISPOSITION_PERSONAL_DOCS, project_probability, reason)
+        return _DispositionOutcome(
+            FILE_DISPOSITION_PERSONAL_DOCS, project_probability, reason
+        )
 
     if _is_evidence(flags):
         if _linear_sibling_for(project, linear_projects) is not None:
@@ -994,7 +1023,9 @@ def _resolve_disposition(
         )
 
     if project_kind(project) != FILE_PROJECT_KIND_NONE:
-        return _DispositionOutcome(FILE_DISPOSITION_ARCHIVE, project_probability, reason)
+        return _DispositionOutcome(
+            FILE_DISPOSITION_ARCHIVE, project_probability, reason
+        )
 
     return _DispositionOutcome(FILE_DISPOSITION_KEEP, 0.0, reason)
 
