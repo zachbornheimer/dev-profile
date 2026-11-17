@@ -10,7 +10,11 @@ expect() { # run-id expected-text args...
 	shift 2
 	out="$(bash "$P" "$@" 2>&1)"
 	rc=$?
-	if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF -- "$want"; then echo "PASS $id"; else echo "FAIL $id rc=$rc want: $want"; printf '%s\n' "$out" | tail -5 | sed 's/^/   /'; fail=1; fi
+	if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF -- "$want"; then echo "PASS $id"; else
+		echo "FAIL $id rc=$rc want: $want"
+		printf '%s\n' "$out" | tail -5 | sed 's/^/   /'
+		fail=1
+	fi
 }
 expect 43084879761 "conflicts with upstream" --base 261551aa0b7a7f0eb1abc9fd504a9555d264c4dd --pin assembled=$(full 5f59f9bd89) --no-build
 expect 43104365571 "assembled is a merge-only integration base; move non-merge commits" --base 9c9d096718f33976b47ee5662db32464db43a1d4 --pin assembled=$(full a3ec036f2d) --no-build
