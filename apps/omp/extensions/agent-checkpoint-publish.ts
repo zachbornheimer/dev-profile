@@ -631,14 +631,19 @@ async function touchesTrackedDotfile(paths: string[]): Promise<boolean> {
     }
   });
 }
+// A reconcile that ends `pending` (budget hit, lock held) did not publish the edit that started it, so the next turn
+// ends with it still owed even when that turn edits nothing. Any other outcome settles the debt.
+let miseOwed = false;
 function startMise(paths: string[]) {
   if (miseRun) return false;
   miseRun = (async () => {
     try {
-      if (!(await touchesTrackedDotfile(paths))) return;
+      if (!miseOwed && !(await touchesTrackedDotfile(paths))) return;
       const mise = await reconcileMise();
+      miseOwed = mise?.outcome === "pending";
       if (mise) miseNotice = { text: reportMise(mise), level: mise.outcome === "verified" ? "info" : "warning" };
     } catch (e) {
+      miseOwed = true;
       miseNotice = { text: `mise-dotfiles: blocked failing: ${e instanceof Error ? e.message : e}`, level: "warning" };
     }
   })().finally(() => {
@@ -685,7 +690,7 @@ export default function install(pi: { on(name: string, handler: (event: any, ctx
   pi.on("agent_end", async (event, ctx) => {
     if (event.willContinue === true || process.env.AGENT_CHECKPOINT_PUBLISH === "1") return;
     await checkpoint(ctx);
-    if (written.size && startMise([...written])) written.clear();
+    if ((written.size || miseOwed) && startMise([...written])) written.clear();
   });
   const checkpoint = async (ctx: Context) => {
     const repo = cwd(ctx);

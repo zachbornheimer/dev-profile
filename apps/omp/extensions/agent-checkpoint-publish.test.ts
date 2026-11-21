@@ -713,6 +713,21 @@ test("mise: a turn that edited a tracked dotfile syncs once, then the next idle 
   expect(idle.argv).toEqual([]);
 }, 90_000);
 
+test("mise: a reconcile that ended pending is retried by the next idle turn, and that retry settles it", async () => {
+  const b = miseBox();
+  b.mise("dot", "save");
+  b.mise("dot", "sync");
+  process.env.AGENT_CHECKPOINT_MISE_BUDGET_MS = "1";
+  const starved = await b.report();
+  expect(starved.mise[0]).toStartWith("mise-dotfiles: pending");
+  delete process.env.AGENT_CHECKPOINT_MISE_BUDGET_MS;
+  const retried = await b.report([]);
+  expect(retried.mise[0]).toStartWith("mise-dotfiles: verified");
+  expect(retried.argv.filter(l => l === "dot sync")).toHaveLength(1);
+  const settled = await b.report([]);
+  expect(settled.argv).toEqual([]);
+}, 90_000);
+
 test("mise: agent_end returns before slow mise work finishes; the report arrives on the next agent_start", async () => {
   const b = miseBox();
   b.mise("dot", "save");
