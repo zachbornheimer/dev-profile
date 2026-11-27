@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# Daily: fast-forward every zachbornheimer fork's mirror branch to upstream, then
-# start each managed fork's build. The build checks the merged tree, publishes a
-# prerelease, installs it on CI runners with mise and only then promotes it;
-# `mise up` (omp-daily-sync, 05:00) installs what was promoted.
-#
-# The fork tool (~/.omp/agent/tools/fork) owns both steps; this is its launchd entry.
-# A mirror that has its own commits is never rewritten: `fork sync` reports it.
-# After the sync, the fork report lists every fork's mirror, last build and install, and
-# `fork doctor` checks every fork's layout. A finding is printed and fails the run, so
-# drift surfaces within a day instead of waiting for the next fast-forward to refuse.
-# Exit: 0 every mirror is current and no fork violates the layout; 1 some mirror could
-# not fast-forward; 2 tool error; 3 a fork violates the layout (`fork doctor`).
+# Daily: update managed forks through the tool's delegated conflict recovery;
+# contribution-only forks just sync. This entrypoint never implements assembly
+# or dispatches a managed build around the tool's verification.
+# Exit: 0 updates dispatched and layout clean; 1 sync/update/dispatch refused;
+# 2 tool or roster error; 3 layout findings. Other repos continue after a failure.
 set -euo pipefail
 
 PATH="${FORK_SYNC_PATH:-$HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin}:$PATH"
@@ -42,18 +35,33 @@ for attempt in 1 2 3; do
 done
 echo "${out}"
 
-# Managed forks build; contribution-only forks only sync. GitHub's own schedule is
-# best-effort and can drop a slot under load, so this clock dispatches both: the build
-# right after the fast-forward, and the GitHub-side sync for forks that have no build.
-bun "${cli}" status | jq -r '.[] | "\(.repo)\t\(.managed)"' | while IFS="$(printf '\t')" read -r repo managed; do
-	if [ "${managed}" = "true" ]; then wf=fork.yml; else wf=fork-sync.yml; fi
-	if gh workflow run "${wf}" -R "zachbornheimer/${repo}" --ref fork >/dev/null 2>&1; then
-		echo "fork sync: dispatched ${wf} for ${repo}"
+# Keep failures in this shell (not a pipeline subshell) and finish the roster.
+roster="$(bun "${cli}" status)" || {
+	echo "${roster}" >&2
+	exit 2
+}
+rows="$(printf '%s\n' "${roster}" | jq -er '.[] | "\(.repo)\t\(.managed)"')" || exit 2
+failed=0
+while IFS="$(printf '\t')" read -r repo managed; do
+	if [ "${managed}" = "true" ]; then
+		if result="$(bun "${cli}" update "${repo}")"; then
+			echo "${result}"
+			if ! printf '%s\n' "${result}" | jq -e '.dispatched == true' >/dev/null; then
+				echo "fork sync: ${repo} update did not dispatch a verified assembly" >&2
+				failed=1
+			fi
+		else
+			echo "${result}" >&2
+			echo "fork sync: ${repo} update failed; resolution evidence is preserved" >&2
+			failed=1
+		fi
+	elif gh workflow run fork-sync.yml -R "zachbornheimer/${repo}" --ref fork >/dev/null 2>&1; then
+		echo "fork sync: dispatched fork-sync.yml for ${repo}"
 	else
-		echo "fork sync: could not dispatch ${wf} for ${repo}" >&2
+		echo "fork sync: could not dispatch fork-sync.yml for ${repo}" >&2
+		failed=1
 	fi
-done
-
+done <<<"${rows}"
 # The table is a log of health, not a gate: a stale install or a missing release
 # does not change the exit code. Exit 1 stays reserved for a mirror that could not
 # fast-forward.
@@ -78,3 +86,5 @@ if echo "${doctor}" | jq -e 'any(.[]; .findings | length > 0)' >/dev/null; then
 	echo "${doctor}" | jq -r '.[] | select(.findings | length > 0) | .repo as $repo | .findings[] | "fork sync: \($repo) \(.check): \(.detail)"' >&2
 	exit 3
 fi
+
+exit "${failed}"
