@@ -3,7 +3,10 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 watchdog="$root/bin/dev-profile-mise-history-watchdog"
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+	echo "FAIL: $*" >&2
+	exit 1
+}
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export HOME="$work/home"
@@ -49,7 +52,11 @@ if [ "$*" = 'dot status' ]; then
 	printf 'watcher health (updated %ss ago)\n' "${HEALTH:-13}"
 fi
 S
-printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"$work/bin/pgrep"
+cat >"$work/bin/pgrep" <<'S'
+#!/usr/bin/env bash
+[ -z "${ORPHAN_PID:-}" ] || printf '%s\n' "$ORPHAN_PID"
+exit 0
+S
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' >"$work/bin/sleep"
 chmod +x "$work/bin/"*
 export MISE_HISTORY_WATCHDOG_OS=Darwin MISE_HISTORY_WATCHDOG_PATH_PREFIX="$work/bin"
@@ -110,4 +117,15 @@ reset bootstrap-fail
 tick
 [ "$(count bootstrap)" = 1 ] || fail 'bootstrap was not attempted'
 grep -q 'bootstrap failed' "$log" || fail 'bootstrap failure not logged'
+# An orphan watcher (no service process) must be gone before the replacement starts.
+reset orphan
+echo gone >"$STATE"
+/bin/sleep 60 &
+ORPHAN_PID=$!
+export ORPHAN_PID
+tick
+kill -0 "$ORPHAN_PID" 2>/dev/null && fail 'orphan watcher survived the tick'
+[ "$(count bootstrap)" = 1 ] || fail 'orphan watcher prevented the replacement bootstrap'
+grep -q 'killed orphan watcher' "$log" || fail 'orphan kill not logged'
+unset ORPHAN_PID
 echo 'mise history watchdog reload: ok'

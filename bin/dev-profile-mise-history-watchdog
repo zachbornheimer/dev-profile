@@ -193,16 +193,37 @@ in_tree_of() {
 	return 1
 }
 
-# 1. Duplicate watchers: keep the service's process tree, kill every watcher outside it.
-main_pid=$(service_pid)
-if [ -n "${main_pid:-}" ]; then
-	for pid in $(pgrep -f 'mise dot watch' || true); do
-		if ! in_tree_of "$pid" "$main_pid"; then
-			kill "$pid" 2>/dev/null || true
-			log "killed duplicate watcher pid $pid (the service manager owns $main_pid)"
-		fi
+# 1. Watchers: keep the service's process tree, kill every watcher outside it. With no
+# service process every watcher is an orphan, and a replacement started while one runs
+# exits 0 ("another watcher is already running"); launchd reads exit 0 as success
+# (KeepAlive SuccessfulExit=false) and leaves the job dead, so syncing stops
+# (measured 2026-12-01). Orphans therefore go first, and the wait for each is bounded.
+wait_watcher_gone() {
+	local pid="$1" i
+	for ((i = 0; i < 50; i++)); do
+		kill -0 "$pid" 2>/dev/null || return 0
+		sleep 0.2
 	done
-fi
+	kill -9 "$pid" 2>/dev/null || true
+	for ((i = 0; i < 50; i++)); do
+		kill -0 "$pid" 2>/dev/null || return 0
+		sleep 0.2
+	done
+	return 1
+}
+
+main_pid=$(service_pid)
+for pid in $(pgrep -f 'mise dot watch' 2>/dev/null || true); do
+	if [ -n "${main_pid:-}" ]; then
+		in_tree_of "$pid" "$main_pid" && continue
+		kill "$pid" 2>/dev/null || true
+		log "killed duplicate watcher pid $pid (the service manager owns $main_pid)"
+	else
+		kill "$pid" 2>/dev/null || true
+		wait_watcher_gone "$pid" || log "orphan watcher pid $pid survived SIGTERM and SIGKILL"
+		log "killed orphan watcher pid $pid (the service manager owns none)"
+	fi
+done
 
 # A missing watcher has no health timestamp to trigger the frozen-watcher path.
 if [ "$OS" = Darwin ] && [ -z "${main_pid:-}" ]; then
