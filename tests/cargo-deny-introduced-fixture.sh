@@ -58,7 +58,9 @@ commit() { # <name> <message>
 	git -C "${work}/$1" commit -qm "$2"
 }
 # run <name>: the gate from the workspace root, as hk's dir = "{{workspace}}" runs it.
-run() { (cd "${work}/$1" && dev-profile-cargo-deny-introduced licenses bans sources) >"${work}/out.txt" 2>&1; }
+run() {
+	(cd "${work}/$1" && dev-profile-cargo-deny-introduced licenses bans sources) >"${work}/out.txt" 2>&1
+}
 expect_out() { grep -qF -- "$1" "${work}/out.txt" || fail "$2: output must contain: $1"; }
 expect_no_out() { ! grep -qF -- "$1" "${work}/out.txt" || fail "$2: output must not contain: $1"; }
 
