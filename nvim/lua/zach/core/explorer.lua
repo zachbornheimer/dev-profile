@@ -1,6 +1,7 @@
 -- The single owner of "when does the file explorer appear".
--- Two triggers: an explicit toggle key, and the IDE-style auto-open on launch
--- for a real file. Directory launches are snacks' replace_netrw, not ours.
+-- Three triggers: an explicit toggle key, the IDE-style auto-open on launch
+-- for a real file, and directory opens (`nvim <dir>`, `:e <dir>`), which
+-- re-root the open tree instead of replacing it.
 
 local perf = require("zach.core.perf")
 
@@ -54,7 +55,15 @@ local function open_explorers()
   return require("snacks").picker.get({ source = EXPLORER_SOURCE })
 end
 
---- Toggle the file explorer: close every open explorer, or open one.
+--- Whether the current buffer is a real file on disk.
+---@return boolean
+local function current_buffer_has_file()
+  local bufname = vim.api.nvim_buf_get_name(0)
+  return vim.bo.buftype == "" and bufname ~= "" and vim.fn.filereadable(bufname) == 1
+end
+
+--- Toggle the file explorer. Open: reveal the current file when the buffer
+--- has one, otherwise open at the current root. Open explorers close.
 function M.toggle()
   perf.span("explorer.toggle", function()
     local open = open_explorers()
@@ -64,7 +73,11 @@ function M.toggle()
       end
       return
     end
-    require("snacks").explorer()
+    if current_buffer_has_file() then
+      require("snacks").explorer.reveal()
+    else
+      require("snacks").explorer()
+    end
   end)
 end
 
@@ -75,8 +88,59 @@ function M.reveal()
   end)
 end
 
---- Register the launch policy. Must run before the first buffer exists.
+--- Root the explorer at `dir`. An open tree keeps its window and re-roots;
+--- otherwise a new one opens there.
+---@param dir string
+function M.open_at(dir)
+  perf.span("explorer.open_at", function()
+    local open = open_explorers()
+    local explorer = open[1]
+    if explorer then
+      explorer:set_cwd(dir)
+      explorer:find()
+      return
+    end
+    require("snacks").explorer({ cwd = dir })
+  end)
+end
+
+--- Handle a directory buffer (`nvim <dir>`, `:e <dir>`). Snacks' own
+--- replace_netrw handler is off: it opens a second picker on `:e <dir>`, which
+--- closes the open tree.
+---@param buf integer
+local function on_directory(buf)
+  local dir = vim.api.nvim_buf_get_name(buf)
+  if vim.fn.isdirectory(dir) ~= 1 then
+    return
+  end
+  if vim.v.vim_did_enter == 0 then
+    -- Launch: the directory buffer must not be re-entered; the tree takes its place.
+    vim.api.nvim_buf_set_name(buf, "")
+    require("snacks").explorer({ cwd = dir })
+    return
+  end
+  M.open_at(dir)
+  require("snacks").bufdelete.delete(buf)
+end
+
+--- Register the directory and launch policies. Must run before the first buffer exists.
 function M.install_launch_policy()
+  -- netrw is replaced by the explorer; disabling its plugin stops netrw from
+  -- loading on directory buffers.
+  vim.g.loaded_netrw = 1
+  vim.g.loaded_netrwPlugin = 1
+
+  local group = vim.api.nvim_create_augroup("zach.explorer.directory", { clear = true })
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = group,
+    desc = "Open or re-root the file explorer when a directory is entered",
+    callback = function(ev)
+      if ev.file ~= "" and vim.fn.isdirectory(ev.file) == 1 then
+        on_directory(ev.buf)
+      end
+    end,
+  })
+
   vim.api.nvim_create_autocmd("VimEnter", {
     desc = "Auto-open the file explorer on launch, keeping focus in the editor",
     callback = function()
