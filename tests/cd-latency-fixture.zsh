@@ -118,6 +118,12 @@ zpty -w prompttest '__zoxide_pwd() { read -r < "$CD_TEST_WORK/pwdhold"; builtin 
 expect $'\r\nPWDHOLDSET\r\n'
 zpty -w prompttest 'cd fuzzy-target && print -r -- "UNHELD:$PWD"'
 expect $'\r\nUNHELD:'"$work/places/fuzzy-target"$'\r\n' 1
+# Bookkeeping must use the native binary too: the shim on PATH exits 97, so a
+# queued add that execs it never reaches the database. The path below exists
+# nowhere else, so finding it in the isolated database proves the add ran.
+mkdir -p "$work/places/added-by-hook"
+zpty -w prompttest '_zoxide_pending=("$CD_TEST_WORK/places/added-by-hook"); _zoxide_add_pending; added=0; repeat 100 { [[ $("$native" query --list) == *added-by-hook* ]] && { added=1; break }; command sleep 0.05 }; ((added)) && print -r -- ADDLANDED'
+expect $'\r\nADDLANDED\r\n' 8
 # Real isolated database: link/spot outranks real/spot, so only the right
 # exclusion selects the other. __zoxide_cd reports the chosen target before
 # cd's own handling of symlinks can hide it.

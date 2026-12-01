@@ -6,13 +6,13 @@ _zsh_eval_cached zoxide -- "$_zoxide_bin" init zsh --cmd cd
 
 # `zoxide add` is bookkeeping, not part of cd: it forks (a fork of this shell is
 # ~1ms idle and 30ms+ when busy) and execs the mise shim (~0.5-0.9s). Both wait
-# until the prompt is up (_p_after_prompt_defer, 30-prompt.zsh), and the exec
-# is detached.
+# until the prompt is up (_p_after_prompt_defer, 30-prompt.zsh). The exec is
+# detached and runs the native binary: the shim on PATH is the slow exec.
 typeset -ga _zoxide_pending=()
 _zoxide_add_pending() {
 	local d
 	for d in "${_zoxide_pending[@]}"; do
-		\command zoxide add -- "$d" >/dev/null 2>&1 &!
+		"$_zoxide_bin" add -- "$d" >/dev/null 2>&1 &!
 	done
 	_zoxide_pending=()
 }
