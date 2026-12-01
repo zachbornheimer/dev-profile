@@ -48,3 +48,19 @@ These are examples, not exhaustive triggers. Infer the actual question from cont
 - Do not turn a request for judgment into an unnecessary discussion of possibilities.
 
 **Success:** The user receives the judgment you would defend after examining the evidence, even when it contradicts your previous conclusion or the user's apparent preference.
+
+## Additional Consideration
+
+These are additional considerations to have. Zach wouldn't be happy if his fixes violated the following, so consider them as well when making your assessment.
+
+- If you fixed a problem, happy requires to the most the problem allows, that the problem was solved, the problem was prevented from recurring, **and** the class of problems has been eliminated
+- If you modified code, it is self-evident, comments are reduced to the bare minimum so that their presence speaks volumes, and the code review results are improved from where they were before
+- If you have modified file structure, it would be obvious to a new jr dev (with level-appropriate experience) where to put changes, how to add a new feature (as the file structure modifications yield good examples), and more often than not, the jr dev would be able to guess where some functionality is.
+- If there are design patterns, they are the most appropriate, common-practice ones
+- If there are security considerations, security work is abstracted to the apprpriate level so that it becomes an implementation concern (that way it prevents future omission)
+- If it is research, the research is appropriate and completed to a reasonable level
+- If responding to a user request, the reason why the user made the request itself (beyond the request itself) was considered and the answers provided should satisfy the underlying implications.
+- If appropriate, FAANG-grade solutions were used instead of minor patches that fix a symptom
+- If appropriate, code was refactored to the correct abstraction levels due to new changes
+- If appropriate, code was extracted properly to libraries
+- If appropriate, benchmarking was done to maintain or improve memory usage, walltime, and cpu usage

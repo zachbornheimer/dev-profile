@@ -77,13 +77,12 @@ local oxlintStep = (Builtins.ox_lint) {
   glob = jsGlobs
   check {
     command {
-      argv = List("oxlint", "--deny-warnings", "--no-error-on-unmatched-pattern", "{{files}}")
+      argv = List("sah-oxlint-fix", "{{files}}")
     }
   }
   fix {
     command {
-      argv =
-        List("oxlint", "--deny-warnings", "--no-error-on-unmatched-pattern", "--fix", "{{files}}")
+      argv = List("sah-oxlint-fix", "{{files}}")
     }
   }
 }
@@ -348,12 +347,16 @@ local gates = new Mapping<String, Step> {
     check = "dev-profile-gitleaks-pushed"
     exclusive = true
   }
-  // Git rerere preimages intentionally retain conflict markers. Only its canonical
-  // fork metadata path is exempt; postimages and source files remain checked.
+  // Git rerere records are conflict metadata, not source. `.fork/rr-cache/` holds
+  // only those records: a preimage keeps the markers on purpose, a numbered
+  // sibling (preimage.1) is the same record for a later round, and a postimage
+  // quotes the resolved fixture text, including paths like /home/u that a test
+  // planted. Source files stay checked.
   // tests/merge-conflicts-fixture.sh exercises the real step during a merge.
+  local rerereRecords = List(".fork/rr-cache/**")
   ["merge-conflicts"] = (Builtins.check_merge_conflict) {
     glob = List("**/*")
-    exclude = List(".fork/rr-cache/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]/preimage")
+    exclude = rerereRecords
   }
   // hk's detect_private_key builtin carries the same `types = ["text"]` filter and drops
   // the same extension-less key file (tests/pre-push-empty-file-list-fixture.sh pins it:
@@ -382,7 +385,7 @@ local gates = new Mapping<String, Step> {
   ["foreign-home-paths"] {
     check = "dev-profile-foreign-home-paths {{files}}"
     glob = List("**/*")
-    exclude = lockfiles
+    exclude = lockfiles + rerereRecords
   }
   // Brakeman takes one application path, never the changed files, and bundle-audit takes
   // a project directory, never a lockfile: both wrappers scan each file from the root that
