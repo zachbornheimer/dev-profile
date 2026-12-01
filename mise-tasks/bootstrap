@@ -1,5 +1,44 @@
 #!/usr/bin/env bash
 #MISE description="Check the files, then link them into place"
+# A failing doctor starts one omp session. This script reruns doctor and is the
+# only thing that may continue. The session must not run mise bootstrap.
 set -euo pipefail
-mise run doctor
+root="$(cd "$(dirname "$0")/.." && pwd)"
+repair_dir="${BOOTSTRAP_REPAIR_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/dev-profile/bootstrap-repair}"
+mkdir -p "$repair_dir"
+lock="$repair_dir/session.pid"
+log="$repair_dir/doctor.log"
+if [[ -f "$lock" ]]; then
+	pid="$(cat "$lock")"
+	if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+		echo "bootstrap: a repair session is already running (pid ${pid}); rerun bootstrap when it exits" >&2
+		exit 1
+	fi
+	rm -f "$lock"
+fi
+if ! mise run doctor >"$log" 2>&1; then
+	if ! command -v omp >/dev/null 2>&1; then
+		echo "bootstrap: doctor failed and omp is not on PATH; log ${log}" >&2
+		exit 1
+	fi
+	prompt="$repair_dir/prompt.md"
+	printf '%s\n' \
+		"A bootstrap doctor run failed. Read the log at ${log}." \
+		"Fix the cause in ${root}." \
+		"Do not run mise bootstrap." \
+		"Stop when the failing check is fixed. This script reruns the check and continues only if that rerun passes." \
+		>"$prompt"
+	(
+		cd "$root"
+		omp -p "$(cat "$prompt")" --max-time 30m
+	) &
+	child=$!
+	echo "$child" >"$lock"
+	wait "$child" || echo "bootstrap: repair session exited $?" >&2
+	rm -f "$lock"
+	if ! mise run doctor >"$log" 2>&1; then
+		echo "bootstrap: repair did not fix doctor; log ${log}" >&2
+		exit 1
+	fi
+fi
 mise dot apply --yes
