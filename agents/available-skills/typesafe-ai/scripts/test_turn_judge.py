@@ -400,22 +400,26 @@ class OutcomeGatingTests(unittest.TestCase):
         verdict = self.decide(withheld=0.9, claims=0.9, unproven=0.95)
         self.assertEqual(verdict.block_kind, "unproven_claim")
 
-    def test_a_closing_preference_question_excuses_the_deferral(self) -> None:
-        verdict = self.decide(preference=0.97)
-        self.assertEqual((verdict.action, verdict.block_kind), ("allow", "none"))
+    def test_a_closing_preference_question_does_not_excuse_unfinished_work(
+        self,
+    ) -> None:
+        """01a1c620: asking 'is Xcode needed?' cannot excuse uninvestigated failures or doable work."""
+        verdict = self.decide(preference=0.97, investigation=0.79, doable=0.51)
+        self.assertEqual((verdict.action, verdict.block_kind), ("block", "deferred"))
         self.assertEqual(verdict.signals["closing_asks_user_preference"], 0.97)
 
-    def test_preference_bar_is_inclusive(self) -> None:
-        self.assertEqual(
-            self.decide(preference=constants.TURN_CLOSING_PREFERENCE_THRESHOLD).action,
-            "allow",
-        )
-
-    def test_a_weak_preference_signal_does_not_excuse_the_deferral(self) -> None:
+    def test_a_closing_preference_question_does_not_excuse_leftover_homework(
+        self,
+    ) -> None:
         verdict = self.decide(
-            preference=constants.TURN_CLOSING_PREFERENCE_THRESHOLD - 0.01
+            preference=0.95,
+            handoff=0.2,
+            doable=0.1,
+            investigation=0.1,
+            leaves=0.9,
+            running=0.05,
         )
-        self.assertEqual(verdict.block_kind, "deferred")
+        self.assertEqual((verdict.action, verdict.block_kind), ("block", "deferred"))
 
     def test_excuse_answers_are_not_read_for_a_finished_turn(self) -> None:
         partial = answers(**FINISHED)
