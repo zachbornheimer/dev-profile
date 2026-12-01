@@ -69,7 +69,7 @@ OH_MY_PI_FLOW = (
     "oh-my-pi's `main` carries .omp-build/ and its workflow. Create source topics "
     "off the upstream commit that fork main tracks: "
     "`git fetch upstream && base=$(git merge-base upstream/main origin/main) && "
-    "wt switch --create feat/<slug> --base \"$base\"`. "
+    'wt switch --create feat/<slug> --base "$base"`. '
     "Push the topic to origin, then register `.omp-build/branches/<branch>.toml` "
     "through a separate manifest PR to fork main."
 )
