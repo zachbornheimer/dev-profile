@@ -23,9 +23,9 @@ return {
     },
     explorer = {
       enabled = true,
-      -- `nvim <dir>` and `:e <dir>` open the explorer instead of netrw.
-      -- Replace instead of coexist so no g:netrw_* option is load-bearing.
-      replace_netrw = true,
+      -- Directory opens are owned by `zach.core.explorer`: Snacks' own handler
+      -- opens a second picker on `:e <dir>`, which closes the open tree.
+      replace_netrw = false,
     },
     input = { enabled = true },
     notifier = { enabled = true },
@@ -77,7 +77,7 @@ return {
 
     -- Explorer: `zach.core.explorer` is the only owner of this behavior.
     {
-      "<leader>ee",
+      "<leader>t",
       function()
         require("zach.core.explorer").toggle()
       end,
