@@ -17,7 +17,7 @@ case "$1" in
  sync) printf '%s\n' "$SYNC_OUT" ;;
  status) printf '%s\n' "$STATUS_OUT" ;;
  doctor) printf '%s\n' "$DOCTOR_OUT" ;;
- update) echo "update $3" >>"$CALL_LOG"; printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
+ update) echo "update $3" >>"$CALL_LOG"; echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"; printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
  *) echo "unexpected operation $2" >&2; exit 1 ;;
  esac ;;
 */report.ts) echo 'repo mirror' ;;
@@ -31,6 +31,7 @@ exit "${DISPATCH_EXIT:-0}"
 SHIM
 chmod +x "${work}/bin/bun" "${work}/bin/gh"
 touch "${work}/home/.omp/agent/tools/fork/cli.ts" "${work}/home/.omp/agent/tools/fork/report.ts"
+unset PI_SESSION_ID # launchd has no omp session; the job must supply its own
 export FORK_SYNC_PATH="${work}/bin" HOME="${work}/home" CALL_LOG="${work}/calls"
 export SYNC_OUT='[{"repo":"hexyl","action":"none"}]'
 export STATUS_OUT='[{"repo":"hexyl","managed":true},{"repo":"hk","managed":false}]'
@@ -46,6 +47,7 @@ run() {
 run clean
 [[ $rc == 0 ]] || fail "clean update exited $rc"
 grep -Fxq 'update hexyl' "$CALL_LOG" || fail 'managed fork must use delegated update'
+grep -Fxq 'session fork-daily-sync' "$CALL_LOG" || fail 'scheduled update has no session, so legacy resolution recovery cannot start'
 if grep -Fq 'workflow run fork.yml' "$CALL_LOG"; then fail 'managed fork bypassed recovery'; fi
 grep -Fq 'workflow run fork-sync.yml -R zachbornheimer/hk --ref fork' "$CALL_LOG" || fail 'contribution fork must sync'
 

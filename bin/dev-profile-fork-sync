@@ -8,6 +8,10 @@ set -euo pipefail
 
 PATH="${FORK_SYNC_PATH:-$HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin}:$PATH"
 export PATH
+# The fork tool's conflict recovery keys its resolution state by session. A launchd run has none, so a fork whose
+# legacy bare-path state exists failed every night with `legacy resolution recovery needs PI_SESSION_ID` and never
+# reached the repair. The daily job is one named session of its own.
+export PI_SESSION_ID="${PI_SESSION_ID:-fork-daily-sync}"
 
 cli="$HOME/.omp/agent/tools/fork/cli.ts"
 command -v bun >/dev/null 2>&1 || {
