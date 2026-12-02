@@ -9,6 +9,10 @@ DEV_PROFILE_BACKUPS = "{{env.HOME}}/.local/state/dev-profile/backups"
 [bootstrap.packages]
 "brew:git" = "latest"
 
+[tasks."test:code-review-stop-background"]
+description = "Stop deadline covers held inventory, state, persistence and audit I/O"
+run = "bun test apps/omp/extensions/code-review-stop-background.test.ts"
+
 [tasks."test:fallback-shake"]
 description = "Check fallback shake never blocks retry handlers and reports detached results"
 run = "bun test apps/omp/fallback-shake"
