@@ -134,8 +134,11 @@ and shebang dispatch remain enabled; dprint's stable-format check stays on.
 
 `wt done` uses native Worktrunk aliases to commit worktrees, snapshot stashes,
 restack checked-out branches, push local tips to origin, and prune integrated
-worktrees. It keeps the clone. `wt retire`, `wt drop`, and `wt done --drop` run
-the same lifecycle and then move the clone to Trash. `wt done -- --drop` also
+worktrees. It keeps the clone. `wt retire`, `wt drop`, and `wt done --drop --owner <github-owner>` run
+the same lifecycle and then move the clone to Trash, but only when the clone's
+`origin` owner (case-insensitive) is named by a repeatable `--owner`. With no
+`--owner`, an unlisted owner, or an origin whose owner cannot be parsed, they exit 2
+before any fetch, commit, push, PR or removal, including with `--dry-run`. `wt done -- --drop` also
 works when forwarding the flag explicitly.
 
 Commit and push hooks, scanners, and configured signing remain active. A failed
