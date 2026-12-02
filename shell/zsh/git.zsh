@@ -53,7 +53,7 @@ repo-reports() {
 		return 1
 	fi
 
-	if [[ "$min" != <-> ]]; then
+	if [[ ! "$min" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: REPO_REPORTS_MIN must be a nonnegative integer"
 		return 1
 	fi
@@ -64,7 +64,7 @@ repo-reports() {
 			-q '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null
 	)
 
-	if [[ "$remaining" != <-> || "$reset" != <-> ]]; then
+	if [[ ! "$remaining" =~ ^[0-9]+$ || ! "$reset" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: cannot read GitHub API quota via $gh_cmd"
 		return 1
 	fi
