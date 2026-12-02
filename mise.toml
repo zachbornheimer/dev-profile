@@ -117,6 +117,10 @@ run = "kitty +runpy \"import runpy; runpy.run_path('tests/kitty_tabs.py', run_na
 description = "Check installed tool imports and host extension registration without model calls"
 run = "bash tests/omp-tools-validate.sh"
 
+[tasks."test:code-review-stop"]
+description = "Deleted rejected source checks cannot exceed the stop-handler deadline"
+run = "bun test apps/omp/extensions/code-review-stop-deletion.test.ts"
+
 [tasks."test:omp-fixture"]
 description = "Exercise OMP health-check success and failure cases"
 run = "bash tests/omp-tools-fixture.sh"
