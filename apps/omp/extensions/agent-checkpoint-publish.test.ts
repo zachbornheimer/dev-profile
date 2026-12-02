@@ -8,14 +8,15 @@ import install, { type Job, jobPath, readJob, writeJob } from "./agent-checkpoin
 const source = path.resolve(import.meta.dir, "agent-checkpoint-publish.ts");
 const dirs: string[] = [];
 // Real detached subprocesses cannot share fake timers; await their durable state.
-let saved = { ...process.env };
+const saved = { ...process.env };
 afterEach(() => {
   process.env = { ...saved };
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 function git(repo: string, ...args: string[]) {
   const r = spawnSync("git", args, { cwd: repo, encoding: "utf8", env: process.env });
-  if (r.status) throw new Error(`${args.join(" ")}: ${r.stderr}`);
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw new Error(`${args.join(" ")}: ${r.stderr}`);
   return r.stdout.toString().trim();
 }
 function fixture() {
@@ -36,9 +37,7 @@ function fixture() {
   const key = path.join(root, "signing");
   const gen = spawnSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", key]);
   expect(gen.status).toBe(0);
-  const publicKey = fs.openSync(path.join(root, "signing.pub"), "r");
-  fs.writeFileSync(path.join(root, "allowed"), `checkpoint@example.test ${fs.readFileSync(publicKey, "utf8")}`);
-  fs.closeSync(publicKey);
+  fs.writeFileSync(path.join(root, "allowed"), `checkpoint@example.test ${fs.readFileSync(`${key}.pub`, "utf8")}`);
   git(repo, "config", "gpg.format", "ssh");
   git(repo, "config", "user.signingkey", key);
   git(repo, "config", "gpg.ssh.allowedSignersFile", path.join(root, "allowed"));
@@ -78,7 +77,9 @@ function fixture() {
     },
   };
   const event = async (name: string, data = {}) => {
-    await handlers.get(name)?.(data, ctx);
+    const handler = handlers.get(name);
+    if (!handler) throw new Error(`Missing lifecycle subscription: ${name}`);
+    await handler(data, ctx);
   };
   const commit = (message = "checkpoint", signed = true) => {
     git(repo, "-c", `commit.gpgsign=${signed}`, "commit", "--allow-empty", "-m", message);
@@ -108,11 +109,16 @@ async function worker(job: Job) {
   writeJob(job);
   const proc = spawn("bun", [source, "--worker", jobPath(job.key)], {
     env: process.env,
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: "ignore",
+    timeout: 30_000,
+    killSignal: "SIGKILL",
   });
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   proc.once("error", reject);
-  proc.once("exit", code => code ? reject(new Error(`worker exit ${code}`)) : resolve());
+  proc.once(
+    "close",
+    (code, signal) => code === 0 ? resolve() : reject(new Error(`worker exit ${code}, signal ${signal}`)),
+  );
   await promise;
   return readJob(jobPath(job.key));
 }
@@ -121,6 +127,7 @@ async function settled(timeoutMs = 15_000) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith(".json")) : [];
+    if (files.length > 1) throw new Error(`Expected one checkpoint job, found ${files.length}`);
     if (files.length) {
       const job = readJob(path.join(dir, files[0]));
       if (["verified", "failed", "expired"].includes(job.state)) return job;
@@ -381,52 +388,103 @@ function readCalls(): { argv: string[]; HK?: string }[] {
 }
 
 const hasOmp = !!Bun.which("omp"); // runners without omp skip it
-// omp runs on its own default model: a fresh agent dir gets the host's roles and providers, never a --model.
-const hostAgentDir = process.env.PI_CODING_AGENT_DIR ?? path.join(os.homedir(), ".omp/agent");
-// The fixture swaps HOME, so omp would not find the host's auth-broker token under ~/.omp.
-const hostBrokerToken = path.join(os.homedir(), ".omp/auth-broker.token");
-const hostAuth = process.env.OMP_AUTH_BROKER_TOKEN || !fs.existsSync(hostBrokerToken)
-  ? {}
-  : { OMP_AUTH_BROKER_TOKEN: fs.readFileSync(hostBrokerToken, "utf8").trim() };
-function adoptHostModels(agentDir: string) {
+
+// Real OMP lifecycle, no host config, credentials, or live provider.
+function localModel(agentDir: string) {
+  const children = new Set<ReturnType<typeof spawn>>();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      const chunk = (delta: object, finish_reason: string | null = null) =>
+        `data: ${
+          JSON.stringify({
+            id: "fixture",
+            object: "chat.completion.chunk",
+            created: 0,
+            model: "checkpoint-fixture",
+            choices: [{ index: 0, delta, finish_reason }],
+          })
+        }\n\n`;
+      return new Response(chunk({ role: "assistant", content: "OK" }) + chunk({}, "stop") + "data: [DONE]\n\n", {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    },
+  });
   fs.mkdirSync(agentDir, { recursive: true });
-  // Only the roles block: the rest of the host config (extensions, hooks) would leak into the clean HOME.
-  const config = path.join(hostAgentDir, "config.yml");
-  const roles = fs.existsSync(config)
-    ? fs.readFileSync(config, "utf8").match(/^modelRoles:\n(?:[ \t]+.*\n)*/m)?.[0]
-    : undefined;
-  if (roles) fs.writeFileSync(path.join(agentDir, "config.yml"), roles);
-  for (const file of ["models.yml"]) {
-    const from = path.join(hostAgentDir, file);
-    if (fs.existsSync(from)) fs.symlinkSync(from, path.join(agentDir, file));
-  }
+  fs.writeFileSync(
+    path.join(agentDir, "models.yml"),
+    Bun.YAML.stringify({
+      providers: {
+        fixture: {
+          baseUrl: `http://127.0.0.1:${server.port}/v1`,
+          api: "openai-completions",
+          apiKey: "fixture",
+          models: [{
+            id: "checkpoint-fixture",
+            name: "Checkpoint fixture",
+            input: ["text"],
+            contextWindow: 128000,
+            maxTokens: 256,
+          }],
+        },
+      },
+    }),
+  );
+  fs.writeFileSync(
+    path.join(agentDir, "config.yml"),
+    Bun.YAML.stringify({
+      modelRoles: { default: "fixture/checkpoint-fixture", smol: "fixture/checkpoint-fixture" },
+    }),
+  );
+  const turn = (cwd: string, args: string[]) =>
+    new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn("omp", ["--offline", "--no-judge", "--no-spotlight", "--thinking", "off", ...args], {
+        cwd,
+        env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
+        timeout: 60_000,
+        killSignal: "SIGKILL",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      children.add(child);
+      let stdout = "", stderr = "";
+      child.stdout.on("data", data => stdout += data);
+      child.stderr.on("data", data => stderr += data);
+      child.on("error", reject);
+      child.on("close", status => {
+        children.delete(child);
+        resolve({ status, stdout, stderr });
+      });
+    });
+  return {
+    turn,
+    stop: () => {
+      for (const child of children) child.kill("SIGKILL");
+      server.stop(true);
+    },
+  };
 }
 test.skipIf(!hasOmp)("real omp session publishes one verified ref and reports it next turn", async () => {
   const f = fixture();
   f.commit();
-  adoptHostModels(path.join(f.root, "agent"));
-  const env = { ...process.env, ...hostAuth, PI_CODING_AGENT_DIR: path.join(f.root, "agent") };
+  const model = localModel(path.join(f.root, "agent"));
   const turn = (text: string) =>
-    spawnSync("omp", [
-      "--no-extensions",
-      "--no-session",
-      "--no-tools",
-      "-e",
-      source,
-      "-p",
-      text,
-    ], { cwd: f.repo, env, encoding: "utf8", timeout: 90_000 });
-  const before = f.refs();
-  const first = turn("Reply exactly OK1.");
-  expect(first.status).toBe(0);
-  expect(first.stdout + first.stderr).not.toContain("Failed to load extension");
-  const job = await settled();
-  expect(job.outcome).toBe("verified");
-  const delta = f.refs().split("\n").filter(l => !before.split("\n").includes(l));
-  expect(delta).toEqual([`${job.ref} ${git(f.repo, "rev-parse", "HEAD")}`]);
-  const second = turn("Reply exactly OK2.");
-  expect(second.status).toBe(0);
-  expect(readJob(jobPath(job.key)).reported).toBe(true); // surfaced at the next turn start (print mode shows no notices)
+    model.turn(f.repo, ["--no-extensions", "--no-session", "--no-tools", "-e", source, "-p", text]);
+  try {
+    const before = f.refs();
+    const first = await turn("Reply exactly OK.");
+    expect(first.status).toBe(0);
+    expect(first.stdout + first.stderr).not.toContain("Failed to load extension");
+    const job = await settled();
+    expect(job.outcome).toBe("verified");
+    const delta = f.refs().split("\n").filter(l => !before.split("\n").includes(l));
+    expect(delta).toEqual([`${job.ref} ${git(f.repo, "rev-parse", "HEAD")}`]);
+    const second = await turn("Reply exactly OK.");
+    expect(second.status).toBe(0);
+    expect(readJob(jobPath(job.key)).reported).toBe(true); // surfaced at the next turn start (print mode shows no notices)
+  } finally {
+    model.stop();
+  }
 }, 200000);
 
 test("slow pre-push: handler returns pending first, the detached worker verifies later", async () => {
@@ -444,43 +502,42 @@ test("slow pre-push: handler returns pending first, the detached worker verifies
   expect(f.refs()).not.toBe(before);
 }, 40000);
 
-test("worker killed mid-push then restarted yields one push", async () => {
+test("worker killed mid-push then restarted yields one additional remote ref", async () => {
   const f = fixture(), sha = f.commit(), job = f.makeJob(sha);
   fs.writeFileSync(path.join(f.repo, ".git/hooks/pre-push"), "#!/bin/sh\nsleep 2\n", { mode: 0o755 });
   writeJob(job);
   const before = f.refs(), jobFile = jobPath(job.key);
   const child = spawn("bun", [source, "--worker", jobFile], { env: process.env, stdio: "ignore", detached: true });
-  const { promise, resolve } = Promise.withResolvers<void>();
-  const watcher = fs.watch(path.dirname(jobFile), () => {
-    if (readJob(jobFile).state === "pushing") resolve();
-  });
-  await promise;
-  watcher.close();
-  process.kill(-child.pid!, "SIGKILL");
+  try {
+    const deadline = Date.now() + 10_000;
+    while (readJob(jobFile).state !== "pushing") {
+      if (Date.now() >= deadline) throw new Error("worker did not enter pushing within 10 seconds");
+      await Bun.sleep(20);
+    }
+  } finally {
+    if (child.pid && child.exitCode === null && child.signalCode === null) process.kill(-child.pid, "SIGKILL");
+  }
   expect(readJob(jobFile).state).not.toBe("verified");
   const result = await worker(readJob(jobFile));
   expect(result.state).toBe("verified");
   expect(f.refs().split("\n").filter(l => !before.split("\n").includes(l))).toHaveLength(1);
 }, 40000);
 
-test.skipIf(!hasOmp)("deployed extension loads in a clean HOME without a load error", () => {
+test.skipIf(!hasOmp)("deployed extension loads in a clean HOME without a load error", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "checkpoint-home-"));
   dirs.push(root);
   const home = path.join(root, "home");
   const ext = path.join(home, ".omp/agent/extensions/agent-checkpoint-publish.ts");
   fs.mkdirSync(path.dirname(ext), { recursive: true });
   fs.symlinkSync(source, ext);
-  adoptHostModels(path.join(home, ".omp/agent"));
-  const run = spawnSync("omp", [
-    "--no-session",
-    "--no-tools",
-    "-p",
-    "Reply exactly OK.",
-  ], {
-    cwd: root,
-    env: { ...process.env, ...hostAuth, HOME: home, PI_CODING_AGENT_DIR: path.join(home, ".omp/agent") },
-    encoding: "utf8",
-    timeout: 90_000,
-  });
-  expect(run.stdout + run.stderr).not.toContain("Failed to load extension");
+  process.env.HOME = home;
+  const model = localModel(path.join(home, ".omp/agent"));
+  try {
+    const run = await model.turn(root, ["--no-session", "--no-tools", "-p", "Reply exactly OK."]);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain("OK");
+    expect(run.stdout + run.stderr).not.toContain("Failed to load extension");
+  } finally {
+    model.stop();
+  }
 }, 100000);
