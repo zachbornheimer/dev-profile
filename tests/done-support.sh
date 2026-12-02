@@ -42,7 +42,7 @@ entry = source['dotfile_groups']['dev-profile']['entries']['~/.config/worktrunk/
 home = work / 'home'
 target = home / '.config/worktrunk/config.toml'
 target.parent.mkdir(parents=True)
-target.write_text('[aliases]\ndone = "dev-profile-done"\nretire = "dev-profile-done --drop"\n')
+retire = "dev-profile-done --drop --owner fixture-owner"
 config = work / 'mise-config.toml'
 config.write_text('[settings]\ndotfiles.root = ' + json.dumps(str(root)) + '\n'
     '[dotfile_groups.dev-profile]\nroot = "."\nexclude = ["**"]\n[dotfile_groups.dev-profile.entries]\n'
@@ -82,11 +82,15 @@ chmod +x "$work/tools/gh" "$work/tools/trash"
 native_wt=$(mise which wt)
 PATH="$work/tools:$root/bin:$(dirname "$native_wt"):$PATH"
 export PATH
+fixture_owner=fixture-owner
 setup_clone() {
 	origin="$work/$1.git"
 	repo="$work/$1"
 	git init -q --bare --initial-branch=main "$origin"
-	git clone -q "$origin" "$repo"
+git clone -q "$origin" "$repo"
+	# Owner-bearing origin URL (as on GitHub) that git still resolves to the local bare repo.
+	git -C "$repo" config remote.origin.url "git@github.com:$fixture_owner/$1.git"
+	git -C "$repo" config "url.$origin.insteadOf" "git@github.com:$fixture_owner/$1.git"
 	git -C "$repo" config user.name 'Worktrunk fixture'
 	git -C "$repo" config user.email "$principal"
 	git -C "$repo" config gpg.format ssh

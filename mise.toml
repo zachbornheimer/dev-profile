@@ -53,6 +53,9 @@ run = "bash tests/done-fixture.sh"
 description = "Syntax-check the files this branch installs"
 run = "bash tests/doctor.sh"
 
+[tasks."test:dot-save-turn"]
+description = "Prove bounded checkpoint provenance and real snapshot reporting"
+run = ["python3 tests/dot-save-turn-history.py", "bash tests/dot-save-turn-fixture.sh"]
 [tasks."test:owners"]
 description = "Prove the owner list is one file an adopter replaces, and that repo-owned follows it"
 run = "bash tests/owners-fixture.sh"
@@ -64,6 +67,10 @@ run = 'dprint fmt --config config/dprint.jsonc "**/*"'
 [tasks.lint]
 description = "Check formatting"
 run = 'dprint check --config config/dprint.jsonc "**/*"'
+
+[tasks."test:dprint-shell"]
+description = "Check exact shell convergence, syntax, semantics and file dispatch"
+run = "python3 tests/dprint-shell-fixture.py"
 
 [tasks.build]
 description = "Nothing to render"
@@ -92,6 +99,12 @@ run = 'bash tests/foreign-home-paths-fixture.sh "$PWD"'
 description = "Keep held renderers and deferred hooks off the interactive prompt path"
 run = "zsh -f tests/cd-latency-fixture.zsh"
 
+[tasks."test:op-token-validation"]
+description = "Count the 1Password calls an interactive shell start makes: none for a service token already validated, one for a changed, expired or refused one"
+run = "zsh -f tests/op-token-validation-fixture.zsh"
+[tasks."test:ai-keys-refusal"]
+description = "Count the `op inject` runs shell starts make after 1Password refused the token and template: one per 15 minutes for a shell that cannot change the answer, every time for a Mac terminal shell"
+run = "zsh -f tests/ai-keys-refusal-fixture.zsh"
 [tasks."test:adoption"]
 description = "Deploy a clone at an arbitrary path into a scratch HOME with the real mise; the personal overlay stays opt-in"
 run = "bash tests/adoption-fixture.sh"
@@ -129,6 +142,12 @@ run = "bun test apps/omp/extensions/code-review-stop-deletion.test.ts"
 description = "Exercise OMP health-check success and failure cases"
 run = "bash tests/omp-tools-fixture.sh"
 
+# review_pr's reviewer programs come from the profile's pins, so a fresh Linux box
+# (a Relay guest) has both. Runs in doctor; this task is the direct runner.
+[tasks."test:review-tools"]
+description = "Check the profile pins review_pr's reviewer programs and, on Linux, that both start"
+run = 'bash tests/review-tools-fixture.sh "$PWD"'
+
 # The backlog review's transport bounds. The tool is mise-dot tracked, so the
 # test imports the installed copy and this task is the registered runner.
 [tasks."test:backlog-transport"]
@@ -152,6 +171,18 @@ run = "bash tests/rules-gate-fixture.sh"
 alias = ["list:skills:unamanaged", "skills:unmanaged"]
 description = "List skills in ~/.agents/available-skills not tracked in .skill-lock.json"
 run = "~/.agents/bin/aubx-skills unmanaged"
+[tasks."test:lease-unit"]
+description = "Interactive owner lifecycle without model turns"
+run = "bun test apps/omp/extensions/atask-lease/lease.test.ts"
+
+[tasks."test:lease"]
+description = "Real CLI ownership across three short test leases"
+run = "ATASK_INTERACTIVE_HOST=$PWD/apps/omp/extensions/atask-lease/host-proof.ts mise -C \"${ATASK_ENGINE_SOURCE:?Set ATASK_ENGINE_SOURCE to the ai-task checkout}\" run test:lease"
+
+[tasks."fmt:lease"]
+description = "Format the interactive lease owner, its deploy map, and its workflow"
+run = "dprint fmt --config config/dprint.jsonc apps/omp/extensions/atask-lease config/mise.toml mise.toml .github/workflows/interactive-lease.yml"
+
 [tasks.ci]
 description = "lint, then test (the file check and the rule fixture gate)"
 run = ["mise run lint", "mise run test"]
