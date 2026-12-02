@@ -148,7 +148,7 @@ _git_repair() (
 		return "$rc"
 	fi
 
-	# 2. Preserve the original failure when OMP is unavailable.
+	# 2. Preserve the original failure when omplocal is unavailable.
 	if ((!$+commands[omplocal])); then
 		print -u2 -- "git repair: omplocal not found"
 		return "$rc"
