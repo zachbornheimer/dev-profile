@@ -27,7 +27,7 @@ exit 1
 HOOK
 chmod +x "$repo/.git/hooks/pre-commit"
 # A repository hook supplements global scanner hooks; it does not disable them.
-if run_done retire --no-pr >"$work/hooks.out" 2>&1; then fail 'failed commit hook must stop retirement'; fi
+if run_done retire --no-pr --owner "$fixture_owner" >"$work/hooks.out" 2>&1; then fail 'failed commit hook must stop retirement'; fi
 [[ -d "$repo" && "$(cat "$repo/local.txt")" == retained ]] || fail 'failed hook must retain dirty file'
 
 setup_clone pushhook
@@ -37,7 +37,7 @@ tip=$(git -C "$repo" rev-parse HEAD)
 mkdir -p "$repo/.git/hooks"
 printf '#!/bin/sh\nexit 1\n' >"$repo/.git/hooks/pre-push"
 chmod +x "$repo/.git/hooks/pre-push"
-if run_done drop --no-pr >"$work/pushhook.out" 2>&1; then fail 'failed push hook must stop drop'; fi
+if run_done drop --no-pr --owner "$fixture_owner" >"$work/pushhook.out" 2>&1; then fail 'failed push hook must stop drop'; fi
 [[ -d "$repo" ]] || fail 'failed push hook lost clone'
 [[ "$(git -C "$repo" rev-parse feature)" == "$tip" ]] || fail 'failed push hook lost branch'
 [[ -z "$(git -C "$origin" for-each-ref refs/heads/feature)" ]] || fail 'push hook was bypassed'
@@ -47,7 +47,7 @@ git -C "$repo" switch -q -c feature
 commit_file "$repo" retained.txt retained
 printf '#!/bin/sh\nexit 1\n' >"$origin/hooks/pre-receive"
 chmod +x "$origin/hooks/pre-receive"
-if run_done retire --no-pr >"$work/remote-reject.out" 2>&1; then fail 'rejected push must stop retirement'; fi
+if run_done retire --no-pr --owner "$fixture_owner" >"$work/remote-reject.out" 2>&1; then fail 'rejected push must stop retirement'; fi
 [[ -f "$repo/retained.txt" ]] || fail 'remote rejection lost work'
 
 setup_clone detached
@@ -67,7 +67,7 @@ git -C "$repo" switch -q main
 git -C "$repo" merge --ff-only -q advance
 git -C "$origin" fetch -q "$repo" main:main
 git -C "$repo" branch wip/topic
-run_done retire --no-pr >"$work/stash.out" 2>&1 || fail "conflicting stash: $(cat "$work/stash.out")"
+run_done retire --no-pr --owner "$fixture_owner" >"$work/stash.out" 2>&1 || fail "conflicting stash: $(cat "$work/stash.out")"
 [[ ! -d "$repo" ]] || fail 'retire did not trash stash clone'
 [[ "$(git -C "$origin" show wip-2:base.txt)" == stashed ]] || fail 'conflicting stash snapshot lost'
 [[ "$(git -C "$origin" show wip-2:stash-only.txt)" == stash-untracked ]] || fail 'stash untracked file lost'
@@ -94,29 +94,29 @@ printf 'linked\n' >"$work/linked-topic/linked.txt"
 git -C "$repo" worktree lock "$work/linked-topic"
 run_done 'done' --no-pr >"$work/linked-keep.out" 2>&1 || fail "locked worktree: $(cat "$work/linked-keep.out")"
 [[ -d "$work/linked-topic" ]] || fail 'plain done removed locked worktree'
-run_done drop --no-pr >"$work/linked-drop.out" 2>&1 || fail "explicit locked drop: $(cat "$work/linked-drop.out")"
+run_done drop --no-pr --owner "$fixture_owner" >"$work/linked-drop.out" 2>&1 || fail "explicit locked drop: $(cat "$work/linked-drop.out")"
 [[ ! -d "$repo" && ! -d "$work/linked-topic" ]] || fail 'explicit drop must remove linked worktree and trash primary'
 [[ "$(git -C "$origin" show topic:linked.txt)" == linked ]] || fail 'linked work not preserved'
 
 setup_clone size
 head -c 1048577 /dev/zero >"$repo/large.bin"
-if DEV_PROFILE_SYNC_MAX_FILE_MB=1 run_done retire --no-pr >"$work/size.out" 2>&1; then fail 'size gate must stop retirement'; fi
+if DEV_PROFILE_SYNC_MAX_FILE_MB=1 run_done retire --no-pr --owner "$fixture_owner" >"$work/size.out" 2>&1; then fail 'size gate must stop retirement'; fi
 [[ -f "$repo/large.bin" ]] || fail 'size refusal lost file'
 
 setup_clone nested
 git init -q "$repo/child"
-if run_done drop --no-pr >"$work/nested.out" 2>&1; then fail 'nested repo must stop retirement'; fi
+if run_done drop --no-pr --owner "$fixture_owner" >"$work/nested.out" 2>&1; then fail 'nested repo must stop retirement'; fi
 [[ -d "$repo/child/.git" ]] || fail 'nested refusal lost repository'
 
 setup_clone dry
 printf 'unchanged\n' >"$repo/dry.txt"
 before=$(git -C "$repo" status --porcelain)
-run_done 'done' -- --drop --dry-run >"$work/dry.out" 2>&1 || fail "dry run: $(cat "$work/dry.out")"
+run_done 'done' -- --drop --dry-run --owner "$fixture_owner" >"$work/dry.out" 2>&1 || fail "dry run: $(cat "$work/dry.out")"
 [[ -d "$repo" && "$(git -C "$repo" status --porcelain)" == "$before" ]] || fail 'dry run changed work'
 
 setup_clone no-push
 printf 'retained\n' >"$repo/local.txt"
-if run_done retire --no-push --no-pr >"$work/no-push.out" 2>&1; then fail 'unpublished tips must stop retirement'; fi
+if run_done retire --no-push --no-pr --owner "$fixture_owner" >"$work/no-push.out" 2>&1; then fail 'unpublished tips must stop retirement'; fi
 [[ -d "$repo" ]] || fail '--no-push lost clone'
 
 setup_clone staged
@@ -144,7 +144,7 @@ secondary_tip=$(git -C "$repo" rev-parse HEAD)
 git -C "$repo" remote add backup "$secondary"
 git -C "$secondary" fetch -q "$repo" local-only:local-only
 git -C "$repo" fetch -q backup
-if run_done retire --no-push --no-pr >"$work/secondary.out" 2>&1; then fail 'secondary remote cannot authorize retirement'; fi
+if run_done retire --no-push --no-pr --owner "$fixture_owner" >"$work/secondary.out" 2>&1; then fail 'secondary remote cannot authorize retirement'; fi
 [[ -d "$repo" && "$(git -C "$repo" rev-parse local-only)" == "$secondary_tip" ]] || fail 'origin containment refusal lost branch'
 
 setup_clone multi-stash
@@ -168,12 +168,12 @@ printf 'private.bin\n' >"$repo/.git/info/exclude"
 printf 'private bytes\n' >"$work/ignored-topic/private.bin"
 run_done 'done' --no-pr >"$work/ignored-keep.out" 2>&1 || fail "ignored keep: $(cat "$work/ignored-keep.out")"
 [[ "$(cat "$work/ignored-topic/private.bin")" == 'private bytes' ]] || fail 'plain prune discarded ignored data'
-if run_done retire --no-pr >"$work/ignored-drop.out" 2>&1; then fail 'retirement must reject unpreserved linked ignored data'; fi
+if run_done retire --no-pr --owner "$fixture_owner" >"$work/ignored-drop.out" 2>&1; then fail 'retirement must reject unpreserved linked ignored data'; fi
 [[ -d "$repo" && "$(cat "$work/ignored-topic/private.bin")" == 'private bytes' ]] || fail 'retirement lost linked ignored data'
 
 setup_clone submodule
 mkdir -p "$repo/.git/modules/absent"
-if run_done retire --no-pr >"$work/submodule.out" 2>&1; then fail 'submodule object store must block retirement'; fi
+if run_done retire --no-pr --owner "$fixture_owner" >"$work/submodule.out" 2>&1; then fail 'submodule object store must block retirement'; fi
 [[ -d "$repo/.git/modules/absent" ]] || fail 'submodule metadata removed'
 
 setup_clone aggregate
@@ -182,7 +182,7 @@ printf 'reject\n' >"$work/aggregate-reject/secret.txt"
 mkdir -p "$repo/.git/hooks"
 printf '#!/bin/sh\ncase "$PWD" in *aggregate-reject) exit 1 ;; esac\n' >"$repo/.git/hooks/pre-commit"
 chmod +x "$repo/.git/hooks/pre-commit"
-if run_done drop --no-pr >"$work/aggregate.out" 2>&1; then fail 'for-each failure must stop before removal'; fi
+if run_done drop --no-pr --owner "$fixture_owner" >"$work/aggregate.out" 2>&1; then fail 'for-each failure must stop before removal'; fi
 [[ -d "$repo" && "$(cat "$work/aggregate-reject/secret.txt")" == reject ]] || fail 'aggregate failure removed worktree'
 
 setup_clone late-write
@@ -192,7 +192,7 @@ cat >>"$WORKTRUNK_CONFIG_PATH" <<'TOML'
 [pre-remove]
 late-write = 'printf "late bytes\n" > late-arrival.txt'
 TOML
-if run_done drop --no-pr >"$work/late-write.out" 2>&1; then fail 'pre-remove new work must stop removal'; fi
+if run_done drop --no-pr --owner "$fixture_owner" >"$work/late-write.out" 2>&1; then fail 'pre-remove new work must stop removal'; fi
 [[ -d "$repo" && "$(cat "$work/late-topic/late-arrival.txt")" == 'late bytes' ]] || fail 'late hook write lost'
 # Restore the fixture config by removing only our appended test hook (Python fixture utility, not production hook bypass).
 python3 - "$WORKTRUNK_CONFIG_PATH" <<'PY'
@@ -220,7 +220,7 @@ TOML
 	# Clear only the fixture isolation override so the actual per-tree project config loads.
 	if (
 		unset WORKTRUNK_PROJECT_CONFIG_PATH
-		run_done "$operation" --no-pr
+		run_done "$operation" --no-pr --owner "$fixture_owner"
 	) >"$work/ignored-hook-$operation.out" 2>&1; then
 		fail 'late ignored write must stop removal'
 	fi
@@ -232,7 +232,7 @@ git -C "$repo" worktree add -q -b missing-topic "$work/missing-topic"
 printf 'staged recovery\n' >"$work/missing-topic/staged.txt"
 git -C "$work/missing-topic" add staged.txt
 mv "$work/missing-topic" "$work/missing-recovery"
-if run_done retire --no-pr >"$work/missing.out" 2>&1; then fail 'missing worktree must stop retirement before pruning metadata'; fi
+if run_done retire --no-pr --owner "$fixture_owner" >"$work/missing.out" 2>&1; then fail 'missing worktree must stop retirement before pruning metadata'; fi
 [[ -d "$repo/.git/worktrees/missing-topic" && "$(cat "$work/missing-recovery/staged.txt")" == 'staged recovery' ]] || fail 'missing worktree recovery state lost'
 
 setup_clone restack
@@ -247,6 +247,67 @@ run_done 'done' --no-pr --no-prune >"$work/restack.out" 2>&1 || fail "restack: $
 [[ "$(git -C "$origin" rev-parse "backup/restack/$original")" == "$original" ]] || fail 'original restack tip not preserved'
 git -C "$repo" merge-base --is-ancestor origin/main feature || fail 'feature not restacked'
 
+# --drop is refused unless the origin owner is named by an explicit --owner. Every
+# entry point to DONE_DROP=1 (done --drop, done -- --drop, retire, drop, dry-run) is covered.
+guard_state() {
+	printf '%s|%s|%s|%s\n' "$(git -C "$repo" show-ref)" "$(git -C "$repo" --no-optional-locks status --porcelain)" \
+		"$(git -C "$origin" for-each-ref)" "$(cat "$FORGE_LOG" 2>/dev/null)"
+}
+expect_refused() { # <label> <expected-substring>... -- <wt args>
+	local label=$1 out="$work/refused-$1.out" status=0
+	shift
+	local needles=()
+	while [[ $1 != -- ]]; do needles+=("$1"); shift; done
+	shift
+	local before
+	before=$(guard_state)
+	run_done "$@" >"$out" 2>&1 || status=$?
+	((status == 2)) || fail "$label: expected exit 2, got $status: $(cat "$out")"
+	[[ -d "$repo" && ! -e "$TRASH_DIR/${repo##*/}" ]] || fail "$label: clone moved"
+	[[ "$(guard_state)" == "$before" ]] || fail "$label: refused drop changed refs, status, origin or forge"
+	local needle
+	for needle in "${needles[@]}"; do grep -qiF -- "$needle" "$out" || fail "$label: message lacks '$needle': $(cat "$out")"; done
+}
+
+setup_clone owner-guard
+printf 'guarded\n' >"$repo/guarded.txt"
+expect_refused no-owner-done '--owner' 'nothing was changed' -- 'done' --drop --no-pr --no-prune
+expect_refused no-owner-done-forward '--owner' 'nothing was changed' -- 'done' -- --drop --no-pr --no-prune
+expect_refused no-owner-retire '--owner' 'nothing was changed' -- retire --no-pr --no-prune
+expect_refused no-owner-drop '--owner' 'nothing was changed' -- drop --no-pr --no-prune
+expect_refused no-owner-dry-run '--owner' 'nothing was changed' -- 'done' --drop --dry-run
+for entry in 'done --drop' 'done -- --drop' retire drop; do
+	# shellcheck disable=SC2086
+	expect_refused "wrong-owner-${entry// /-}" fixture-owner other-owner -- $entry --owner other-owner --no-pr --no-prune
+done
+expect_refused wrong-owner-dry-run fixture-owner other-owner -- 'done' --drop --dry-run --owner other-owner
+expect_refused partial-owner-name fixture-owne -- 'done' --drop --owner fixture-owne --no-pr
+expect_refused owner-missing-value '--owner needs a value' -- 'done' --drop --owner
+# Refusal must also hold when the owner is named only as a substring of the repo path.
+git -C "$repo" config remote.origin.url "git@github.com:someone-else/fixture-owner.git"
+expect_refused owner-in-repo-segment someone-else fixture-owner -- 'done' --drop --owner fixture-owner
+git -C "$repo" config remote.origin.url "$origin"
+expect_refused local-path-origin 'no parsable origin owner' -- 'done' --drop --owner fixture-owner
+git -C "$repo" remote remove origin
+expect_refused no-origin 'no parsable origin owner' -- retire --owner fixture-owner
+
+setup_clone owner-match
+printf 'allowed\n' >"$repo/allowed.txt"
+before=$(guard_state)
+run_done 'done' --drop --dry-run --owner FIXTURE-OWNER >"$work/owner-dry.out" 2>&1 || fail "case-insensitive matching owner dry run: $(cat "$work/owner-dry.out")"
+grep -q 'status only' "$work/owner-dry.out" || fail 'matching dry run must stay status-only'
+[[ "$(guard_state)" == "$before" ]] || fail 'matching dry run changed state'
+git -C "$repo" config remote.origin.url 'https://github.com/Fixture-Owner/owner-match'
+run_done 'done' --drop --dry-run --owner other --owner fixture-owner >"$work/owner-https.out" 2>&1 || fail "https origin with repeated --owner: $(cat "$work/owner-https.out")"
+git -C "$repo" config remote.origin.url "git@github.com:$fixture_owner/owner-match.git"
+run_done 'done' --drop --owner=fixture-owner --no-pr --no-prune >"$work/owner-drop.out" 2>&1 || fail "matching --owner= drop: $(cat "$work/owner-drop.out")"
+[[ ! -d "$repo" && -d "$TRASH_DIR/owner-match" ]] || fail 'matching owner must drop the clone'
+
+# Plain done (no --drop) neither needs nor reads --owner.
+setup_clone owner-plain
+run_done 'done' --no-pr --no-prune >"$work/owner-plain.out" 2>&1 || fail "plain done: $(cat "$work/owner-plain.out")"
+[[ -d "$repo" ]] || fail 'plain done removed clone'
+
 # Informational forms must leave repository bytes and refs untouched.
 setup_clone information
 printf 'informational\n' >"$repo/info.txt"
@@ -259,7 +320,7 @@ status_before=$(git -C "$repo" --no-optional-locks status --porcelain)
 stash_before=$(git -C "$repo" stash list --format=%H)
 for command in 'done' retire drop; do
 	run_done "$command" --help >"$work/$command-help.out" 2>&1 || fail "$command help"
-	run_done "$command" -- --dry-run >"$work/$command-dry.out" 2>&1 || fail "$command dry-run"
+	run_done "$command" -- --dry-run --owner "$fixture_owner" >"$work/$command-dry.out" 2>&1 || fail "$command dry-run"
 done
 [[ "$(git -C "$repo" show-ref)" == "$refs_before" ]] || fail 'informational command changed refs'
 [[ "$(git -C "$repo" hash-object .git/index)" == "$index_before" ]] || fail 'informational command changed index'
