@@ -13,6 +13,10 @@ DEV_PROFILE_BACKUPS = "{{env.HOME}}/.local/state/dev-profile/backups"
 description = "Stop deadline covers held inventory, state, persistence and audit I/O"
 run = "bun test apps/omp/extensions/code-review-stop-background.test.ts"
 
+[tasks."test:code-review-stop-budget"]
+description = "Stop budget stays under omp's handler kill and the handler answers inside it"
+run = "bun test apps/omp/extensions/code-review-stop-budget.test.ts"
+
 [tasks."test:fallback-shake"]
 description = "Check fallback shake never blocks retry handlers and reports detached results"
 run = "bun test apps/omp/fallback-shake"
