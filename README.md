@@ -32,6 +32,22 @@ mise dot apply
 
 `mise run test:adoption` proves all of this with the real mise in a scratch HOME. The shell file linked at ~/.local/share/dev-profile/shell.zsh is what a new shell should source.
 
+OpenCodeReview uses `config/opencodereview.json`, deployed as
+`~/.opencodereview/config.json`. It selects DeepSeek V4.1 Flash through the
+OpenAI-compatible gateway at `mcp-gateway.tail158749.ts.net:4000/v1`.
+The calling environment must supply `AUTH_GATEWAY_TOKEN` at runtime; the
+configuration reads it through `auth_token_cmd`, rejects missing or empty values
+with a clear error, and stores no credential. `mise run test:adoption` checks the
+installed JSON, runtime lookup and missing/empty token failures. It also checks
+that the fixture rejects unexpected commands before executing them, including
+repeated apply without `MISE_DOTFILES_ROOT`.
+
+The pinned OCR v1.14.3 consumer reads `llm.model` in
+[`tryLegacyLlmConfig`](https://github.com/alibaba/open-code-review/blob/v1.14.3/internal/llm/resolver.go#L638-L642).
+Its Unix [`newKeyCmd`](https://github.com/alibaba/open-code-review/blob/v1.14.3/internal/llm/keycmd_unix.go#L33-L35)
+runs `auth_token_cmd` through `sh -c`; the missing/empty-token guard depends on
+that POSIX-shell contract. This profile targets macOS and Linux.
+
 ## Make it yours
 
 - **Owners.** `config/owners` lists the GitHub logins whose repositories the profile treats as its own (trusted mise config, its formatters and hooks apply). Set `DEV_PROFILE_OWNERS` to another file to replace the list without editing a script. `mise run test:owners` covers it.
@@ -43,7 +59,19 @@ Login zsh loads the `org.zysys.op-service-account` Keychain entry for the curren
 username in `shell/zsh/05-env.zsh`, before the eager AI environment can call
 `op inject`. An inherited service token takes precedence. Unattended shells
 disable biometric unlock; desktop token recovery in `06-env.defer.zsh` requires
-an interactive terminal and never runs for a no-TTY `zsh -lic` command.
+an interactive terminal and never runs for a no-TTY `zsh -lic` command. That file
+asks the 1Password server about a token once per twelve hours (`op vault list`),
+not once per shell: the request allowance is shared with every Relay guest. It
+keeps the token's SHA-256 under `~/.local/state/dev-profile/`, never the token;
+`mise run test:op-token-validation` counts the calls a shell start makes.
+
+`ai-keys::env` runs `op inject` once to fill `~/.cache/ai/keys.env`. When
+1Password refuses, a shell that cannot change the answer (no terminal on stdin,
+or not macOS: an agent's shell, a Relay guest's) does not ask again for the same
+token and template for 15 minutes; a Mac terminal shell and `ai-keys-refresh`
+always ask. The record, `~/.cache/ai/keys.env.refused`, holds a SHA-256 of the
+token and template, never either one. `mise run test:ai-keys-refusal` counts the
+runs.
 
 ## What stays out of this public repo
 
@@ -65,12 +93,52 @@ grace period. A worker that exits during that period is reaped and logged as a
 startup failure, so the watchdog notifies the user instead of entering cooldown.
 Surviving workers keep their own session and outlive the watchdog tick.
 
+## Turn checkpoint provenance
+
+Run `dev-profile-dot-save-turn <ticket> <path>...` to save a turn's snapshot.
+The wrapper uses the checkpoint ID from the save receipt, reads the single
+checkpoint index and only that record's metadata, and checks schema 2, agent
+provenance, task, description, and a complete change set. It never lists history
+or reads `latest`, which can belong to another writer. Index parsing is linear
+in checkpoint count; metadata reads stay constant. The save itself remains owned
+by mise and can still wait for its operation lock.
+
+The report includes modified, added, and removed paths. Named paths appear under
+`authored:`; all others appear under `captured-not-authored:`. Quote the latter
+verbatim. A missing receipt, unsupported cache format, truncated change set, or
+mismatched record fails without printing a capture claim, even if save succeeded.
+There is no slow history fallback. `mise run test:dot-save-turn` covers 10,000
+unrelated metadata records, concurrent latest checkpoints, rejected provenance,
+and real mise saves in an isolated HOME. Doctor runs this same task.
+
+## Shell formatting
+
+dprint owns shell formatting. Bash/POSIX scripts use the existing exec plugin
+(0.8.0, needed for shebang filename dispatch) and pinned `shfmt` 3.14.1
+(`languages/common/tools.toml`). Zsh keeps the existing sh plugin because shfmt
+does not yet parse all of the profile's Zsh syntax. Both the old sh plugin 0.1.2
+and its maintained successor `@dprint/shuck` 0.2.7 grow indentation on the
+brace-group command substitution in `tests/fixtures/shell-brace-substitution.sh`.
+Calling the old plugin's Wasm directly also grows indentation each pass,
+independently of dprint's stability check.
+
+The fixture preserves the exact `exclude_copied_output` replacement from
+`omp:01a20e37-0793-754f-8a23-188098ea94a6`, with only a Bash shebang and the
+existing closing brace appended. Keep these bytes unformatted. Run
+`mise run test:dprint-shell` to check convergence, Bash syntax, syntax-tree
+preservation (including comments and literals), shell file discovery, and error
+propagation. The same regression runs in doctor/CI. Shell extensions, dotfiles
+and shebang dispatch remain enabled; dprint's stable-format check stays on.
+
 ## Park or retire a clone
 
 `wt done` uses native Worktrunk aliases to commit worktrees, snapshot stashes,
 restack checked-out branches, push local tips to origin, and prune integrated
-worktrees. It keeps the clone. `wt retire`, `wt drop`, and `wt done --drop` run
-the same lifecycle and then move the clone to Trash. `wt done -- --drop` also
+worktrees. It keeps the clone. `wt retire`, `wt drop`, and `wt done --drop --owner <github-owner>` run
+the same lifecycle and then move the clone to Trash, but only when the clone's
+`origin` owner (case-insensitive) is named by a repeatable `--owner`. With no
+`--owner`, an unlisted owner, or an origin whose owner cannot be parsed, they exit 2
+before any fetch, commit, push, PR or removal, including with `--dry-run`. `wt done -- --drop` also
 works when forwarding the flag explicitly.
 
 Commit and push hooks, scanners, and configured signing remain active. A failed
@@ -150,6 +218,18 @@ Set `WT_BENCH=1` to time every `wt` call and the `gh`, commit and push calls ins
 
 ## Checks
 
+`mise run test:agent-checkpoints` exercises real OMP sessions against a loopback
+streaming model fixture, signed scratch repositories, and real mise history in
+isolated directories. It does not copy host model roles or credentials, call a
+live model, or inherit the launcher's history sync policy. The scratch config
+still tests both sync and fetch-only safeguards.
+
+`mise run test:rules` checks the installed, mise-dot-tracked rule set. Its
+`rule_conditions.test.ts` must keep one positive fixture per installed rule,
+including additions and removals, while retaining the negative/self-match cases.
+Reconcile the fixture with the installed rules; do not filter missing fixtures
+or skip the coverage check to make an installed gate pass.
+
 Run mise run doctor. Run mise dot apply --dry-run before changing live links.
 Hook fixtures use Git from mise when configured, otherwise the installed Git
 on PATH (Homebrew on macOS).
@@ -171,6 +251,9 @@ subshell; `zoxide add` remains detached (`&!`).
 The cd fixture uses an isolated database, a failing shim, and a held
 `__zoxide_pwd` FIFO to guard this path, plus logical and physical symlink
 exclusion.
+Linux installs zoxide from the shared mise pin, including on Relay and CI;
+macOS uses Homebrew. The fixture checks the native binary before opening its PTY
+and uses the real resolver with a scratch direnv executable, without a resolver stub.
 
 The mise config-stamp ancestry walk stops at the filesystem root or an unchanged
 parent, so shells started in deleted directories finish startup.

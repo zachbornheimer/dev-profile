@@ -11,6 +11,8 @@ jq = "1.8.2"
 # Linux-only: macOS gets git from Homebrew (same 2.56), so no conda wrapper
 # shadows it on PATH there. Linux has no equivalent portable git.
 "conda:git" = { version = "2.56.0", os = ["linux"] }
+# macOS uses Homebrew; fresh Linux shells and the cd fixture need the native binary.
+zoxide = { version = "0.10.0", os = ["linux"] }
 betterleaks = "1.9.0"
 "aqua:gitleaks/gitleaks" = "8.30.1"
 "npm:markdownlint-cli" = "0.49.1"
@@ -18,6 +20,8 @@ betterleaks = "1.9.0"
 pinact = "5.0.0"
 zizmor = "1.30.1"
 shellcheck = "0.11.0"
+# Shell implementation behind dprint's exec plugin; pin on every platform.
+"aqua:mvdan/sh" = "3.14.1"
 # zachbornheimer/foxguard fork of 0sec-labs/foxguard: upstream main plus the TypeScript 5.0
 # `export type * from "x"` parser fix (upstream skips those files as parse errors, which
 # makes dev-profile-foxguard-introduced fail closed). The fork ships through zysys

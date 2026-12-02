@@ -55,7 +55,8 @@ fixture_heals_a_lock_that_predates_the_cooldown() {
 	# Red: the failure the pre-push test run hit.
 	if check_passes "${dir}"; then fail "predates: uv lock --check passed before the heal, so the fixture reproduces nothing"; fi
 	out="$(cd "${dir}" && uv lock --check 2>&1 || true)"
-	grep -q 'due to addition of global exclude newer' <<<"${out}" || fail "predates: uv names another reason: ${out}"
+	# uv 0.13.10 reworded this reason; accept either wording.
+	grep -qE 'Resolving despite existing lockfile.*exclude[- ]newer' <<<"${out}" || fail "predates: uv names another reason: ${out}"
 	# Green.
 	run_heal "${dir}" >/dev/null || fail "predates: heal failed"
 	check_passes "${dir}" || fail "predates: uv lock --check still fails after the heal"

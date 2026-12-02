@@ -26,11 +26,14 @@
 !/tools/*/*.pkl
 !/tests/
 !/tests/*.sh
+!/tests/*.zsh
 !/tests/*.pkl
 !/tests/*.pcf
 !/tests/*.py
 !/tests/*.ts
 !/tests/contract/
+!/tests/fixtures/
+!/tests/fixtures/*.sh
 !/tests/contract/*.sh
 !/tests/guards/
 !/tests/guards/*.sh
@@ -61,8 +64,6 @@
 !/home/**
 !/apps/
 !/apps/**
-!/more/
-!/more/**
 !/vim/
 !/vim/**
 !/xdg/

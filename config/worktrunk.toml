@@ -123,14 +123,20 @@ done = '''
 set -eu
 export DONE_COMMIT=1 DONE_PUSH=1 DONE_PR=1 DONE_PRUNE=1 DONE_DROP=0 DONE_DRY=0
 repo=
+owners=
+owner_next=0
 for arg in {{ args }}; do
+  if [ "$owner_next" = 1 ]; then owners="$owners$arg
+"; owner_next=0; continue; fi
   case "$arg" in
     --commit) DONE_COMMIT=1 ;; --no-commit) DONE_COMMIT=0 ;;
     --push) DONE_PUSH=1 ;; --no-push) DONE_PUSH=0 ;;
     --pr) DONE_PR=1 ;; --no-pr) DONE_PR=0 ;;
     --prune) DONE_PRUNE=1 ;; --no-prune) DONE_PRUNE=0 ;;
     --drop) DONE_DROP=1 ;; --dry-run) DONE_DRY=1 ;;
-    -h|--help) echo 'usage: wt done [--drop] [--dry-run] [--no-commit] [--no-push] [--no-pr] [--no-prune] [repo]'; exit 0 ;;
+    --owner) owner_next=1 ;; --owner=*) owners="$owners${arg#--owner=}
+" ;;
+    -h|--help) echo 'usage: wt done [--drop --owner <github-owner>...] [--dry-run] [--no-commit] [--no-push] [--no-pr] [--no-prune] [repo]'; exit 0 ;;
     -*) echo "wt done: unknown option $arg" >&2; exit 2 ;;
     *) [ -z "$repo" ] || exit 2; repo=$arg ;;
   esac
@@ -139,6 +145,39 @@ if [ -n "$repo" ]; then
   if [ -d "$repo" ]; then cd "$repo";
   elif [ "$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")" = "$repo" ]; then :;
   else cd "../$repo"; fi
+fi
+if [ "$owner_next" = 1 ]; then echo 'wt done: --owner needs a value; nothing was changed' >&2; exit 2; fi
+# Destructive verb: the clone's origin owner must be named by an explicit --owner.
+# Runs before dry-run, fetch, commit, push, PR and removal; nothing infers the list.
+if [ "$DONE_DROP" = 1 ]; then
+  clone=$(pwd -P)
+  allow=$(printf '%s' "$owners" | sed '/^$/d' | tr '\n' ' ')
+  if [ -z "$allow" ]; then
+    echo "wt done: --drop requires an explicit --owner <github-owner> naming the clone's origin owner (clone $clone); nothing was changed" >&2
+    exit 2
+  fi
+  # Raw configured URL: insteadOf rewrites must not change who the owner is.
+  url=$(git config --get remote.origin.url 2>/dev/null || :)
+  p=${url%/}; p=${p%.git}
+  case "$p" in
+    file://*|/*|./*|../*) owner= ;;
+    *://*) p=${p#*://}; p=${p#*/}; case "$p" in */*) owner=${p%%/*} ;; *) owner= ;; esac ;;
+    *:*/*) p=${p#*:}; owner=${p%%/*} ;;
+    *) owner= ;;
+  esac
+  if [ -z "$owner" ]; then
+    echo "wt done: refusing --drop: clone $clone has no parsable origin owner (origin: ${url:-none}); allowlist: $allow; nothing was changed" >&2
+    exit 2
+  fi
+  want=$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')
+  ok=0
+  for a in $allow; do
+    [ "$(printf '%s' "$a" | tr '[:upper:]' '[:lower:]')" = "$want" ] && ok=1
+  done
+  if [ "$ok" = 0 ]; then
+    echo "wt done: refusing --drop: clone $clone has origin owner '$owner', not in --owner allowlist: $allow; nothing was changed" >&2
+    exit 2
+  fi
 fi
 if [ "$DONE_DRY" = 1 ]; then
   echo 'dry-run: status only; no fetch, commits, pushes or removal'
