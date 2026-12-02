@@ -53,7 +53,7 @@ repo-reports() {
 		return 1
 	fi
 
-	if [[ "$min" != <-> ]]; then
+	if [[ ! "$min" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: REPO_REPORTS_MIN must be a nonnegative integer"
 		return 1
 	fi
@@ -64,7 +64,7 @@ repo-reports() {
 			-q '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null
 	)
 
-	if [[ "$remaining" != <-> || "$reset" != <-> ]]; then
+	if [[ ! "$remaining" =~ ^[0-9]+$ || ! "$reset" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: cannot read GitHub API quota via $gh_cmd"
 		return 1
 	fi
@@ -98,17 +98,22 @@ repo-reports() {
 }
 
 # ── Self-Healing Git ─────────────────────────────────────────────────────────
-# Automatically repair failed push/pull commands using OMP.
+# Automatically repair failed push/pull commands using omplocal.
 #
 # Workflow:
 #   1. Run Git normally.
-#   2. On failure, capture the error and invoke OMP.
-#   3. Retry once if OMP succeeds without changing HEAD or working-tree status.
+#   2. On failure, capture the error and invoke omplocal.
+#   3. Retry once if omplocal succeeds without changing HEAD or working-tree status.
 #
 # Safety:
 #   - Interactive shells only.
 #   - No automatic commits or history rewrites.
-#   - No retry when OMP changes the working tree.
+#   - No retry when omplocal changes the working tree.
+#   - Skipped while a rebase, merge, cherry-pick or revert is in progress: an
+#     interrupted operation is the human's to reconcile, and the repository's
+#     config files may hold conflict markers that break every mise call.
+#   - omplocal runs on this Mac. The remote arm cannot see the local
+#     worktree, so a repair sent there can never read the repository.
 #   - Temporary logs are removed on exit.
 #
 # Configuration:
@@ -131,10 +136,21 @@ _git_repair() (
 	rc=${pipestatus[1]}
 
 	((rc == 0)) && return 0
+	# 1a. An interrupted operation is not an AI-repairable failure. Conflict
+	# markers in tracked config files break config parsing, and only a human can
+	# decide how to reconcile the two sides.
+	local git_dir
+	git_dir=$(command git rev-parse --absolute-git-dir 2>/dev/null) || return "$rc"
+	if [[ -d "$git_dir/rebase-merge" || -d "$git_dir/rebase-apply" ||
+		-f "$git_dir/MERGE_HEAD" || -f "$git_dir/CHERRY_PICK_HEAD" ||
+		-f "$git_dir/REVERT_HEAD" ]]; then
+		print -u2 -- "git repair: '$1' left an operation in progress; resolve it by hand (repair skipped)"
+		return "$rc"
+	fi
 
-	# 2. Preserve the original failure when OMP is unavailable.
-	if ((!$+commands[omp])); then
-		print -u2 -- "git repair: omp not found"
+	# 2. Preserve the original failure when omplocal is unavailable.
+	if ((!$+commands[omplocal])); then
+		print -u2 -- "git repair: omplocal not found"
 		return "$rc"
 	fi
 
@@ -147,10 +163,10 @@ _git_repair() (
 	quoted_args=("${(@q)argv}")
 	local git_cmd="git ${(j: :)quoted_args}"
 
-	# 5. Delegate diagnosis and repair to OMP.
-	print -u2 -- "git repair: invoking OMP..."
+	# 5. Delegate diagnosis and repair to omplocal.
+	print -u2 -- "git repair: invoking omplocal..."
 
-	omp --model "${GIT_REPAIR_MODEL:-@task}" -p \
+	omplocal --model "${GIT_REPAIR_MODEL:-@task}" -p \
 		"$git_cmd failed (exit $rc). Read $log. Diagnose and fix the root cause with minimal changes. Run relevant checks. Do not push, pull, commit, reset, rebase, force, or rewrite history. Report blockers." ||
 		return "$rc"
 
