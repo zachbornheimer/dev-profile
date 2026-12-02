@@ -53,7 +53,7 @@ repo-reports() {
 		return 1
 	fi
 
-	if [[ "$min" != <-> ]]; then
+	if [[ ! "$min" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: REPO_REPORTS_MIN must be a nonnegative integer"
 		return 1
 	fi
@@ -64,7 +64,7 @@ repo-reports() {
 			-q '.resources.core | "\(.remaining) \(.reset)"' 2>/dev/null
 	)
 
-	if [[ "$remaining" != <-> || "$reset" != <-> ]]; then
+	if [[ ! "$remaining" =~ ^[0-9]+$ || ! "$reset" =~ ^[0-9]+$ ]]; then
 		__ -t failed "repo-reports: cannot read GitHub API quota via $gh_cmd"
 		return 1
 	fi
@@ -133,8 +133,8 @@ _git_repair() (
 	((rc == 0)) && return 0
 
 	# 2. Preserve the original failure when OMP is unavailable.
-	if ((!$+commands[omp])); then
-		print -u2 -- "git repair: omp not found"
+	if ((!$+commands[omplocal])); then
+		print -u2 -- "git repair: omplocal not found"
 		return "$rc"
 	fi
 
@@ -148,9 +148,9 @@ _git_repair() (
 	local git_cmd="git ${(j: :)quoted_args}"
 
 	# 5. Delegate diagnosis and repair to OMP.
-	print -u2 -- "git repair: invoking OMP..."
+	print -u2 -- "git repair: invoking omplocal..."
 
-	omp --model "${GIT_REPAIR_MODEL:-@task}" -p \
+	omplocal --model "${GIT_REPAIR_MODEL:-@task}" -p \
 		"$git_cmd failed (exit $rc). Read $log. Diagnose and fix the root cause with minimal changes. Run relevant checks. Do not push, pull, commit, reset, rebase, force, or rewrite history. Report blockers." ||
 		return "$rc"
 

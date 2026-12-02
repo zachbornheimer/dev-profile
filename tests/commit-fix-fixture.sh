@@ -18,20 +18,20 @@ cat >"${work}/bin/wt" <<'EOF'
 printf '%s\n' "$*" >>"${FAKE_WT_LOG}"
 exit "${FAKE_WT_STATUS:-0}"
 EOF
-cat >"${work}/bin/omp" <<'EOF'
+cat >"${work}/bin/omplocal" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$1" >>"${FAKE_OMP_LOG}"
 printf '%s\n' "$2" >>"${FAKE_OMP_LOG}"
 exit 0
 EOF
-chmod +x "${work}/bin/wt" "${work}/bin/omp"
+chmod +x "${work}/bin/wt" "${work}/bin/omplocal"
 saved_path=$PATH
 export PATH="${work}/bin:${saved_path}"
 export FAKE_WT_LOG="${work}/wt.log"
 export FAKE_OMP_LOG="${work}/omp.log"
 
 task='We were unable to run wt step commit due to errors. please fix, and then commit with wt step commit.'
-notice="wt step commit failed. Running: omp @task '${task}'"
+notice="wt step commit failed. Running: omplocal @task '${task}'"
 
 reset_logs() {
 	: >"${FAKE_WT_LOG}"
@@ -58,7 +58,7 @@ run_wt 1 step commit --fix
 [ "${status}" -eq 0 ] || fail "handoff should return omp's status, got ${status}"
 expect_wt "step commit"
 grep -qxF "${notice}" <<<"${stderr}" || fail "missing zsh notice in: ${stderr}"
-grep -qxF '@task' "${FAKE_OMP_LOG}" || fail "omp was not invoked"
+grep -qxF '@task' "${FAKE_OMP_LOG}" || fail "omplocal was not invoked"
 grep -qxF "${task}" "${FAKE_OMP_LOG}" || fail "omp task text mismatch: $(cat "${FAKE_OMP_LOG}")"
 
 # Success does not call omp.
