@@ -64,6 +64,24 @@ MY_UID=$(id -u)
 # Overridable so the fixture can drive every branch with stubs; the machine uses
 # what the LaunchAgent's PATH and this directory resolve.
 MISE_BIN="${MISE_HISTORY_WATCHDOG_MISE:-mise}"
+# Every mise call is bounded. launchd never starts a second tick while one runs, so one
+# `mise dot status` that never returns (measured 2026-12-01: 1h22m at 100% CPU, pid held by
+# the tick) stops the watchdog from ever restarting a dead watcher. Reads get a short limit,
+# mutations a long one; a tool that is missing (no coreutils timeout) runs unbounded.
+READ_LIMIT_S="${MISE_HISTORY_WATCHDOG_READ_LIMIT_S:-60}"
+WRITE_LIMIT_S="${MISE_HISTORY_WATCHDOG_WRITE_LIMIT_S:-300}"
+mise_run() {
+	local limit="$1"
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout -k 10 "$limit" "$MISE_BIN" "$@"
+	else
+		"$MISE_BIN" "$@"
+	fi
+}
+# A file's mtime in epoch seconds; a file that vanished mid-tick reads as now (age 0), because an
+# empty value made `$((now - ))` a fatal arithmetic error that ended the tick under set -e.
+mtime_of() { date -r "$1" +%s 2>/dev/null || date +%s; }
 HEAL="${MISE_HISTORY_WATCHDOG_HEAL:-$(dirname "$0")/dev-profile-mise-dot-encryption-heal}"
 REPAIR="${MISE_HISTORY_WATCHDOG_REPAIR:-$(dirname "$0")/dev-profile-mise-history-repair}"
 NOTIFY="${MISE_HISTORY_WATCHDOG_NOTIFY:-}"
@@ -175,16 +193,37 @@ in_tree_of() {
 	return 1
 }
 
-# 1. Duplicate watchers: keep the service's process tree, kill every watcher outside it.
-main_pid=$(service_pid)
-if [ -n "${main_pid:-}" ]; then
-	for pid in $(pgrep -f 'mise dot watch' || true); do
-		if ! in_tree_of "$pid" "$main_pid"; then
-			kill "$pid" 2>/dev/null || true
-			log "killed duplicate watcher pid $pid (the service manager owns $main_pid)"
-		fi
+# 1. Watchers: keep the service's process tree, kill every watcher outside it. With no
+# service process every watcher is an orphan, and a replacement started while one runs
+# exits 0 ("another watcher is already running"); launchd reads exit 0 as success
+# (KeepAlive SuccessfulExit=false) and leaves the job dead, so syncing stops
+# (measured 2026-12-01). Orphans therefore go first, and the wait for each is bounded.
+wait_watcher_gone() {
+	local pid="$1" i
+	for ((i = 0; i < 50; i++)); do
+		kill -0 "$pid" 2>/dev/null || return 0
+		sleep 0.2
 	done
-fi
+	kill -9 "$pid" 2>/dev/null || true
+	for ((i = 0; i < 50; i++)); do
+		kill -0 "$pid" 2>/dev/null || return 0
+		sleep 0.2
+	done
+	return 1
+}
+
+main_pid=$(service_pid)
+for pid in $(pgrep -f 'mise dot watch' 2>/dev/null || true); do
+	if [ -n "${main_pid:-}" ]; then
+		in_tree_of "$pid" "$main_pid" && continue
+		kill "$pid" 2>/dev/null || true
+		log "killed duplicate watcher pid $pid (the service manager owns $main_pid)"
+	else
+		kill "$pid" 2>/dev/null || true
+		wait_watcher_gone "$pid" || log "orphan watcher pid $pid survived SIGTERM and SIGKILL"
+		log "killed orphan watcher pid $pid (the service manager owns none)"
+	fi
+done
 
 # A missing watcher has no health timestamp to trigger the frozen-watcher path.
 if [ "$OS" = Darwin ] && [ -z "${main_pid:-}" ]; then
@@ -195,8 +234,10 @@ fi
 # is stuck; restart the service BEFORE clearing locks so a fresh watcher's
 # own locks are never removed. `mise dot status` is read-only.
 # mise prints the age as 13s, 54m or 2h; a frozen watcher reads in minutes, so every unit becomes seconds.
-health=$("$MISE_BIN" dot status 2>/dev/null | sed -n 's/.*watcher health (updated \([0-9]*[smhd]\) ago).*/\1/p' | head -1 |
-	awk '{ n = $0 + 0; u = substr($0, length($0)); print n * (u == "m" ? 60 : u == "h" ? 3600 : u == "d" ? 86400 : 1) }')
+health=$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null | sed -n 's/.*watcher health (updated \([0-9]*[smhd]\) ago).*/\1/p' | head -1 |
+	awk '{ n = $0 + 0; u = substr($0, length($0)); print n * (u == "m" ? 60 : u == "h" ? 3600 : u == "d" ? 86400 : 1) }' || true)
+# A status that timed out leaves `health` empty: the frozen-watcher check is skipped this tick and the
+# remaining steps still run, so the next tick retries instead of the whole tick dying here.
 # A long operation (a bootstrap, a first sync) keeps the health line and the lock
 # stale while it works; `operation.json` names it and is written when it starts.
 # Inside the grace window it is live work, and killing it only restarts it
@@ -205,7 +246,7 @@ OP_GRACE_S="${MISE_HISTORY_WATCHDOG_OP_GRACE_S:-3600}"
 op_record="$HIST_DIR/operation.json"
 op_live=0
 if [ -e "$op_record" ]; then
-	op_age=$(($(date +%s) - $(date -r "$op_record" +%s)))
+	op_age=$(($(date +%s) - $(mtime_of "$op_record")))
 	[ "$op_age" -lt "$OP_GRACE_S" ] && op_live=1
 fi
 if [ "$op_live" = 0 ] && [ -n "${health:-}" ] && [ "$health" -ge 600 ] 2>/dev/null; then
@@ -221,7 +262,7 @@ for lock in operation sync.lock; do
 	f="$HIST_DIR/$lock"
 	[ -e "$f" ] || continue
 	# `date -r FILE` prints the file's mtime on both BSD and GNU date; `stat` does not agree across them.
-	lock_age=$(($(date +%s) - $(date -r "$f" +%s)))
+	lock_age=$(($(date +%s) - $(mtime_of "$f")))
 	if [ "$lock_age" -ge 600 ] && [ "$op_live" = 0 ]; then
 		rm -f "$f"
 		log "removed stale $lock (${lock_age}s old)"
@@ -259,11 +300,11 @@ fi
 # The fix is a settings write, which `mise dot save` then captures; the
 # watcher publishes it. A build too old to answer `settings get` is not a
 # failure: only an explicit true is a policy break.
-policy="$("$MISE_BIN" settings get history.allow_plaintext_history 2>/dev/null || true)"
+policy="$(mise_run "$READ_LIMIT_S" settings get history.allow_plaintext_history 2>/dev/null || true)"
 case "${policy:-}" in
 true | 1 | yes | on)
-	if "$MISE_BIN" settings set history.allow_plaintext_history false >/dev/null 2>&1 &&
-		"$MISE_BIN" dot save >/dev/null 2>&1; then
+	if mise_run "$READ_LIMIT_S" settings set history.allow_plaintext_history false >/dev/null 2>&1 &&
+		mise_run "$WRITE_LIMIT_S" dot save >/dev/null 2>&1; then
 		log "restored history.allow_plaintext_history = false and saved it"
 	else
 		escalate publishing-blocked "history.allow_plaintext_history is true and could not be set false"
@@ -283,12 +324,12 @@ esac
 # Otherwise an omp worker run gets the failure first and resolves a conflict by
 # hand (both versions rescued first); the user hears of it only when the worker
 # cannot start, runs out of attempts, or meets a secret-scan refusal.
-status="$("$MISE_BIN" dot status 2>/dev/null || true)"
+status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
 stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
 if [[ "${stall:-}" == *"local saved history changed while planning; reconcile again"* ]]; then
-	if "$MISE_BIN" dot sync >/dev/null 2>&1 && "$MISE_BIN" dot pull >/dev/null 2>&1; then
+	if mise_run "$WRITE_LIMIT_S" dot sync >/dev/null 2>&1 && mise_run "$WRITE_LIMIT_S" dot pull >/dev/null 2>&1; then
 		log "cleared stale-plan reconcile race with mise dot sync && mise dot pull"
-		status="$("$MISE_BIN" dot status 2>/dev/null || true)"
+		status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
 		stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
 	fi
 fi
@@ -304,7 +345,7 @@ fi
 # copies, templates, and edits) can apply cleanly without writing anything. A
 # non-zero exit (conflicting target type, missing source, or broken template)
 # escalates to an omp worker to reconcile the target and source by hand.
-if ! apply_out="$("$MISE_BIN" dot apply --dry-run 2>&1)"; then
+if ! apply_out="$(mise_run "$READ_LIMIT_S" dot apply --dry-run 2>&1)"; then
 	apply_err="$(tr '\n\r' '  ' <<<"$apply_out")"
 	apply_err="${apply_err//\"/}"
 	escalate apply-failed "${apply_err:-mise dot apply --dry-run exited non-zero}"
@@ -317,17 +358,17 @@ fi
 MANUAL_SAVE_STAMP="$MISE_HISTORY_LOG_DIR/manual-save.stamp"
 MANUAL_SAVE_EVERY_S="${MISE_HISTORY_MANUAL_SAVE_EVERY_S:-86400}"
 stamp_age=$MANUAL_SAVE_EVERY_S
-[ ! -e "$MANUAL_SAVE_STAMP" ] || stamp_age=$(($(date +%s) - $(date -r "$MANUAL_SAVE_STAMP" +%s)))
+[ ! -e "$MANUAL_SAVE_STAMP" ] || stamp_age=$(($(date +%s) - $(mtime_of "$MANUAL_SAVE_STAMP")))
 if [ "$stamp_age" -ge "$MANUAL_SAVE_EVERY_S" ]; then
 	manual_ok=1
 	while read -r manual_path; do
 		[ -n "$manual_path" ] || continue
 		# Only a failure is logged: a day's success is the new checkpoint in `mise dot history`.
-		if ! "$MISE_BIN" dot save "$manual_path" >/dev/null 2>&1; then
+		if ! mise_run "$WRITE_LIMIT_S" dot save "$manual_path" >/dev/null 2>&1; then
 			log "daily save of $manual_path failed"
 			manual_ok=0
 		fi
-	done < <("$MISE_BIN" dot paths 2>/dev/null | awk '$2 == "track" && $3 == "manual-save" {print $1}')
+	done < <(mise_run "$READ_LIMIT_S" dot paths 2>/dev/null | awk '$2 == "track" && $3 == "manual-save" {print $1}')
 	[ "$manual_ok" = 1 ] && touch "$MANUAL_SAVE_STAMP"
 fi
 

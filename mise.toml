@@ -9,6 +9,14 @@ DEV_PROFILE_BACKUPS = "{{env.HOME}}/.local/state/dev-profile/backups"
 [bootstrap.packages]
 "brew:git" = "latest"
 
+[tasks."test:code-review-stop-background"]
+description = "Stop deadline covers held inventory, state, persistence and audit I/O"
+run = "bun test apps/omp/extensions/code-review-stop-background.test.ts"
+
+[tasks."test:fallback-shake"]
+description = "Check fallback shake never blocks retry handlers and reports detached results"
+run = "bun test apps/omp/fallback-shake"
+
 [tasks.setup]
 description = "Seed the global mise config and apply the dotfiles"
 # ~/.config/mise/config.toml is tracked in place (mode = "track"); seed it from config/mise.toml only when missing.
@@ -75,6 +83,10 @@ run = ["mise run doctor", "mise run test:rules"]
 [tasks."test:merge-conflicts"]
 description = "Allow rerere preimages while rejecting source conflict markers"
 run = "bash tests/merge-conflicts-fixture.sh"
+[tasks."test:fork-sync"]
+description = "Prove scheduled fork updates recover conflicts and report failures"
+run = 'bash tests/fork-sync-fixture.sh "$PWD"'
+
 [tasks."test:agent-checkpoints"]
 description = "Exercise fail-closed checkpoint publication against signed scratch repositories"
 run = "bun test apps/omp/extensions/agent-checkpoint-publish.test.ts"
@@ -121,6 +133,10 @@ run = "kitty +runpy \"import runpy; runpy.run_path('tests/kitty_tabs.py', run_na
 [tasks."test:omp"]
 description = "Check installed tool imports and host extension registration without model calls"
 run = "bash tests/omp-tools-validate.sh"
+
+[tasks."test:code-review-stop"]
+description = "Deleted rejected source checks cannot exceed the stop-handler deadline"
+run = "bun test apps/omp/extensions/code-review-stop-deletion.test.ts"
 
 [tasks."test:omp-fixture"]
 description = "Exercise OMP health-check success and failure cases"

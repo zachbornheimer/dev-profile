@@ -1,3 +1,12 @@
+export function fallbackNotice(
+  from: ModelIdentity | undefined,
+  to: ModelIdentity | undefined,
+): string | undefined {
+  if (!from || !to) return undefined;
+  if (to.provider === from.provider && to.id === from.id) return undefined;
+  return `model fallback: ${from.provider}/${from.id} → ${to.provider}/${to.id} — provider cache dropped`;
+}
+
 interface ModelIdentity {
   provider: string;
   id: string;

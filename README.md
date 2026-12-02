@@ -267,6 +267,11 @@ markers only inside its detached worker (`&!`), never in `chpwd`.
 `mise run test:cd-latency` exercises held renderers, environment refreshes, and
 blocked worker discovery in an interactive terminal.
 
+Model fallback notices remain immediate. The fallback-shake extension schedules
+artifact-backed history elision outside retry event delivery, coalesces concurrent
+hops, and reports completion or failure at the next `agent_start`. Shutdown cancels
+pending work. Run `mise run test:fallback-shake` for the event-budget regression.
+
 `mise run test:omp` checks the installed `~/.omp/agent/tools` import graphs and
 callable default exports, then loads installed extensions through OMP's real RPC
 startup and registration path. It sends no model prompt and executes no tool.
@@ -284,11 +289,29 @@ authored lint findings still fail, and the history secret scan stays range-wide.
 Direct attribution measures the current checkout at `HEAD`; use `--to-ref HEAD`
 for this mode. The hook's tools lint checkout files, not another ref's tree.
 
+`tests/changed-files-fixture.sh` also checks rewritten remote branches. Their
+published ancestry bounds the authored file set even when the replacement branch
+uses an older upstream base and the remote's default branch is configuration-only.
+New files and edits to already-published paths still reach the tools; reversing
+unrelated upstream changes does not make those paths newly authored.
+
 `mise run test:foxguard-introduced` runs real foxguard through
-`bin/dev-profile-foxguard-introduced`. A target file foxguard cannot parse
+`bin/dev-profile-foxguard-introduced`. Hook invocations scan each outgoing commit
+from `DEV_PROFILE_PUSH_REFS` in an isolated worktree, against that commit's common
+ancestor with the target. Publishing another branch never scans the checkout's
+unrelated source; genuinely new findings in any outgoing ref still block. Without
+push refs, direct invocations scan the current checkout. Inherited findings stay
+suppressed when only their line numbers shift. A target file foxguard cannot parse
 contributes no findings, while findings from the target's other files stay
-suppressed. A branch file foxguard cannot parse, a scanner failure, or an invalid
-comparison fails closed with exit 2.
+suppressed. A branch file foxguard cannot parse, unreadable or malformed push refs,
+a scanner failure, or an invalid comparison fails closed with exit 2.
+
+The previous remote commit is also scanned as inherited evidence, so unchanged
+previously published findings do not become new after a rebase or import-only
+edit. Identity remains rule/path/snippet, with occurrence counts: an identical
+snippet on another path or an additional occurrence in the same path is new.
+Each inherited basis uses a separate snapshot, so scanner writes cannot obstruct
+checking out another basis or modify the caller's pre-existing edits.
 
 Failed hooks restore tracked content and staged entries, including edits that
 preserve file size and timestamps. Snapshot indexes discard Git's stat cache

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scan the given TypeScript files with foxguard's rule pack and report only the
-# findings the branch introduces relative to a target ref.
+# findings the branch introduces since its common ancestor with a target ref.
 #
 # Usage: dev-profile-foxguard-introduced --rules <pack> --target <ref> [--] <file>...
 #
@@ -9,12 +9,11 @@
 # push, and every fix round pays it again. The engine's scoped mode
 # (`--changed-files-from`, which keeps the scan path as the analysis root so
 # cross-file taint context survives) scans only the named files, in seconds.
-# The one thing it loses is `diff`'s suppression of findings the target already
-# carried for those files, so this helper scans the target's own copy of the
-# same files and applies `diff`'s own identity: a finding is its rule, its
-# path, and its snippet, never its line numbers, because edits that only shift
-# lines do not introduce anything. What `diff` would call existing stays
-# suppressed; what the branch introduces does not.
+# The one thing it loses is suppression of inherited findings, so this helper
+# scans the common ancestor's copy of the same files. Comparing with the target
+# tip would mistake old branch code for new findings when upstream rewrites it.
+# A finding's identity is its rule, path, and snippet, never its line numbers:
+# edits that only shift lines do not introduce anything.
 #
 # Run from the repo root, as hk does, with the files a push introduces.
 # Exits 1 when the branch introduces a finding, 0 when it introduces none, and
@@ -29,6 +28,7 @@ usage() {
 
 rules=""
 target=""
+inherited_ref=""
 while (($#)); do
 	case "$1" in
 	--rules)
@@ -39,6 +39,11 @@ while (($#)); do
 	--target)
 		(($# >= 2)) || usage
 		target="$2"
+		shift 2
+		;;
+	--inherited-ref)
+		(($# >= 2)) || usage
+		inherited_ref="$2"
 		shift 2
 		;;
 	--)
@@ -64,6 +69,66 @@ git rev-parse --verify --quiet "${target}^{commit}" >/dev/null || {
 	exit 2
 }
 
+# A push can publish refs other than HEAD. Both the branch scan and its merge
+# base must describe each outgoing commit, never unrelated checkout contents.
+if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" ]]; then
+	# The CLI resolves rule packs relative to the caller, not the snapshot.
+	[[ "${rules}" = /* ]] || rules="${PWD}/${rules}"
+	[[ -r "${DEV_PROFILE_PUSH_REFS}" ]] || {
+		echo "dev-profile-foxguard-introduced: push refs are unreadable" >&2
+		exit 2
+	}
+	push_work="$(mktemp -d)"
+	push_trees=()
+	cleanup_push_trees() {
+		for tree in ${push_trees[@]+"${push_trees[@]}"}; do
+			git -C "${root}" worktree remove --force "${tree}" >/dev/null 2>&1 || true
+		done
+		rm -rf "${push_work}"
+	}
+	trap cleanup_push_trees EXIT
+	: >"${push_work}/tips"
+	sha_pattern='^[0-9a-f]{40,64}$'
+	while read -r local_ref local_sha remote_ref remote_sha extra || [[ -n "${local_ref:-}" ]]; do
+		if [[ -z "${local_ref:-}" || -z "${remote_ref:-}" || -n "${extra:-}" ||
+			! "${local_sha:-}" =~ ${sha_pattern} || ! "${remote_sha:-}" =~ ${sha_pattern} ]]; then
+			echo "dev-profile-foxguard-introduced: malformed push refs" >&2
+			exit 2
+		fi
+		[[ ! "${local_sha}" =~ ^0+$ ]] || continue
+		git -C "${root}" cat-file -e "${local_sha}^{commit}" 2>/dev/null || {
+			echo "dev-profile-foxguard-introduced: outgoing commit ${local_sha} is unavailable" >&2
+			exit 2
+		}
+		if [[ ! "${remote_sha}" =~ ^0+$ ]] && ! git -C "${root}" cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+			echo "dev-profile-foxguard-introduced: previous remote commit ${remote_sha} is unavailable" >&2
+			exit 2
+		fi
+		printf '%s %s\n' "${local_sha}" "${remote_sha}" >>"${push_work}/tips"
+	done <"${DEV_PROFILE_PUSH_REFS}"
+	sort -u "${push_work}/tips" >"${push_work}/unique-tips"
+	helper="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+	push_status=0
+	while read -r tip previous; do
+		tree="${push_work}/${tip}-${previous}"
+		push_trees+=("${tree}")
+		git -C "${root}" worktree add --detach --quiet "${tree}" "${tip}" || exit 2
+		status=0
+		inherited=()
+		[[ "${previous}" =~ ^0+$ ]] || inherited=(--inherited-ref "${previous}")
+		(cd "${tree}" && env -u DEV_PROFILE_PUSH_REFS "${helper}" --rules "${rules}" --target "${target}" ${inherited[@]+"${inherited[@]}"} -- "${files[@]}") || status=$?
+		case "${status}" in
+		0 | 1) ((status <= push_status)) || push_status="${status}" ;;
+		*) push_status=2 ;;
+		esac
+	done <"${push_work}/unique-tips"
+	exit "${push_status}"
+fi
+
+baseline="$(git -C "${root}" merge-base HEAD "${target}")" || {
+	echo "dev-profile-foxguard-introduced: could not find a common ancestor of HEAD and ${target}" >&2
+	exit 2
+}
 work="$(mktemp -d)"
 base="${work}/base"
 # shellcheck disable=SC2064 # the paths are resolved now, on purpose
@@ -76,11 +141,10 @@ for file in "${files[@]}"; do
 	printf '%s\n' "${file#./}" >>"${list}"
 done
 
-# The target's own copy of these files, so its findings are measured with the
-# same surrounding context the branch's scan sees.
-if ! git -C "${root}" worktree add --detach --quiet "${base}" "${target}" 2>"${work}/worktree.err"; then
+# Measure inherited findings in their original surrounding context.
+if ! git -C "${root}" worktree add --detach --quiet "${base}" "${baseline}" 2>"${work}/worktree.err"; then
 	cat "${work}/worktree.err" >&2
-	echo "dev-profile-foxguard-introduced: could not check out ${target}" >&2
+	echo "dev-profile-foxguard-introduced: could not check out common ancestor ${baseline}" >&2
 	exit 2
 fi
 
@@ -88,7 +152,7 @@ fi
 # content — was never scanned, and a pass would be silence about it: the
 # pack's readiness warnings on stderr start with "Warning", the per-file skip
 # notices with "warning", so the lowercase anchor never matches the report.
-# A file the target already could not scan cannot be a regression: the branch
+# A file the common ancestor could not scan cannot be a regression: the branch
 # introduced nothing that scanning could have attributed to it, so it is
 # reported on stderr and does not fail the push. A file only the branch could
 # not scan (the branch broke its parse) still fails closed.
@@ -105,7 +169,7 @@ require_fully_scanned() { # require_fully_scanned <branch-err> <base-err>
 	fi
 	both="$(comm -12 <(skipped_files "$1") <(skipped_files "$2"))"
 	if [ -n "${both}" ]; then
-		echo "dev-profile-foxguard-introduced: not scanned on the target either, so nothing it carries is introduced: ${both//$'\n'/ }" >&2
+		echo "dev-profile-foxguard-introduced: not scanned on the common ancestor either, so nothing it carries is introduced: ${both//$'\n'/ }" >&2
 	fi
 }
 
@@ -123,7 +187,7 @@ done <"${list}"
 if [ -s "${base_list}" ]; then
 	(cd "${base}" && foxguard --rules "${rules}" --changed-files-from "${base_list}" --format json .) >"${base_json}" 2>"${work}/base.err" || base_status=$?
 else
-	# There is no target-side input when every listed file is new on the branch.
+	# There is no ancestor-side input when every listed file is new on the branch.
 	printf '{"findings":[]}\n' >"${base_json}"
 	: >"${work}/base.err"
 fi
@@ -131,10 +195,39 @@ case "${base_status}" in
 0 | 1) ;;
 *)
 	cat "${work}/base.err" >&2
-	echo "dev-profile-foxguard-introduced: the scan of ${target} failed" >&2
+	echo "dev-profile-foxguard-introduced: the scan of common ancestor ${baseline} failed" >&2
 	exit 2
 	;;
 esac
+
+# A prior published tip is an additional inherited basis for a replacement
+# push, even when that code was never on the target's upstream ancestry.
+inherited_json="${work}/inherited.json"
+printf '{"findings":[]}\n' >"${inherited_json}"
+if [[ -n "${inherited_ref}" && "${inherited_ref}" != "${baseline}" ]]; then
+	inherited_tree="${work}/published"
+	git -C "${root}" worktree add --detach --quiet "${inherited_tree}" "${inherited_ref}" || exit 2
+	# Each inherited basis gets its own snapshot: neither scanner writes nor
+	# checkout hooks may make a later baseline depend on an earlier tree.
+	# shellcheck disable=SC2064 # resolve owned snapshot paths when registering cleanup
+	trap "git -C '${root}' worktree remove --force '${base}' >/dev/null 2>&1 || true; git -C '${root}' worktree remove --force '${inherited_tree}' >/dev/null 2>&1 || true; rm -rf '${work}'" EXIT
+	: >"${base_list}"
+	while IFS= read -r file; do
+		[ ! -f "${inherited_tree}/${file}" ] || printf '%s\n' "${file}" >>"${base_list}"
+	done <"${list}"
+	if [[ -s "${base_list}" ]]; then
+		inherited_status=0
+		(cd "${inherited_tree}" && foxguard --rules "${rules}" --changed-files-from "${base_list}" --format json .) >"${inherited_json}" 2>"${work}/inherited.err" || inherited_status=$?
+		case "${inherited_status}" in
+		0 | 1) ;;
+		*)
+			cat "${work}/inherited.err" >&2
+			echo "dev-profile-foxguard-introduced: the scan of previous remote commit failed" >&2
+			exit 2
+			;;
+		esac
+	fi
+fi
 
 current_status=0
 (cd "${root}" && foxguard --rules "${rules}" --changed-files-from "${list}" --format json .) >"${current_json}" 2>"${work}/current.err" || current_status=$?
@@ -147,16 +240,17 @@ case "${current_status}" in
 	;;
 esac
 
-# What the branch introduces is what `diff` would introduce: a finding of the
-# same rule on the same path with the same snippet is existing, whatever the
-# scan's line and column numbers say, because edits that only shift lines do
-# not introduce anything.
+# A finding of the same rule on the same path with the same snippet is
+# inherited, whatever the scan's line and column numbers say, because edits
+# that only shift lines do not introduce anything.
 set +e
-python3 - "${base_json}" "${current_json}" >"${work}/introduced.txt" <<'PY'
+python3 - "${base_json}" "${current_json}" "${inherited_json}" >"${work}/introduced.txt" <<'PY'
+from collections import Counter
 import json
 import sys
 
 base_findings = json.load(open(sys.argv[1]))["findings"]
+inherited_findings = json.load(open(sys.argv[3]))["findings"]
 current_findings = json.load(open(sys.argv[2]))["findings"]
 
 
@@ -168,8 +262,14 @@ def identity(finding):
     )
 
 
-existing = {identity(f) for f in base_findings}
-introduced = [f for f in current_findings if identity(f) not in existing]
+existing = Counter(map(identity, base_findings)) | Counter(map(identity, inherited_findings))
+introduced = []
+for finding in current_findings:
+    key = identity(finding)
+    if existing[key]:
+        existing[key] -= 1
+    else:
+        introduced.append(finding)
 for f in introduced:
     path = identity(f)[1]
     print(f"./{path}:{f['line']}:{f['column']}  [{f['severity'].lower()}]  {f['rule_id']}")

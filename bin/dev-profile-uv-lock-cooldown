@@ -66,7 +66,10 @@ while IFS= read -r dir; do
 	[[ -n "${dir}" ]] || continue
 	case "/${dir}/" in */node_modules/* | */.venv/* | */testdata/* | */fixtures/*) continue ;; esac
 	output="$(cd "${dir}" && uv lock --check 2>&1)" && continue
-	grep -qE 'Resolving despite existing lockfile due to .*exclude newer' <<<"${output}" || continue
+	# uv's wording for this reason moved in 0.13.10 ("Resolving despite existing
+	# lockfile due to addition of global exclude newer" became "Resolving despite
+	# existing lockfile: Global exclude-newer cutoff set:"), so match both.
+	grep -qE 'Resolving despite existing lockfile.*exclude[- ]newer' <<<"${output}" || continue
 
 	lock="${dir}/uv.lock"
 	backup="$(mktemp)"
