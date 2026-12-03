@@ -124,6 +124,7 @@ export SYSTEMD_RUN_CALLS="$work/systemd-run-calls"
 export MISE_HISTORY_WATCHDOG_OS=Darwin
 # The watchdog resets PATH to the machine's own; this keeps the stubs in front of it.
 export MISE_HISTORY_WATCHDOG_PATH_PREFIX="$work/bin"
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 export MISE_HISTORY_REPAIR_STARTUP_GRACE_S=1
 log="$HOME/Library/Logs/mise-history-watchdog.log"
 spawn_log="$HOME/Library/Logs/mise-history-repair.log"
