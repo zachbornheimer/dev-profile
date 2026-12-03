@@ -48,6 +48,11 @@ Its Unix [`newKeyCmd`](https://github.com/alibaba/open-code-review/blob/v1.14.3/
 runs `auth_token_cmd` through `sh -c`; the missing/empty-token guard depends on
 that POSIX-shell contract. This profile targets macOS and Linux.
 
+Push gates treat the nearest first-parent commit carrying the explicit
+`Fork-Assembly-Base: true` trailer as inherited assembly output. New topic edits
+above that boundary are still checked; generated debt below it is not attributed
+to the topic. Commit subjects alone never establish this provenance.
+
 `bin/dev-profile-fork-sync` runs the mise-installed `fork` CLI for scheduled sync,
 update, reporting and layout checks; it no longer depends on the retired Bun adapter
 under `~/.omp/agent/tools/fork`. `mise run test:fork-sync` exercises this entrypoint

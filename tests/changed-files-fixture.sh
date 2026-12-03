@@ -458,4 +458,19 @@ if command -v oxlint >/dev/null 2>&1; then
 	grep -q 'debugger' "${work}/passed" || fail "the authored violation must reach oxlint"
 fi
 
+# Local assembly outputs are inherited even before a release publishes their SHA.
+# Only an explicit trailer, not a subject resembling a generator, declares the boundary.
+git switch -q -c local-assembly main
+printf 'assembly-generated debt\n' >inherited.md
+git add inherited.md
+git commit -q -m 'chore(fork): regenerate generated artifacts' -m 'Fork-Assembly-Base: true'
+printf 'authored feature\n' >assembly-feature.md
+git add assembly-feature.md
+git commit -q -m feature-on-assembly
+push "$(git rev-parse HEAD)" "0000000000000000000000000000000000000000" inherited.md assembly-feature.md
+printf 'assembly-feature.md\n' >"${work}/want"
+sort "${work}/passed" >"${work}/got"
+diff -q "${work}/want" "${work}/got" >/dev/null ||
+	fail "a stamped local assembly must judge only changes above its boundary: $(cat "${work}/passed")"
+
 echo "ok changed-files fixture"
