@@ -13,13 +13,8 @@ export PATH
 # reached the repair. The daily job is one named session of its own.
 export PI_SESSION_ID="${PI_SESSION_ID:-fork-daily-sync}"
 
-cli="$HOME/.omp/agent/tools/fork/cli.ts"
-command -v bun >/dev/null 2>&1 || {
-	echo "fork sync: bun is required" >&2
-	exit 2
-}
-[[ -f "${cli}" ]] || {
-	echo "fork sync: ${cli} is missing" >&2
+command -v fork >/dev/null 2>&1 || {
+	echo "fork sync: fork is required (mise install github:zachbornheimer/fork)" >&2
 	exit 2
 }
 
@@ -27,7 +22,7 @@ command -v bun >/dev/null 2>&1 || {
 # sync is fast-forward only and idempotent, so retry a few times before a tool error.
 out=""
 for attempt in 1 2 3; do
-	out="$(bun "${cli}" sync)" && break
+	out="$(fork sync)" && break
 	rc=$?
 	if [[ ${attempt} -eq 3 ]]; then
 		echo "${out}" >&2
@@ -40,7 +35,7 @@ done
 echo "${out}"
 
 # Keep failures in this shell (not a pipeline subshell) and finish the roster.
-roster="$(bun "${cli}" status)" || {
+roster="$(fork status)" || {
 	echo "${roster}" >&2
 	exit 2
 }
@@ -48,7 +43,7 @@ rows="$(printf '%s\n' "${roster}" | jq -er '.[] | "\(.repo)\t\(.managed)"')" || 
 failed=0
 while IFS="$(printf '\t')" read -r repo managed; do
 	if [ "${managed}" = "true" ]; then
-		if result="$(bun "${cli}" update "${repo}")"; then
+		if result="$(fork update "${repo}")"; then
 			echo "${result}"
 			if ! printf '%s\n' "${result}" | jq -e '.dispatched == true' >/dev/null; then
 				echo "fork sync: ${repo} update did not dispatch a verified assembly" >&2
@@ -69,10 +64,7 @@ done <<<"${rows}"
 # The table is a log of health, not a gate: a stale install or a missing release
 # does not change the exit code. Exit 1 stays reserved for a mirror that could not
 # fast-forward.
-report="$HOME/.omp/agent/tools/fork/report.ts"
-if [[ -f "${report}" ]]; then
-	bun "${report}" || echo "fork sync: report failed" >&2
-fi
+fork report || echo "fork sync: report failed" >&2
 
 if echo "${out}" | jq -e 'any(.[]; .action == "refuse" or (.action == "fast_forward" and (.detail | startswith("fast-forwarded") | not)))' >/dev/null; then
 	echo "fork sync: some mirrors did not fast-forward (see above)" >&2
@@ -81,7 +73,7 @@ fi
 
 # doctor changes nothing. A finding names the one thing wrong and the command that
 # fixes it; exiting here is what makes the daily job notice.
-doctor="$(bun "${cli}" doctor)" || {
+doctor="$(fork doctor)" || {
 	echo "${doctor}" >&2
 	exit 2
 }
