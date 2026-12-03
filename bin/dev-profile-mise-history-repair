@@ -48,6 +48,23 @@
 # Every spawn is appended to ~/Library/Logs/mise-history-repair.log.
 set -euo pipefail
 
+# Launchd and systemd give this script no working directory, and the worker it
+# spawns inherits that cwd. At / the bash search guard refuses every search,
+# relative paths resolve against the system tree, and atask cannot match the
+# claim the worker was told to take. Derive the dev-profile checkout from this
+# script's own path (the installed bin/ is a symlink into the checkout) and
+# start every worker there, so the one owner of the spawn decides it.
+script_path="${BASH_SOURCE[0]}"
+case "$script_path" in
+*/*) ;;
+*) script_path="$(command -v "$script_path" 2>/dev/null || printf '%s' "$script_path")" ;;
+esac
+CHECKOUT_ROOT="$(cd "$(dirname "$script_path")/.." && pwd -P)"
+if [ ! -d "$CHECKOUT_ROOT/bin" ] || [ ! -d "$CHECKOUT_ROOT/tests" ]; then
+	echo "${0##*/}: cannot find the dev-profile checkout at $CHECKOUT_ROOT" >&2
+	exit 2
+fi
+
 # Load the machine's shared agent state (ATASK_DB_URL, SESSIONS_DB_URL) when the
 # caller did not already supply an atask database, so objectives filed from a
 # LaunchAgent or cron tick land in the same database the omp worker reads.
@@ -363,17 +380,18 @@ omp_args+=(-p "$prompt")
 
 if [ "$OS" = Darwin ]; then
 	run_pid="$(
-		python3 - "$SPAWN" "$SPAWN_LOG" "$STARTUP_GRACE_S" "${omp_args[@]}" <<'PY' 2>>"$SPAWN_LOG"
+		python3 - "$SPAWN" "$SPAWN_LOG" "$STARTUP_GRACE_S" "$CHECKOUT_ROOT" "${omp_args[@]}" <<'PY' 2>>"$SPAWN_LOG"
 import subprocess
 import sys
 
-spawn, log, grace = sys.argv[1:4]
-args = sys.argv[4:]
+spawn, log, grace, root = sys.argv[1:5]
+args = sys.argv[5:]
 handle = open(log, "ab", buffering=0)
 # Its own session, so the watchdog's LaunchAgent does not kill it with the rest
 # of the tick's process group; it stays for the worker and the landing.
 process = subprocess.Popen(
     [spawn, *args],
+    cwd=root,
     stdin=subprocess.DEVNULL,
     stdout=handle,
     stderr=subprocess.STDOUT,
@@ -396,6 +414,7 @@ else
 	systemd-run --user --collect --quiet "--unit=$unit" "--setenv=PATH=$PATH" \
 		${ATASK_DB_URL:+"--setenv=ATASK_DB_URL=$ATASK_DB_URL"} \
 		${SESSIONS_DB_URL:+"--setenv=SESSIONS_DB_URL=$SESSIONS_DB_URL"} \
+		--working-directory="$CHECKOUT_ROOT" \
 		-p "StandardOutput=append:$SPAWN_LOG" -p "StandardError=append:$SPAWN_LOG" \
 		-- "$SPAWN" "${omp_args[@]}" 2>>"$SPAWN_LOG" ||
 		blocked "could not start $SPAWN as a transient systemd unit (see $SPAWN_LOG)"
