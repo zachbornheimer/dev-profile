@@ -473,4 +473,29 @@ sort "${work}/passed" >"${work}/got"
 diff -q "${work}/want" "${work}/got" >/dev/null ||
 	fail "a stamped local assembly must judge only changes above its boundary: $(cat "${work}/passed")"
 
+printf 'later generated debt\n' >second-generated.md
+git add second-generated.md
+git commit -q -m 'another generator' -m 'Fork-Assembly-Base: true'
+printf 'authored change to inherited file\n' >inherited.md
+git add inherited.md
+git commit -q -m edit-after-nearest-boundary
+push "$(git rev-parse HEAD)" "0000000000000000000000000000000000000000" inherited.md assembly-feature.md second-generated.md
+printf 'inherited.md\n' >"${work}/want"
+sort "${work}/passed" >"${work}/got"
+diff -q "${work}/want" "${work}/got" >/dev/null ||
+	fail "nearest stamp must retain authored edits to existing files: $(cat "${work}/passed")"
+
+git switch -q -c unstamped-assembly main
+printf 'unstamped authored change\n' >inherited.md
+git add inherited.md
+git commit -q -m 'chore(fork): regenerate generated artifacts'
+printf 'another authored feature\n' >assembly-feature.md
+git add assembly-feature.md
+git commit -q -m feature-on-unstamped-assembly
+push "$(git rev-parse HEAD)" "0000000000000000000000000000000000000000" inherited.md assembly-feature.md
+printf 'assembly-feature.md\ninherited.md\n' >"${work}/want"
+sort "${work}/passed" >"${work}/got"
+diff -q "${work}/want" "${work}/got" >/dev/null ||
+	fail "a generator-like subject without a trailer must not exclude authored changes"
+
 echo "ok changed-files fixture"
