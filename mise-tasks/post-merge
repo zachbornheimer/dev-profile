@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="No render on merge. The live files are this branch."
+exit 0

@@ -1,0 +1,13 @@
+# ~/.zshrc — all configuration lives in ~/.config/zsh; loader.zsh documents the layout.
+builtin source "$HOME/.config/zsh/loader.zsh"
+[[ -r "$HOME/.config/ai/env.sh" ]] && builtin source "$HOME/.config/ai/env.sh"
+
+[[ -r "$HOME/.turso/env" ]] && . "$HOME/.turso/env"
+# oMLX: CLI shim path begin
+case ":$PATH:" in
+*":$HOME/.omlx/bin:"*) ;;
+*) export PATH="$HOME/.omlx/bin:$PATH" ;;
+esac
+# oMLX: CLI shim path end
+
+if command -v wt >/dev/null 2>&1; then eval "$(command wt config shell init zsh)"; fi

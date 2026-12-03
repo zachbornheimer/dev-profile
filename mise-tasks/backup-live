@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Save a checkpoint of tracked dotfiles"
+set -euo pipefail
+echo "live links are this repo. Use mise dot save for tracked files." >&2
+mise dot save --description "backup-live" || true

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="There is no render directory"
+echo "There is no render directory. The files in this repo are the source." >&2
+exit 1

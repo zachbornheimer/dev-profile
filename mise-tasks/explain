@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Hook steps are in hk/hk.pkl"
+echo "Hook steps are in hk/hk.pkl. There is no rendered profile.json." >&2
+exit 1

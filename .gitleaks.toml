@@ -1,0 +1,8 @@
+# Extends the default rules; allows only the patterns below, never a whole rule.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "GPG signing key ID in home/gitconfig is public, not a credential"
+regexTarget = "line"
+regexes = ['''signingkey = [0-9A-F]{40}''']

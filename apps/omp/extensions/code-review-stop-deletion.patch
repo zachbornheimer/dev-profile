@@ -1,0 +1,46 @@
+--- a/index.ts
++++ b/index.ts
+@@ -174,14 +174,15 @@
+    * unreadable: shrinking or breaking a file is not a way to clear it. A source that has never been rejected and is gone from disk is
+    * retired; a rejected source that is gone is retired only when its behavior contract still passes without it.
+    */
+-  const openSources = async (state: Obligations, sessionId: string): Promise<OpenSource[]> => {
++  const openSources = async (state: Obligations, sessionId: string, verifyDeletions = false): Promise<OpenSource[]> => {
+     const open: OpenSource[] = [];
+     for (const path of [...state.watched]) {
+       const reading = await observe(path, sessionId);
+       const known = state.standing[path];
+       const owes = known?.outcome === "rejected" || known?.outcome === "rewrite-failed" || known?.outcome === "unavailable";
+       if (reading.kind === "absent") {
+-        if (owes && !(await deletionKeepsBehavior(path))) { open.push({ path, hash: ABSENT_HASH, standing: "unavailable", error: "the file was deleted and its behavior contract does not pass without it", recoveryAttempted: true }); continue; }
++        // Behavior contracts belong to the background review, never to stop inventory.
++        if (owes && (!verifyDeletions || !(await deletionKeepsBehavior(path)))) { open.push({ path, hash: ABSENT_HASH, standing: "unavailable", error: "the file was deleted and its behavior contract does not pass without it", recoveryAttempted: true }); continue; }
+         retire(state, path);
+         continue;
+       }
+@@ -238,7 +239,7 @@
+   const reviewOpen = async (ctx: ExtensionContext, sessionId: string, state: Obligations, signal: AbortSignal | undefined, retryUnavailable = false): Promise<string[]> => {
+     const research = deps.research ?? ((request: string, abort: AbortSignal) => researchCompletion(ctx, request, abort, (evidence) => log({ event: "research-authority", ...evidence }, sessionId), deps.provider));
+     const feedback: string[] = [];
+-    for (const open of await openSources(state, sessionId)) {
++    for (const open of await openSources(state, sessionId, true)) {
+       if (open.standing === "rejected") { feedback.push(`${open.path}: the reviewer's ${open.verdict} verdict (review ${open.reviewId}) still stands for these exact bytes. Revise the source; it is rechecked at your next stop.\n\n${open.feedback}`); continue; }
+       if (open.standing === "rewrite-failed") { feedback.push(`${open.path}: a host rewrite left these exact bytes in place and they failed verification (${open.error}). A design grade cannot clear them; edit the source or the user may cancel the obligation.`); continue; }
+       if (open.standing === "unavailable" && !(retryUnavailable && open.hash !== ABSENT_HASH)) { feedback.push(`${open.path}: review unavailable (${open.error}). This is not a pass.`); continue; }
+@@ -376,11 +377,13 @@
+         const pending = await openSources(state, sessionId);
+         const names = pending.map((source) => source.path).join(", ");
+         const deferredPaths = pending.map((source) => source.path);
+-        void review.then(async () => {
++        const deletions = pending.filter(source => source.hash === ABSENT_HASH).map(source => source.path);
++        if (!carried) void review.then(async () => {
+           if (typeof pi.sendMessage !== "function") return;
+           const notice = await finishedNotice(state, deferredPaths);
+-          if (!notice) return;
+-          pi.sendMessage({ customType: "code-review", content: notice, display: false }, { deliverAs: "nextTurn", triggerTurn: true });
++          const deletionNotice = deletions.length ? `The deferred design review finished. Deleted source behavior checks:\n${deletions.map(path => `- ${path}: ${state.watched.includes(path) ? "behavior contract did not pass; correction still owed" : "behavior contract passed; deletion cleared"}`).join("\n")}` : undefined;
++          const content = [notice, deletionNotice].filter(Boolean).join("\n");
++          if (content) pi.sendMessage({ customType: "code-review", content, display: false }, { deliverAs: "nextTurn", triggerTurn: true });
+         });
+         return { decision: "block" as const, reason: `Design review of ${names} is still running. This is not a pass. The verdict arrives on the next turn; apply it, or stop again once it has.`, obligation: { id: OBLIGATION_ID, progress: progressOf(pending) } };
+       }

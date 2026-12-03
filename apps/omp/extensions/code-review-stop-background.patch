@@ -1,0 +1,89 @@
+--- a/stop.ts
++++ b/stop.ts
+@@ -82,12 +82,10 @@
+   return [notice, deletion].filter(Boolean).join("\n") || undefined;
+ }
+
+-/**
+- * One stop: with the watch off, do nothing at all — the off switch reports nothing, and clearing the watch here would
+- * make it a second writer of obligations it does not own. Otherwise waive a cancel that matches what is owed, run a
+- * review for anything still owed (or join the one an earlier stop started), and map the outcome to the host result. A
+- * review that runs past the budget keeps running, and its verdict is delivered on the next stop — never treated as a pass.
+- */
++type StopOperation = { promise: Promise<StopResult | undefined>; pending: OpenSource[]; deferred: boolean };
++const operations = new WeakMap<StopRegistration, Map<string, StopOperation>>();
++
++/** One deadline covers state loading, inventory, assessment, logging and persistence, not just the model call. */
+ export async function settleStop(
+   registration: StopRegistration,
+   event: StopEvent,
+@@ -95,11 +93,48 @@
+   deliver?: (content: string) => void,
+ ): Promise<StopResult | undefined> {
+   if (!reviewWatchEnabled()) return undefined;
++  let sessions = operations.get(registration);
++  if (!sessions) { sessions = new Map(); operations.set(registration, sessions); }
++  const sessionId = event.session_id;
++  const prior = sessions.get(sessionId);
++  const operation: StopOperation = prior ?? { promise: Promise.resolve(undefined), pending: [], deferred: false };
++  if (!prior) {
++    sessions.set(sessionId, operation);
++    operation.promise = completeStop(registration, event, ctx, (pending) => { operation.pending = pending; });
++    // Observe failures immediately, including those that arrive after the handler returned.
++    void operation.promise.then(async (result) => {
++      if (sessions.get(sessionId) === operation) sessions.delete(sessionId);
++      if (!operation.deferred || !deliver) return;
++      const state = registration.cached(sessionId);
++      const notice = state ? await deferredVerdict(state, operation.pending) : undefined;
++      deliver([notice, result && "reason" in result ? result.reason : undefined].filter(Boolean).join("\n") || "The deferred design review finished. No correction remains owed.");
++    }, (error: unknown) => {
++      if (sessions.get(sessionId) === operation) sessions.delete(sessionId);
++      if (operation.deferred) deliver?.(`Deferred design review failed: ${String(error)}. This is not a pass; the obligation remains pending.`);
++    }).catch((error: unknown) => {
++      deliver?.(`Deferred design review delivery failed: ${String(error)}. This is not a pass.`);
++    });
++  }
++  const finished = await deliverWithinBudget(operation.promise, prior ? 500 : STOP_REVIEW_BUDGET_MS);
++  if (finished === "done") return operation.promise;
++  operation.deferred = true;
++  // Never await filesystem or audit I/O after the deadline; inventory itself may still be waiting.
++  const pending = operation.pending.length ? operation.pending : (registration.cached(sessionId)?.watched ?? []).map((path): OpenSource => ({ path, hash: ABSENT_HASH, standing: "unreviewed" }));
++  return stopResult(inFlightPause(pending), []);
++}
++
++async function completeStop(
++  registration: StopRegistration,
++  event: StopEvent,
++  ctx: ExtensionContext,
++  inventory: (pending: OpenSource[]) => void,
++): Promise<StopResult | undefined> {
+   const { host, inFlight } = registration;
+   const sessionId = event.session_id;
+   const state = await host.state(sessionId);
+   const cancelled = cancelledIn(event);
+   let owing = await sourcesOwingClearance(state, host.readSnapshot, sessionId);
++  inventory(owing);
+   if (cancelled.length && owing.length) {
+     const progress = progressOf(owing);
+     const waived = waivedStanding(owing, cancelled, progress);
+@@ -117,19 +152,7 @@
+       if (inFlight.get(sessionId) === review) inFlight.delete(sessionId);
+     });
+     inFlight.set(sessionId, review);
+-    // A review an earlier stop already gave its budget to is delivered, not waited on again.
+-    const finished = priorReview ? await Promise.race([review.then(() => "done" as const), Promise.resolve("carried" as const)]) : await deliverWithinBudget(review, STOP_REVIEW_BUDGET_MS);
+-    if (finished !== "done") {
+-      // The review keeps running. The handler returns inside omp's 30s kill, and the next turn delivers the verdict.
+-      await host.log({ event: "review-deferred", open: owing.map(({ path, hash }) => ({ path, hash })), budgetMs: STOP_REVIEW_BUDGET_MS }, sessionId);
+-      await host.persist(sessionId);
+-      const pending = await sourcesOwingClearance(state, host.readSnapshot, sessionId);
+-      if (!priorReview && deliver) void review.then(async () => {
+-        const content = await deferredVerdict(state, pending);
+-        if (content) deliver(content);
+-      });
+-      return stopResult(inFlightPause(pending), []);
+-    }
++    await review;
+     owing = await sourcesOwingClearance(state, host.readSnapshot, sessionId);
+   }
+   const notices = state.notices.splice(0);

@@ -1,0 +1,10 @@
+[Unit]
+Description=Twice-daily oh-my-pi synchronization timer
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+OnCalendar=*-*-* 17:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
