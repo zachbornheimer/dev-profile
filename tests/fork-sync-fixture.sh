@@ -8,20 +8,16 @@ fail() {
 	echo "FAIL fork sync fixture: $*" >&2
 	exit 1
 }
-mkdir -p "${work}/bin" "${work}/home/.omp/agent/tools/fork"
-cat >"${work}/bin/bun" <<'SHIM'
+mkdir -p "${work}/bin" "${work}/home"
+cat >"${work}/bin/fork" <<'SHIM'
 #!/usr/bin/env bash
 case "$1" in
-*/cli.ts)
- case "$2" in
  sync) printf '%s\n' "$SYNC_OUT" ;;
  status) printf '%s\n' "$STATUS_OUT" ;;
  doctor) printf '%s\n' "$DOCTOR_OUT" ;;
- update) echo "update $3" >>"$CALL_LOG"; echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"; printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
- *) echo "unexpected operation $2" >&2; exit 1 ;;
- esac ;;
-*/report.ts) echo 'repo mirror' ;;
-*) exit 1 ;;
+ update) echo "update $2" >>"$CALL_LOG"; echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"; printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
+ report) echo 'repo mirror' ;;
+ *) echo "unexpected operation $1" >&2; exit 1 ;;
 esac
 SHIM
 cat >"${work}/bin/gh" <<'SHIM'
@@ -29,8 +25,7 @@ cat >"${work}/bin/gh" <<'SHIM'
 echo "$*" >>"$CALL_LOG"
 exit "${DISPATCH_EXIT:-0}"
 SHIM
-chmod +x "${work}/bin/bun" "${work}/bin/gh"
-touch "${work}/home/.omp/agent/tools/fork/cli.ts" "${work}/home/.omp/agent/tools/fork/report.ts"
+chmod +x "${work}/bin/fork" "${work}/bin/gh"
 unset PI_SESSION_ID # launchd has no omp session; the job must supply its own
 export FORK_SYNC_PATH="${work}/bin" HOME="${work}/home" CALL_LOG="${work}/calls"
 export SYNC_OUT='[{"repo":"hexyl","action":"none"}]'

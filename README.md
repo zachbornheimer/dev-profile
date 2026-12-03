@@ -48,6 +48,11 @@ Its Unix [`newKeyCmd`](https://github.com/alibaba/open-code-review/blob/v1.14.3/
 runs `auth_token_cmd` through `sh -c`; the missing/empty-token guard depends on
 that POSIX-shell contract. This profile targets macOS and Linux.
 
+`bin/dev-profile-fork-sync` runs the mise-installed `fork` CLI for scheduled sync,
+update, reporting and layout checks; it no longer depends on the retired Bun adapter
+under `~/.omp/agent/tools/fork`. `mise run test:fork-sync` exercises this entrypoint
+with only the native CLI contract available.
+
 ## Make it yours
 
 - **Owners.** `config/owners` lists the GitHub logins whose repositories the profile treats as its own (trusted mise config, its formatters and hooks apply). Set `DEV_PROFILE_OWNERS` to another file to replace the list without editing a script. `mise run test:owners` covers it.
