@@ -39,6 +39,9 @@ run = [
   "~/.local/share/dev-profile/bin/dev-profile-omp-machine-setup",
 ]
 
+[tasks."test:done-metadata"]
+description = "Keep large-tree preservation checks metadata-only and bounded"
+run = "bash tests/done-metadata-fixture.sh"
 [tasks."test:done-native"]
 description = "Prove explicit retirement through native Worktrunk aliases"
 run = "bash tests/done-native-fixture.sh"

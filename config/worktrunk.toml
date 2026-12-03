@@ -520,18 +520,33 @@ echo "wt done: trashed $primary"
 
 [aliases.done-check-tree]
 check = '''
-bash -eu -c '
-max=${DEV_PROFILE_SYNC_MAX_FILE_MB:-50}
-case "$max" in ""|*[!0-9]*) echo "wt done: invalid size limit" >&2; exit 1 ;; esac
-while IFS= read -r -d "" path; do
-  [ ! -e "$path/.git" ] || { echo "wt done: nested repository $PWD/$path" >&2; exit 1; }
-  if [ -f "$path" ] && [ "$(wc -c <"$path")" -gt "$((max * 1024 * 1024))" ]; then
-    echo "wt done: $path over $max MB" >&2; exit 1
-  fi
-done < <(git ls-files -z --cached --others --exclude-standard)
-common=$(git rev-parse --path-format=absolute --git-common-dir)
-[ ! -d "$common/modules" ] || { echo "wt done: nested repository in $common/modules" >&2; exit 1; }
-'
+python3 - <<'PY'
+import os
+import stat
+import subprocess
+import sys
+
+maximum = os.environ.get('DEV_PROFILE_SYNC_MAX_FILE_MB') or '50'
+if not maximum.isascii() or not maximum.isdecimal():
+    sys.exit('wt done: invalid size limit')
+limit = int(maximum) * 1024 * 1024
+paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+for raw in paths.split(b'\0'):
+    if not raw:
+        continue
+    path = os.fsdecode(raw)
+    if os.path.exists(os.path.join(path, '.git')):
+        sys.exit(f'wt done: nested repository {os.getcwd()}/{path}')
+    try:
+        info = os.stat(path)
+    except FileNotFoundError:
+        continue
+    if stat.S_ISREG(info.st_mode) and info.st_size > limit:
+        sys.exit(f'wt done: {path} over {maximum} MB')
+common = os.fsdecode(subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])).strip()
+if os.path.isdir(os.path.join(common, 'modules')):
+    sys.exit(f'wt done: nested repository in {common}/modules')
+PY
 '''
 
 [aliases.done-prune]
