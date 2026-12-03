@@ -107,6 +107,16 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
 		fi
 	done
 
+	# A local fork assembly may not have a remote ref yet. Its generator stamps
+	# explicit provenance; only changes above the nearest stamped first-parent
+	# ancestor belong to the new topic, not the assembly's generated outputs.
+	assembly_base="$(git log --first-parent \
+		--format='%H %(trailers:key=Fork-Assembly-Base,valueonly,separator=%x20)' \
+		"${local_sha}" 2>/dev/null | awk '$2 == "true" { print $1; exit }' || true)"
+	if [[ -n "${assembly_base}" ]]; then
+		echo "${assembly_base}" >>"${bases}"
+	fi
+
 	if [[ ! -s "${bases}" ]]; then
 		# No base resolved: the push cannot be bounded, so judge everything.
 		unmeasured=1
