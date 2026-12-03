@@ -59,7 +59,10 @@ case "$script_path" in
 */*) ;;
 *) script_path="$(command -v "$script_path" 2>/dev/null || printf '%s' "$script_path")" ;;
 esac
-CHECKOUT_ROOT="$(cd "$(dirname "$script_path")/.." && pwd -P)"
+# -P resolves the installed bin/ directory symlink; a plain `cd bin/..` cancels
+# the `..` logically and lands in ~/.local/share/dev-profile instead.
+script_dir="$(cd -P "$(dirname "$script_path")" && pwd -P)"
+CHECKOUT_ROOT="$(dirname "$script_dir")"
 if [ ! -d "$CHECKOUT_ROOT/bin" ] || [ ! -d "$CHECKOUT_ROOT/tests" ]; then
 	echo "${0##*/}: cannot find the dev-profile checkout at $CHECKOUT_ROOT" >&2
 	exit 2
