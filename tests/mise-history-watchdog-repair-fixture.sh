@@ -80,6 +80,13 @@ printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\\n" "$*" >>"$SPAWN_CALLS"' 'exec
 # A real binary that exits at once: a bash stub's interpreter startup can outlast
 # the startup grace, which would turn this immediate failure into a slow one.
 cp /usr/bin/false "$work/bin/capability-fail"
+# Records the working directory a spawned worker inherits, then lives past the
+# startup grace like a real run.
+cat >"$work/bin/capability-cwd" <<'EOF'
+#!/usr/bin/env bash
+pwd >>"$SPAWN_CWD_CALLS"
+exec sleep 30
+EOF
 cat >"$work/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SYSTEMCTL_CALLS"
@@ -120,6 +127,7 @@ export MISE_SAVE_CALLS="$work/mise-save-calls"
 export MISE_SYNC_CALLS="$work/mise-sync-calls"
 export SYSTEMCTL_CALLS="$work/systemctl-calls"
 export SYSTEMD_RUN_CALLS="$work/systemd-run-calls"
+export SPAWN_CWD_CALLS="$work/spawn-cwd-calls"
 # The sections below run as a Mac; the Linux section switches the OS itself.
 export MISE_HISTORY_WATCHDOG_OS=Darwin
 # The watchdog resets PATH to the machine's own; this keeps the stubs in front of it.
@@ -132,6 +140,7 @@ reset() {
 	rm -rf "$work/state"
 	mkdir -p "$work/state"
 	: >"$SPAWN_CALLS"
+	: >"$SPAWN_CWD_CALLS"
 	: >"$NOTIFY_CALLS"
 	: >"$MISE_SYNC_CALLS"
 	: >"$log"
@@ -287,6 +296,17 @@ bash "$repair" --class apply-failed --detail 'x' --dry-run >"$work/apply-plan" |
 grep -q '^title=Reconcile mise dot apply failure$' "$work/apply-plan" || fail "the apply-failed dry run did not print the plan: $(cat "$work/apply-plan")"
 if compgen -G "$work/state/repair-*" >/dev/null; then fail 'the dry run wrote state'; fi
 [ "$(spawns)" = 1 ] || fail 'the dry run spawned a run'
+
+# --- the spawned worker starts in this checkout, whatever cwd the tick had ---
+# The LaunchAgent declares no WorkingDirectory, so a real tick runs the repair
+# script from /. A worker that inherits / fails the search guard, resolves
+# relative paths against the system root, and cannot match an atask claim.
+reset
+export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-cwd"
+( cd / && bash "$repair" --class apply-failed --detail x ) >/dev/null || fail 'the repair run from / failed'
+checkout_root="$(cd "$root" && pwd -P)"
+[ "$(cat "$SPAWN_CWD_CALLS" 2>/dev/null)" = "$checkout_root" ] || fail "the worker started outside the checkout: '$(cat "$SPAWN_CWD_CALLS" 2>/dev/null)' != '$checkout_root'"
+export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-ok"
 if bash "$repair" --class nonsense --detail x >/dev/null 2>&1; then
 	fail 'an unknown failure class was accepted'
 fi
@@ -344,6 +364,11 @@ grep -q "StandardOutput=append:$linux_spawn_log" "$SYSTEMD_RUN_CALLS" || fail "t
 grep -q -- '--auto-approve --model @task.* -p Automatic mise dot fallback (publishing-blocked) for atask objective at-[a-z0-9]* (' "$SYSTEMD_RUN_CALLS" || fail "the Linux run is not direct omp -p: $(cat "$SYSTEMD_RUN_CALLS")"
 grep -q 'publishing-blocked: spawned at-' "$linux_log" || fail "the Linux spawn was not logged under the state dir: $(cat "$linux_log" 2>&1)"
 [ "$(notifications)" = 0 ] || fail 'the user was notified before any worker could try on Linux'
+
+# The Linux worker starts in the checkout too, not in the tick's cwd.
+: >"$SYSTEMD_RUN_CALLS"
+( cd / && bash "$repair" --class apply-failed --detail x ) >/dev/null || fail 'the Linux repair run from / failed'
+grep -q -- "--working-directory=$root" "$SYSTEMD_RUN_CALLS" || fail "the Linux worker is not started in the checkout: $(cat "$SYSTEMD_RUN_CALLS")"
 
 # A frozen watcher is restarted through systemctl, not launchctl.
 printf '%s\n' '✓ 100 entries up to date (`--verbose` lists them all)' '  watcher health (updated 900s ago): last capture 2026-11-04 18:00' >"$MISE_STATUS"
