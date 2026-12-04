@@ -80,6 +80,7 @@ printf '%s\n' '#!/usr/bin/env bash' '[ "$1" != list ] || printf "12345\\t0\\tdev
 printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"$work/bin/pgrep"
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' >"$work/bin/heal-ok"
 printf '%s\n' '#!/usr/bin/env bash' 'echo "heal: multi-line entry needs a hand edit: ~/.config/x.toml" >&2' 'exit 1' >"$work/bin/heal-fail"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"$work/bin/heal-empty"
 printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\\n" "$*" >>"$SPAWN_CALLS"' 'exec sleep 30' >"$work/bin/capability-ok"
 # A real binary that exits at once: a bash stub's interpreter startup can outlast
 # the startup grace, which would turn this immediate failure into a slow one.
@@ -218,7 +219,7 @@ done
 reset
 healthy
 printf 'attempts=1\n' >"$work/state/repair-heal-failed"
-MISE_HISTORY_WATCHDOG_HEAL="$work/bin/capability-fail" tick 'heal failed without error text'
+MISE_HISTORY_WATCHDOG_HEAL="$work/bin/heal-empty" tick 'heal failed without error text'
 [ "$(spawns)" = 0 ] || fail 'a blank heal error spawned a repair run'
 [ "$(notifications)" = 0 ] || fail 'a blank heal error notified the user with a usage error'
 [ -f "$work/state/repair-heal-failed" ] || fail 'a blank heal error cleared the repair ledger'
