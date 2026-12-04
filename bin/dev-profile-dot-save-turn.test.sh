@@ -34,6 +34,8 @@ profile() {
 	origin_config "$root" "$root/origin.git"
 	export HOME="$root/home" MISE_CONFIG_DIR="$root/config/mise" MISE_STATE_DIR="$root/state-a" \
 		MISE_DATA_DIR="$root/data" MISE_CACHE_DIR="$root/cache" MISE_QUIET=1
+	# Do not inherit CI's deployment profile as this scratch machine's global config.
+	export MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_DIR/config.toml"
 	printf 'a1\n' >"$HOME/.dot-a"
 	printf 'b1\n' >"$HOME/.dot-b"
 	mise dot track "$HOME/.dot-a" "$HOME/.dot-b" >/dev/null 2>&1 || fail "tracking the fixture"
@@ -93,8 +95,7 @@ scenario_conflict() {
 
 scenario_unreachable() {
 	profile unreachable
-	printf '[history.origin]\nurl = "%s"\nbranch = "history"\n' "$P/missing.git" \
-		>"$P/config/mise/config.local.toml"
+	origin_config "$P" "$P/missing.git"
 	printf 'a2-turn-wrote\n' >"$HOME/.dot-a"
 
 	out=$("$save_turn" ZYS-13353 "$HOME/.dot-a" 2>&1)
