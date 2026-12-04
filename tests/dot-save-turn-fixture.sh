@@ -16,7 +16,11 @@ trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" MISE_CONFIG_DIR="$T/config/mise" MISE_STATE_DIR="$T/state" \
 	MISE_DATA_DIR="$T/data" MISE_CACHE_DIR="$T/cache" MISE_QUIET=1
 mkdir -p "$HOME" "$MISE_CONFIG_DIR" "$MISE_STATE_DIR"
-printf '[dotfiles]\n' >"$MISE_CONFIG_DIR/config.toml"
+# CI selects the deployment profile globally; this fixture owns its global config.
+export MISE_GLOBAL_CONFIG_FILE="$MISE_CONFIG_DIR/config.toml"
+git init -q --bare "$T/origin.git"
+printf '[dotfiles]\n\n[history.origin]\nurl = "%s"\nbranch = "history"\n\n[settings]\nhistory.sync = "sync"\n' \
+	"$T/origin.git" >"$MISE_CONFIG_DIR/config.toml"
 
 fail() {
 	printf 'FAIL: %s\n' "$1" >&2

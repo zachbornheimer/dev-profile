@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Save a turn's checkpoint with provenance, then report what it really captured.
+# Save a turn's checkpoint, publish it, then report what it really captured.
 #
 # `mise dot save` records a snapshot of every tracked `autosave = true` path,
 # whatever the caller names: the `[PATH]…` argument only force-includes
@@ -13,13 +13,19 @@
 # reported, never refused — the watcher would capture the same content seconds
 # later, and a refusal would only deadlock a busy machine.
 #
+# The save is only half the job. `mise dot sync` pushes saved checkpoints, but it
+# keeps fetched changes for `mise dot pull` and skips the push while any are
+# pending. Nothing drains them on a box without the history watcher, so this
+# wrapper pulls and syncs until the published sha is in its own output: at most
+# three rounds, with two-minute lock waits. A conflict or an unreachable origin
+# prints mise's own refusal and exits non-zero; nothing is auto-resolved.
+#
 # Usage: dev-profile-dot-save-turn <ticket> <path>... [--description TEXT]
-# Exit: 0 only when the saved checkpoint and its complete change set were
-# verified. A failed read after save is non-zero: the checkpoint may exist, but
-# nothing is printed as captured.
-set -uo pipefail
+# Exit: 0 only when the saved checkpoint is published and its complete change
+# set was verified. A failed read after save is non-zero: the checkpoint may
+# exist, but nothing is printed as captured, and nothing is published.
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; }
 
 ticket=""
 description=""
@@ -121,5 +127,64 @@ for p in "${authored[@]}"; do printf '  %s\n' "$p"; done
 printf 'captured-not-authored:\n'
 if [ ${#swept[@]} -eq 0 ]; then printf '  (none)\n'; fi
 for p in "${swept[@]}"; do printf '  %s\n' "$p"; done
+
+# Publish the checkpoint. `mise dot sync` fetches and pushes, but while a fetched
+# change is unapplied it records it for `mise dot pull` and skips the push;
+# nothing applies them without the history watcher. Apply, then publish, and
+# repeat only while mise still names pending incoming changes.
+publish_timeout=300
+# `--wait` is the lock wait. An older mise (the CI release) has no such flag,
+# so pass it only when this mise advertises it; the default lock wait applies
+# otherwise.
+lock_wait=""
+if MISE_QUIET=1 mise dot sync --help 2>&1 | grep -q -- '--wait'; then lock_wait="--wait 2m"; fi
+publish_mise() {
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$publish_timeout" mise "$@"
+	else
+		mise "$@"
+	fi
+}
+# A conflict is the one refusal this wrapper never works around: report every
+# path mise holds and stop.
+conflict_refusal() {
+	publish_mise dot conflicts >&2 2>&1 || true
+	printf 'dev-profile-dot-save-turn: conflict; nothing was published and nothing was resolved\n' >&2
+	exit 1
+}
+published=""
+for _round in 1 2 3; do
+	pull_out=$(MISE_QUIET=0 MISE_SILENT=0 MISE_LOG_LEVEL=info publish_mise dot pull $lock_wait 2>&1)
+	pull_rc=$?
+	if [ "$pull_rc" -ne 0 ]; then
+		printf '%s\n' "$pull_out" >&2
+		printf '%s\n' "$pull_out" | grep -q 'conflict' && conflict_refusal
+		if [ "$pull_rc" -eq 124 ]; then why="timed out"; else why="was refused"; fi
+		printf 'dev-profile-dot-save-turn: pull %s; checkpoint %s is not published\n' "$why" "$id" >&2
+		exit 1
+	fi
+	sync_out=$(MISE_QUIET=0 MISE_SILENT=0 MISE_LOG_LEVEL=info publish_mise dot sync $lock_wait 2>&1)
+	sync_rc=$?
+	if [ "$sync_rc" -ne 0 ]; then
+		printf '%s\n' "$sync_out" >&2
+		printf '%s\n' "$sync_out" | grep -q 'conflict' && conflict_refusal
+		if [ "$sync_rc" -eq 124 ]; then why="timed out"; else why="was refused"; fi
+		printf 'dev-profile-dot-save-turn: publish %s; checkpoint %s is not published\n' "$why" "$id" >&2
+		exit 1
+	fi
+	published=$(printf '%s\n' "$sync_out" | sed -nE 's/^.*history: published ([0-9a-f]{7,40}).*$/\1/p' | tail -n 1)
+	[ -n "$published" ] && break
+	printf '%s\n' "$sync_out" | grep -q 'conflict' && conflict_refusal
+	if ! printf '%s\n' "$sync_out" | grep -q 'incoming change(s) pending'; then
+		printf '%s\n' "$sync_out" >&2
+		printf 'dev-profile-dot-save-turn: sync neither published nor named pending incoming changes; checkpoint %s is not published\n' "$id" >&2
+		exit 1
+	fi
+done
+if [ -z "$published" ]; then
+	printf 'dev-profile-dot-save-turn: three pull-and-sync rounds did not publish checkpoint %s\n' "$id" >&2
+	exit 1
+fi
+printf 'published %s\n' "$published"
 
 exit 0
