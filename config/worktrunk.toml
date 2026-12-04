@@ -578,7 +578,7 @@ const previous = project["pre-remove"];
 project["pre-remove"] = [...(previous === undefined ? [] : Array.isArray(previous) ? previous : [previous]), {"preservation-final": "wt done-check-removal"}];
 fs.writeFileSync(process.argv[2], Bun.TOML.stringify(project));
 ' "$DONE_STATE/remove-config" "$overlay"
-WORKTRUNK_PROJECT_CONFIG_PATH="$overlay" wt remove --foreground --no-delete-branch "$PWD"
+WORKTRUNK_PROJECT_CONFIG_PATH="$overlay" wt -y remove --foreground --no-delete-branch "$PWD"
 '''
 
 [aliases.done-check-removal]
