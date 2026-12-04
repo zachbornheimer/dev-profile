@@ -85,7 +85,7 @@ mtime_of() { date -r "$1" +%s 2>/dev/null || date +%s; }
 HEAL="${MISE_HISTORY_WATCHDOG_HEAL:-$(dirname "$0")/dev-profile-mise-dot-encryption-heal}"
 REPAIR="${MISE_HISTORY_WATCHDOG_REPAIR:-$(dirname "$0")/dev-profile-mise-history-repair}"
 NOTIFY="${MISE_HISTORY_WATCHDOG_NOTIFY:-}"
-# Clear repair state only when every check completed without a failure.
+# Apply timeouts and blank escalation details must not reset repair state.
 escalated=0
 check_incomplete=0
 
@@ -393,8 +393,8 @@ if [ "$stamp_age" -ge "$MANUAL_SAVE_EVERY_S" ]; then
 	[ "$manual_ok" = 1 ] && touch "$MANUAL_SAVE_STAMP"
 fi
 
-# Only a completed, healthy tick clears the attempt ledger. An incomplete check
-# must preserve an in-flight worker and its attempt budget for the next tick.
+# Keep the ledger when apply was inconclusive or an escalation lacked detail.
+# Otherwise an active worker could lose its cooldown and attempt budget.
 if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
 	"$REPAIR" --clear >/dev/null 2>&1 || true
 fi
