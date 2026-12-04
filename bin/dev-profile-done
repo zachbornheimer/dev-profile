@@ -5,8 +5,11 @@ set -uo pipefail
 # tools/vps/vps-idle-reaper.sh, and tests/done-support.sh. `wt done` owns the
 # lifecycle (config/worktrunk.toml), so this delegates to it rather than keeping a
 # second implementation that can drift.
+#
+# Unattended by contract: the exit gate, idle reaper and tests cannot answer an
+# approval prompt, so skip worktrunk's project-command approval gate.
 if ! command -v wt >/dev/null 2>&1; then
 	echo "dev-profile-done: wt not found on PATH" >&2
 	exit 127
 fi
-exec wt done "$@"
+exec wt --yes done "$@"
