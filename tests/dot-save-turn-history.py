@@ -24,10 +24,15 @@ class CheckpointHistory(unittest.TestCase):
         mise = self.bin / "mise"
         mise.write_text("""#!/usr/bin/env python3
 import os, sys
-if sys.argv[1:3] != ["dot", "save"]:
-    sys.exit("history enumeration is forbidden in the bounded wrapper")
-print(os.environ.get("RECEIPT", "mise history: saved checkpoint 10001: agent: ZYS-11254"))
-sys.exit(int(os.environ.get("SAVE_EXIT", "0")))
+if sys.argv[1:3] == ["dot", "save"]:
+    print(os.environ.get("RECEIPT", "mise history: saved checkpoint 10001: agent: ZYS-11254"))
+    sys.exit(int(os.environ.get("SAVE_EXIT", "0")))
+if sys.argv[1:3] == ["dot", "pull"]:
+    sys.exit(0)
+if sys.argv[1:3] == ["dot", "sync"]:
+    print("history: published aaaaaaa")
+    sys.exit(0)
+sys.exit("history enumeration is forbidden in the bounded wrapper")
 """)
         mise.chmod(0o755)
         self.uuid = "a" * 40
