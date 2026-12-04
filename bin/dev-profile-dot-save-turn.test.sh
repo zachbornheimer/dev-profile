@@ -12,7 +12,10 @@
 #      `published <sha>`, and leaves nothing skipped;
 #   2. a change to the same path on both sides is a conflict: the helper exits
 #      non-zero, names the path, and resolves nothing;
-#   3. an origin that is not there exits non-zero and prints no published sha.
+#   3. an origin that is not there exits non-zero and prints no published sha;
+#   4. a pull between the edit and the save snapshots the edit in a `before
+#      apply` checkpoint first: the helper then names that checkpoint
+#      (`captured-previously <sha>`), and a path it holds nowhere reads `(none)`.
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -105,7 +108,41 @@ scenario_unreachable() {
 	if printf '%s' "$out" | grep -qE '^published '; then fail "an unreachable origin must not publish: $out"; fi
 }
 
+scenario_captured_previously() {
+	profile captured
+	other_machine_publishes "$HOME/.dot-b" "b5-other-machine" "b1"
+	# Fetch the incoming change into this machine's queue first: `pull` only
+	# writes what a previous `sync` fetched, and the watcher is not running.
+	mise dot sync >/dev/null 2>&1 || fail "fetching the incoming change"
+	printf 'a5-turn-wrote\n' >"$HOME/.dot-a"
+
+	# The pull snapshots the working tree before applying the incoming change, so
+	# the turn's edit lands in a `before apply` checkpoint and this save is empty
+	# for it. Its own snapshot moves the history it planned against, so a first
+	# pull can refuse with `retry pull`; the retry writes the fetched change.
+	mise dot pull >/dev/null 2>&1 || mise dot pull >/dev/null 2>&1 || fail "the pull before the save"
+	out=$("$save_turn" ZYS-13367 "$HOME/.dot-a" 2>&1)
+	code=$?
+	printf '%s\n' "$out"
+	[ "$code" -eq 0 ] || fail "the helper must exit 0 when a pull captured the path (exit $code): $out"
+	printf '%s' "$out" | grep -qE '^  ~/\.dot-a  captured-previously [0-9a-f]{7}' ||
+		fail "the path captured by the pull is not named with its checkpoint: $out"
+	sha=$(printf '%s\n' "$out" | sed -nE 's/^  ~\/\.dot-a  captured-previously ([0-9a-f]{7,40}).*$/\1/p' | head -1)
+	git -C "$P/state-a/history/repo.git" cat-file -e "$sha^{commit}" 2>/dev/null ||
+		fail "the reported checkpoint is not a commit: $sha"
+	git -C "$P/state-a/history/repo.git" show "$sha:home/.dot-a" 2>/dev/null | grep -q 'a5-turn-wrote' ||
+		fail "the reported checkpoint does not hold the turn's content: $sha"
+
+	# A path neither this save nor a before-apply checkpoint holds reads `(none)`
+	# and does not fail the turn.
+	out=$("$save_turn" ZYS-13367 "$HOME/.dot-b" 2>&1)
+	code=$?
+	[ "$code" -eq 0 ] || fail "an uncaptured named path must not fail the turn (exit $code): $out"
+	printf '%s' "$out" | grep -qE '^  ~/\.dot-b  \(none\)' || fail "an uncaptured path must read (none): $out"
+}
+
 (scenario_publish) || exit 1
 (scenario_conflict) || exit 1
 (scenario_unreachable) || exit 1
+(scenario_captured_previously) || exit 1
 printf 'ok: one call applies incoming changes and publishes; conflicts and a missing origin stop\n'
