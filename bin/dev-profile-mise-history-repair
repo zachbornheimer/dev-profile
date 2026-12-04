@@ -40,6 +40,7 @@
 # Prints one verdict line and decides the watchdog's next move by its exit code:
 #   spawned <task-id>     an omp worker run was started for the objective
 #   running <task-id>     an attempt is in flight, or inside its cooldown
+#   running <pid>         a worker process is alive (never a second one)
 #   exhausted <task-id>   every attempt spent, or the run named a decision; this is
 #                         a person's call
 #   alerted <task-id>     a person was already told about this incident
@@ -80,6 +81,10 @@ if [ -z "${ATASK_DB:-}${ATASK_DB_URL:-}" ] && [ -r "$AGENT_ENV" ] && [ ! -L "$AG
 fi
 
 ATASK="${MISE_HISTORY_REPAIR_ATASK:-atask}"
+# `pgrep` is a builtin in the shell the harness runs scripts under, ahead of
+# PATH, so a test that stubs it on PATH would still read the real process table;
+# the seam keeps the fixture able to control it, and the default is the real one.
+PGREP="${MISE_HISTORY_REPAIR_PGREP:-pgrep}"
 SPAWN="${MISE_HISTORY_REPAIR_SPAWN:-$(command -v omp 2>/dev/null || printf '%s' "$HOME/.local/bin/omp")}"
 PROJECT="${MISE_HISTORY_REPAIR_PROJECT:-dev-profile}"
 STATE_DIR="${MISE_HISTORY_REPAIR_STATE:-$HOME/.local/state/mise-history-watchdog}"
@@ -295,6 +300,17 @@ if [ "$alerted" = 1 ]; then
 	printf 'alerted %s\n' "${task:-unknown}"
 	exit 0
 fi
+# A live worker is in flight whatever the board says: a run that submitted
+# `atask verify complete` holds no claim while its verification, and the attempt
+# behind it, are still alive. A second run spawned then contends for the same
+# history lock and cannot even claim the objective. Ask the process table, not
+# the board, and stay quiet like any other in-flight attempt.
+live_pids="$("$PGREP" -f 'Automatic mise dot fallback' 2>/dev/null || true)"
+if [ -n "$live_pids" ]; then
+	printf 'running %s (live worker)\n' "$(head -1 <<<"$live_pids")"
+	exit 0
+fi
+
 # What the objective says about the last attempt: `atask show --json` is one
 # envelope, and a run that cannot repair the failure releases the claim and
 # records the step it could not take.
@@ -334,7 +350,12 @@ if [ "$attempts" -gt 0 ] && [ -n "$task" ]; then
 			exit 1
 		fi
 		case "$objective" in
-		claimed | working | running)
+		# No attempt is in flight: the objective was just filed, a worker released
+		# it, or it reached a terminal state. Anything else, `verifying` included,
+		# keeps the worker slot taken until the lost-claim bound below: a
+		# verification run holds no claim while it is still alive.
+		ready | draft | released | complete | completed | canceled | cancelled | failed | archived | blocked) ;;
+		*)
 			if [ $((now - last_spawn)) -lt 7200 ]; then
 				printf 'running %s (%s for %ss)\n' "$task" "$objective" "$((now - last_spawn))"
 				exit 0
@@ -373,7 +394,7 @@ fi
 	printf '  detail: %s\n' "$DETAIL"
 } >>"$SPAWN_LOG"
 
-prompt="Automatic mise dot fallback ($CLASS) for atask objective $task ($TITLE). Observed failure: $DETAIL. Claim the objective with \`atask claim $task\`, read \`atask context $task\`, and reconcile the problem by hand. Before changing any conflicted or failing path, rescue copies of both sides under ~/.local/state/mise-history-watchdog/rescued/\$(date +%Y%m%d-%H%M%S)/ (.local and .remote for sync conflicts; live target and declared source for apply failures). Reconcile differences by hand so both sides' intent is preserved (union of additive edits; newer checkpoint wins on the same key/line; never run --take-remote-all, --keep-local-all, or mise dot apply --force blindly). Then run \`mise dot save\`, \`mise dot pull --keep-local <path>\` (or \`--take-remote <path>\` when strictly superseded), \`mise dot sync\`, and \`mise dot apply --yes\` as needed. Record what you rescued and reconciled with \`atask log --learned ...\`, verify with \`atask verify complete\`, and if any repo worktree changed, land it with \`wt merge -y main\`. If a genuine human decision (such as a secret-scan refusal) blocks completion, record the exact options with \`atask log --next ...\` and release the claim with \`atask claim release --note ...\`."
+prompt="Automatic mise dot fallback ($CLASS) for atask objective $task ($TITLE). Your pid is $$-child; never signal another omp worker or your own session; if another worker is running, log it and stop. Observed failure: $DETAIL. Claim the objective with \`atask claim $task\`, read \`atask context $task\`, and reconcile the problem by hand. Before changing any conflicted or failing path, rescue copies of both sides under ~/.local/state/mise-history-watchdog/rescued/\$(date +%Y%m%d-%H%M%S)/ (.local and .remote for sync conflicts; live target and declared source for apply failures). Reconcile differences by hand so both sides' intent is preserved (union of additive edits; newer checkpoint wins on the same key/line; never run --take-remote-all, --keep-local-all, or mise dot apply --force blindly). Then run \`mise dot save\`, \`mise dot pull --keep-local <path>\` (or \`--take-remote <path>\` when strictly superseded), \`mise dot sync\`, and \`mise dot apply --yes\` as needed. Record what you rescued and reconciled with \`atask log --learned ...\`, verify with \`atask verify complete\`, and if any repo worktree changed, land it with \`wt merge -y main\`. If a genuine human decision (such as a secret-scan refusal) blocks completion, record the exact options with \`atask log --next ...\` and release the claim with \`atask claim release --note ...\`."
 
 omp_args=(--auto-approve --model @task)
 if [ -r "$WORKER_CONFIG" ]; then

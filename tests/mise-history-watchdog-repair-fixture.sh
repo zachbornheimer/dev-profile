@@ -23,6 +23,7 @@ fail() {
 real_home="$HOME"
 atask_bin="$(command -v atask)" || fail 'atask is not on PATH; the profile pins it, so run mise install'
 python3_bin="$(command -v python3)" || fail 'python3 is not on PATH'
+pgrep_bin="$(type -P pgrep)" || fail 'pgrep is not on PATH'
 python_dir="$(dirname "$python3_bin")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -116,6 +117,9 @@ export MISE_HISTORY_WATCHDOG_HEAL="$work/bin/heal-ok"
 export MISE_HISTORY_WATCHDOG_REPAIR="$repair"
 export MISE_HISTORY_WATCHDOG_NOTIFY="$work/bin/notify"
 export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-ok"
+# pgrep is a builtin in the shell the harness uses, so a PATH stub cannot replace
+# it; the repair script takes the command from here instead.
+export MISE_HISTORY_REPAIR_PGREP="$work/bin/pgrep"
 export MISE_HISTORY_REPAIR_ATASK="$atask"
 export MISE_HISTORY_REPAIR_PROJECT=probe
 export MISE_HISTORY_REPAIR_STATE="$work/state"
@@ -246,6 +250,49 @@ grep -q 'blocked' "$log" || fail "the blocked escalation was not logged: $(cat "
 export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-ok"
 tick 'unstartable run, second tick'
 [ "$(notifications)" = 1 ] || fail 'the user was notified twice for one incident'
+
+# --- a verifying objective is in flight, not a spent attempt -----------------
+# `atask verify complete` leaves `status: verifying` with no claim while the run
+# that submitted it is still alive. Matching only a held claim spawned a second
+# worker inside its cooldown; the stub answers what that run's record says.
+reset
+cat >"$work/bin/atask-verifying" <<'EOF'
+#!/usr/bin/env bash
+case "$1" in
+show) printf '%s\n' '{"ok":true,"result":{"status":"verifying","handoff":{"latest_next":""}}}' ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$work/bin/atask-verifying"
+printf 'task=at-verifying\nattempts=1\nlast_spawn=%s\n' "$(( $(date +%s) - 3000 ))" >"$work/state/repair-publishing-blocked"
+verdict="$(MISE_HISTORY_REPAIR_ATASK="$work/bin/atask-verifying" bash "$repair" --class publishing-blocked --detail x)" ||
+	fail 'a verifying objective made the repair script exit non-zero'
+grep -q '^running at-verifying (verifying for ' <<<"$verdict" || fail "a verifying objective was not reported in flight: $verdict"
+[ "$(spawns)" = 0 ] || fail "a verifying objective spawned a second worker: $(cat "$SPAWN_CALLS")"
+
+# --- a live worker process blocks the spawn even if the board looks retryable -
+# The harness's bash keeps its own job table, so the pid it prints is not the one
+# the kernel has; ask the real pgrep, scoped to this fixture's marker, and let the
+# process carrying the worker prompt answer for itself.
+reset
+export FIXTURE_REAL_PGREP="$pgrep_bin"
+export FIXTURE_WORKER_MARKER="zys13212-fixture-$RANDOM$RANDOM"
+( exec -a "omp --auto-approve -p Automatic mise dot fallback $FIXTURE_WORKER_MARKER" sleep 60 ) &
+live_worker=$!
+cat >"$work/bin/pgrep" <<'EOF'
+#!/usr/bin/env bash
+exec "$FIXTURE_REAL_PGREP" -f "Automatic mise dot fallback ${FIXTURE_WORKER_MARKER:-fixture-absent}"
+EOF
+chmod +x "$work/bin/pgrep"
+printf 'task=at-live\nattempts=1\nlast_spawn=0\n' >"$work/state/repair-publishing-blocked"
+verdict="$(bash "$repair" --class publishing-blocked --detail x)" ||
+	fail 'a live worker made the repair script exit non-zero'
+grep -qE '^running [0-9]+ \(live worker\)$' <<<"$verdict" || fail "a live worker was not reported: $verdict"
+[ "$(spawns)" = 0 ] || fail "a live worker did not block the spawn: $(cat "$SPAWN_CALLS")"
+kill "$live_worker" 2>/dev/null || true
+wait "$live_worker" 2>/dev/null || true
+printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"$work/bin/pgrep"
+chmod +x "$work/bin/pgrep"
 
 # --- transient reconcile-again planning race heals via sync + pull -----------
 reset
