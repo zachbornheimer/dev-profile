@@ -180,10 +180,12 @@ filed_id() { sed -n 's/.*for atask objective \(at-[a-z0-9]*\) (.*/\1/p' "$SPAWN_
 # --- an incomplete apply check never starts a repair worker ------------------
 reset
 healthy
+printf 'attempts=1\nlast_spawn=123\n' >"$work/state/repair-apply-failed"
 MISE_HISTORY_WATCHDOG_READ_LIMIT_S=1 FAKE_APPLY_SLEEP_S=2 tick 'apply check timed out'
 [ "$(spawns)" = 0 ] || fail 'a timed-out apply check spawned a repair run'
 grep -q 'apply check timed out (history lock held?)' "$log" || fail 'the apply timeout was not logged'
 [ "$(notifications)" = 0 ] || fail 'a timed-out apply check notified the user'
+[ -f "$work/state/repair-apply-failed" ] || fail 'an incomplete apply check cleared the repair ledger'
 # A killed timeout may still have printed an error; neither status may escalate.
 for status in 124 137; do
 	reset
@@ -211,6 +213,20 @@ for detail in '' '  ' $'\t\r\n'; do
 	[ "$(spawns)" = 0 ] || fail 'blank repair detail spawned a worker'
 	if compgen -G "$work/state/repair-*" >/dev/null; then fail 'blank repair detail wrote an attempt ledger'; fi
 done
+
+# --- other blank failure classes retry without a usage-error notification ---
+reset
+healthy
+printf 'attempts=1\n' >"$work/state/repair-heal-failed"
+MISE_HISTORY_WATCHDOG_HEAL="$work/bin/capability-fail" tick 'heal failed without error text'
+[ "$(spawns)" = 0 ] || fail 'a blank heal error spawned a repair run'
+[ "$(notifications)" = 0 ] || fail 'a blank heal error notified the user with a usage error'
+[ -f "$work/state/repair-heal-failed" ] || fail 'a blank heal error cleared the repair ledger'
+reset
+printf '  ✗ last error:   \n' >"$MISE_STATUS"
+tick 'publishing failed without error text'
+[ "$(spawns)" = 0 ] || fail 'a blank publishing error spawned a repair run'
+[ "$(notifications)" = 0 ] || fail 'a blank publishing error notified the user with a usage error'
 
 # --- a stalled publish files one objective and spawns one direct omp run ------
 reset

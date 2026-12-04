@@ -85,8 +85,9 @@ mtime_of() { date -r "$1" +%s 2>/dev/null || date +%s; }
 HEAL="${MISE_HISTORY_WATCHDOG_HEAL:-$(dirname "$0")/dev-profile-mise-dot-encryption-heal}"
 REPAIR="${MISE_HISTORY_WATCHDOG_REPAIR:-$(dirname "$0")/dev-profile-mise-history-repair}"
 NOTIFY="${MISE_HISTORY_WATCHDOG_NOTIFY:-}"
-# Set by escalate; a tick that escalated nothing clears the repair ledger.
+# Clear repair state only when every check completed without a failure.
 escalated=0
+check_incomplete=0
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
 
@@ -164,6 +165,11 @@ restart_service() {
 # are spent. `running` and `alerted` are steady states and stay silent.
 escalate() {
 	local class="$1" detail="$2" verdict status=0 body reason
+	if [ -z "${detail//[[:space:]]/}" ]; then
+		check_incomplete=1
+		log "$class check failed without error text; retrying next tick"
+		return 0
+	fi
 	verdict="$("$REPAIR" --class "$class" --detail "$detail" 2>&1)" || status=$?
 	escalated=1
 	if [ "$status" -eq 0 ]; then
@@ -350,13 +356,17 @@ apply_status=0
 apply_out="$(mise_run "$READ_LIMIT_S" dot apply --dry-run 2>&1)" || apply_status=$?
 case "$apply_status" in
 0) ;;
-124 | 137) log "apply check timed out (history lock held?)" ;;
+124 | 137)
+	check_incomplete=1
+	log "apply check timed out (history lock held?)"
+	;;
 *)
 	apply_err="$(tr '\n\r' '  ' <<<"$apply_out")"
 	apply_err="${apply_err//\"/}"
 	if [ -n "${apply_err//[[:space:]]/}" ]; then
 		escalate apply-failed "$apply_err"
 	else
+		check_incomplete=1
 		log "apply check exited $apply_status without error text; retrying next tick"
 	fi
 	;;
@@ -383,8 +393,8 @@ if [ "$stamp_age" -ge "$MANUAL_SAVE_EVERY_S" ]; then
 	[ "$manual_ok" = 1 ] && touch "$MANUAL_SAVE_STAMP"
 fi
 
-# A tick that escalated nothing clears the attempt ledger, so a failure that
-# returns later starts a fresh budget instead of inheriting an exhausted one.
-if [ "$escalated" = 0 ]; then
+# Only a completed, healthy tick clears the attempt ledger. An incomplete check
+# must preserve an in-flight worker and its attempt budget for the next tick.
+if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
 	"$REPAIR" --clear >/dev/null 2>&1 || true
 fi
