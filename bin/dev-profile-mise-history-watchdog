@@ -339,6 +339,23 @@ fi
 if [ -z "$stall" ] && grep -q 'conflict(s)' <<<"$status"; then
 	stall="sync conflicts are blocking publishing; run mise dot conflicts"
 fi
+# The status text keeps one flattened line, so a push's real cause is often
+# gone before a worker reads it (2026-12-03: a stray mise settings WARN filled
+# the whole detail while the watcher republished two minutes later). One
+# bounded retry decides transient from real; when it fails its own output
+# becomes the detail, so a worker reads what the push actually said.
+if [ -n "$stall" ] && [ "$stall" != "sync conflicts are blocking publishing; run mise dot conflicts" ]; then
+	if retry_out="$(mise_run "$WRITE_LIMIT_S" dot sync 2>&1)"; then
+		status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
+		stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
+		if [ -z "$stall" ]; then
+			log "cleared publish stall with mise dot sync: $(tr '\n\r' '  ' <<<"$retry_out" | cut -c1-200)"
+		fi
+	else
+		retry_err="$(tr '\n\r' '  ' <<<"$retry_out" | cut -c1-400)"
+		[ -z "$retry_err" ] || stall="$retry_err"
+	fi
+fi
 if [ -n "$stall" ]; then
 	stall="${stall//\"/}"
 	escalate publishing-blocked "$stall"
