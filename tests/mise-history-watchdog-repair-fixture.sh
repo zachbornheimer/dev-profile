@@ -61,9 +61,12 @@ case "$*" in
 	fi
 	;;
 "dot apply --dry-run")
-	if [ -n "${FAKE_APPLY_ERR:-}" ]; then
+	if [ -n "${FAKE_APPLY_SLEEP_S:-}" ]; then
+		sleep "$FAKE_APPLY_SLEEP_S"
+	fi
+	if [ "${FAKE_APPLY_ERR+x}" = x ]; then
 		printf '%s\n' "$FAKE_APPLY_ERR" >&2
-		exit 1
+		exit "${FAKE_APPLY_STATUS:-1}"
 	fi
 	;;
 "dot paths") printf "%s\n" "~/.zshrc    track  default      1  ~/.config/mise/config.toml" "~/.gitconfig  track  manual-save  1  ~/.config/mise/config.toml" ;;
@@ -150,7 +153,7 @@ reset() {
 	: >"$log"
 	: >"$spawn_log"
 	rm -f "$MISE_CONFLICTS"
-	unset FAKE_APPLY_ERR FAKE_SYNC_FAIL FAKE_PULL_FAIL
+	unset FAKE_APPLY_ERR FAKE_APPLY_SLEEP_S FAKE_APPLY_STATUS FAKE_SYNC_FAIL FAKE_PULL_FAIL
 }
 
 stalled() {
@@ -173,6 +176,41 @@ tick() {
 spawns() { wc -l <"$SPAWN_CALLS" | tr -d ' '; }
 notifications() { wc -l <"$NOTIFY_CALLS" | tr -d ' '; }
 filed_id() { sed -n 's/.*for atask objective \(at-[a-z0-9]*\) (.*/\1/p' "$SPAWN_CALLS" | head -1; }
+
+# --- an incomplete apply check never starts a repair worker ------------------
+reset
+healthy
+MISE_HISTORY_WATCHDOG_READ_LIMIT_S=1 FAKE_APPLY_SLEEP_S=2 tick 'apply check timed out'
+[ "$(spawns)" = 0 ] || fail 'a timed-out apply check spawned a repair run'
+grep -q 'apply check timed out (history lock held?)' "$log" || fail 'the apply timeout was not logged'
+[ "$(notifications)" = 0 ] || fail 'a timed-out apply check notified the user'
+# A killed timeout may still have printed an error; neither status may escalate.
+for status in 124 137; do
+	reset
+	healthy
+	FAKE_APPLY_STATUS="$status" FAKE_APPLY_ERR='partial output before timeout' tick 'apply check killed'
+	[ "$(spawns)" = 0 ] || fail "apply check exit $status spawned a repair run"
+	grep -q 'apply check timed out (history lock held?)' "$log" || fail "apply check exit $status was not logged as a timeout"
+done
+
+# --- a completed failure needs real error text to justify a worker -----------
+for detail in '' $'\n' $' \t\r\n '; do
+	reset
+	healthy
+	FAKE_APPLY_ERR="$detail" tick 'apply failed without error text'
+	[ "$(spawns)" = 0 ] || fail 'an apply check without error text spawned a repair run'
+	[ "$(notifications)" = 0 ] || fail 'an apply check without error text notified the user'
+done
+
+# --- blank detail is a usage error, before filing or spawning ----------------
+for detail in '' '  ' $'\t\r\n'; do
+	reset
+	status=0
+	bash "$repair" --class apply-failed --detail "$detail" >"$work/blank-detail" 2>&1 || status=$?
+	[ "$status" = 2 ] || fail "blank repair detail exited $status instead of 2"
+	[ "$(spawns)" = 0 ] || fail 'blank repair detail spawned a worker'
+	if compgen -G "$work/state/repair-*" >/dev/null; then fail 'blank repair detail wrote an attempt ledger'; fi
+done
 
 # --- a stalled publish files one objective and spawns one direct omp run ------
 reset
@@ -350,7 +388,7 @@ if compgen -G "$work/state/repair-*" >/dev/null; then fail 'the dry run wrote st
 # relative paths against the system root, and cannot match an atask claim.
 reset
 export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-cwd"
-( cd / && bash "$repair" --class apply-failed --detail x ) >/dev/null || fail 'the repair run from / failed'
+(cd / && bash "$repair" --class apply-failed --detail x) >/dev/null || fail 'the repair run from / failed'
 checkout_root="$(cd "$root" && pwd -P)"
 [ "$(cat "$SPAWN_CWD_CALLS" 2>/dev/null)" = "$checkout_root" ] || fail "the worker started outside the checkout: '$(cat "$SPAWN_CWD_CALLS" 2>/dev/null)' != '$checkout_root'"
 export MISE_HISTORY_REPAIR_SPAWN="$work/bin/capability-ok"
@@ -414,7 +452,7 @@ grep -q 'publishing-blocked: spawned at-' "$linux_log" || fail "the Linux spawn 
 
 # The Linux worker starts in the checkout too, not in the tick's cwd.
 : >"$SYSTEMD_RUN_CALLS"
-( cd / && bash "$repair" --class apply-failed --detail x ) >/dev/null || fail 'the Linux repair run from / failed'
+(cd / && bash "$repair" --class apply-failed --detail x) >/dev/null || fail 'the Linux repair run from / failed'
 grep -q -- "--working-directory=$root" "$SYSTEMD_RUN_CALLS" || fail "the Linux worker is not started in the checkout: $(cat "$SYSTEMD_RUN_CALLS")"
 
 # A frozen watcher is restarted through systemctl, not launchctl.
