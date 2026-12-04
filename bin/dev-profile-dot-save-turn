@@ -120,9 +120,55 @@ while IFS= read -r path; do
 	if [ "$seen" -eq 1 ]; then authored+=("$path"); else swept+=("$path"); fi
 done < <(printf '%s' "$checkpoint" | jq -r '[(.changes.modified // [])[], (.changes.added // [])[], (.changes.removed // [])[]] | unique[]')
 
+# A pull between the edit and this save records a `before apply` checkpoint of
+# the working tree, so the turn's content is already captured and this save is
+# empty for the path. Name the checkpoint that holds it instead of implying the
+# work was not saved. The path must hold the same blob in this checkpoint's own
+# tree, so an older capture with different content is never claimed as current.
+history_repo="$state/history/repo.git"
+history_tree_path() {
+	local p=$1
+	case "$p" in
+	"~") p=$HOME ;;
+	"~/"*) p="$HOME/${p#\~/}" ;;
+	esac
+	if [ -n "${MISE_CONFIG_DIR:-}" ] && [ "$p" != "${MISE_CONFIG_DIR%/}" ] &&
+		[ "${p#"${MISE_CONFIG_DIR%/}"/}" != "$p" ]; then
+		printf 'config/%s' "${p#"${MISE_CONFIG_DIR%/}"/}"
+	elif [ "$p" = "$HOME" ]; then
+		printf 'home'
+	elif [ "${p#"$HOME"/}" != "$p" ]; then
+		printf 'home/%s' "${p#"$HOME"/}"
+	else
+		return 1
+	fi
+}
+captured_previously() {
+	local path=$1 tree blob sha previous_blob trigger
+	[ -d "$history_repo" ] || return 0
+	tree=$(history_tree_path "$path") || return 0
+	blob=$(git -C "$history_repo" rev-parse --verify -q "$uuid:$tree" 2>/dev/null) || return 0
+	sha=$(git -C "$history_repo" log -1 --format='%H' -- "$tree" 2>/dev/null) || return 0
+	[ -n "$sha" ] && [ "$sha" != "$uuid" ] || return 0
+	previous_blob=$(git -C "$history_repo" rev-parse --verify -q "$sha:$tree" 2>/dev/null) || return 0
+	[ "$blob" = "$previous_blob" ] || return 0
+	trigger=$(jq -r --arg c "$sha" '[.entries[] | select(.commit == $c or .uuid == $c)][0].trigger // empty' "$index/checkpoints.json" 2>/dev/null)
+	[ "$trigger" = "apply-before" ] || return 0
+	printf '%s' "${sha:0:9}"
+}
+
 printf 'authored:\n'
-if [ ${#authored[@]} -eq 0 ]; then printf '  (none: no named path changed since the last checkpoint)\n'; fi
-for p in "${authored[@]}"; do printf '  %s\n' "$p"; done
+for n in "${named_mise[@]}"; do
+	found=0
+	for p in "${authored[@]}"; do [ "$p" = "$n" ] && found=1 && break; done
+	if [ "$found" -eq 1 ]; then
+		printf '  %s\n' "$n"
+	elif capture=$(captured_previously "$n") && [ -n "$capture" ]; then
+		printf '  %s  captured-previously %s\n' "$n" "$capture"
+	else
+		printf '  %s  (none)\n' "$n"
+	fi
+done
 
 printf 'captured-not-authored:\n'
 if [ ${#swept[@]} -eq 0 ]; then printf '  (none)\n'; fi

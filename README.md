@@ -115,7 +115,9 @@ by mise and can still wait for its operation lock.
 
 The report includes modified, added, and removed paths. Named paths appear under
 `authored:`; all others appear under `captured-not-authored:`. Quote the latter
-verbatim. A missing receipt, unsupported cache format, truncated change set, or
+verbatim. A named path this save did not change but a `before apply` checkpoint
+already holds is named under `authored:` as `captured-previously <sha>`; a path
+no checkpoint holds reads `(none)`. A missing receipt, unsupported cache format, truncated change set, or
 mismatched record fails without printing a capture claim, even if save succeeded.
 There is no slow history fallback. `mise run test:dot-save-turn` covers 10,000
 unrelated metadata records, concurrent latest checkpoints, rejected provenance,
