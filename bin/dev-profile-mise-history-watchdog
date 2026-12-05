@@ -147,8 +147,8 @@ restart_service() {
 	case "$OS" in
 	Darwin)
 		[ "$reload_attempted" = 0 ] || return 0
-		if [ -z "$(service_pid)" ] && launchctl print "gui/$MY_UID/$SERVICE" 2>/dev/null |
-			grep -Eq 'last exit code = 78([^0-9]|$)'; then
+		if [ -z "$(service_pid)" ] &&
+			grep -Eq 'last exit code = 78([^0-9]|$)' <<<"$(launchctl print "gui/$MY_UID/$SERVICE" 2>/dev/null)"; then
 			reload_service "watcher has no pid, last exit code = 78"
 		else
 			launchctl kickstart -k "gui/$MY_UID/$SERVICE" 2>/dev/null || true
