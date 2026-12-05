@@ -88,8 +88,9 @@ NOTIFY="${MISE_HISTORY_WATCHDOG_NOTIFY:-}"
 # The duplicate-watcher sweep is the one step that kills processes; the fixture
 # must never let it see this machine's real watchers.
 PGREP_BIN="${MISE_HISTORY_WATCHDOG_PGREP:-pgrep}"
-# Set by escalate; a tick that escalated nothing clears the repair ledger.
+# Apply timeouts and blank escalation details must not reset repair state.
 escalated=0
+check_incomplete=0
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"; }
 
@@ -167,6 +168,11 @@ restart_service() {
 # are spent. `running` and `alerted` are steady states and stay silent.
 escalate() {
 	local class="$1" detail="$2" verdict status=0 body reason
+	if [ -z "${detail//[[:space:]]/}" ]; then
+		check_incomplete=1
+		log "$class check failed without error text; retrying next tick"
+		return 0
+	fi
 	verdict="$("$REPAIR" --class "$class" --detail "$detail" 2>&1)" || status=$?
 	escalated=1
 	if [ "$status" -eq 0 ]; then
@@ -364,12 +370,27 @@ fi
 # 7. `mise dot apply --dry-run` checks that every `[dotfiles]` entry (symlinks,
 # copies, templates, and edits) can apply cleanly without writing anything. A
 # non-zero exit (conflicting target type, missing source, or broken template)
-# escalates to an omp worker to reconcile the target and source by hand.
-if ! apply_out="$(mise_run "$READ_LIMIT_S" dot apply --dry-run 2>&1)"; then
+# escalates to an omp worker only when the check completed with real error text.
+# A timeout may be a held history lock; leave it for the next tick to retry.
+apply_status=0
+apply_out="$(mise_run "$READ_LIMIT_S" dot apply --dry-run 2>&1)" || apply_status=$?
+case "$apply_status" in
+0) ;;
+124 | 137)
+	check_incomplete=1
+	log "apply check timed out (history lock held?)"
+	;;
+*)
 	apply_err="$(tr '\n\r' '  ' <<<"$apply_out")"
 	apply_err="${apply_err//\"/}"
-	escalate apply-failed "${apply_err:-mise dot apply --dry-run exited non-zero}"
-fi
+	if [ -n "${apply_err//[[:space:]]/}" ]; then
+		escalate apply-failed "$apply_err"
+	else
+		check_incomplete=1
+		log "apply check exited $apply_status without error text; retrying next tick"
+	fi
+	;;
+esac
 
 # 8. Manual-save files (autosave = false, like ~/.gitconfig, which tools rewrite
 # constantly) never reach history on their own. Save each one once every 24
@@ -392,8 +413,8 @@ if [ "$stamp_age" -ge "$MANUAL_SAVE_EVERY_S" ]; then
 	[ "$manual_ok" = 1 ] && touch "$MANUAL_SAVE_STAMP"
 fi
 
-# A tick that escalated nothing clears the attempt ledger, so a failure that
-# returns later starts a fresh budget instead of inheriting an exhausted one.
-if [ "$escalated" = 0 ]; then
+# Keep the ledger when apply was inconclusive or an escalation lacked detail.
+# Otherwise an active worker could lose its cooldown and attempt budget.
+if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
 	"$REPAIR" --clear >/dev/null 2>&1 || true
 fi

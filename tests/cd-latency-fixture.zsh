@@ -7,7 +7,10 @@ root=${0:A:h:h}
 export MISE_DATA_DIR=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
 [[ -n ${CD_TEST_ROOT:-} ]] && root=$CD_TEST_ROOT
 work=$(mktemp -d)
-trap 'zpty -d prompttest 2>/dev/null || true; rm -rf "$work"' EXIT
+# The pty shell leads its own session. Its detached workers (superseded renders,
+# hooks reading the held FIFOs below) outlive `zpty -d`, so end the session too.
+pty_sid=
+trap 'zpty -d prompttest 2>/dev/null || true; [[ -z $pty_sid ]] || pkill -KILL -s $pty_sid 2>/dev/null || true; rm -rf "$work"' EXIT
 # Resolve through the real shell boundary before timing anything. A missing tool
 # is a setup failure, not evidence that a renderer blocked the prompt.
 if ! (
@@ -21,6 +24,8 @@ fi
 mkfifo "$work/render"
 export CD_TEST_ROOT=$root CD_TEST_WORK=$work
 zpty -b prompttest zsh -dfi
+typeset -a pty_list=(${(f)"$(zpty)"})
+pty_sid=${${pty_list[1]%%\)*}#\(}
 typeset buffer=''
 expect() {
 	local needle=$1 chunk=''
