@@ -43,6 +43,11 @@ if [[ -d $HOME/.agents/bin ]]; then
 fi
 
 # Remote compute arm: load Neon session/task URLs, 1Password service account, and AI keys when present.
+# Non-interactive shells (launchd jobs, hooks, atask check sandboxes) never source
+# the interactive zsh env files, and the atask sandbox denies ~/.config/op, so a
+# bare `op` there reports "No accounts configured for use with 1Password CLI."
+# The staged runtime token is a local file read; interactive shells validate and
+# heal it in 06-env.defer.zsh.
 if [[ -r $HOME/.config/agent-state/env ]]; then
   set -a
   source "$HOME/.config/agent-state/env"
@@ -50,7 +55,17 @@ if [[ -r $HOME/.config/agent-state/env ]]; then
   if [[ -z ${OP_SERVICE_ACCOUNT_TOKEN:-} && -r $HOME/.config/dev-env/secrets/op-service-account-token ]]; then
     export OP_SERVICE_ACCOUNT_TOKEN="$(<$HOME/.config/dev-env/secrets/op-service-account-token)"
   fi
-  export OP_BIOMETRIC_UNLOCK_ENABLED=false
+  # OP_BIOMETRIC_UNLOCK_ENABLED=false disables 1Password Desktop CLI delegation
+  # on macOS, so Darwin unsets it; the staged service token covers the shells
+  # that cannot reach the Keychain or the app.
+  if [[ $OSTYPE == darwin* ]]; then
+    unset OP_BIOMETRIC_UNLOCK_ENABLED
+    if [[ -z ${OP_SERVICE_ACCOUNT_TOKEN:-} && -r $HOME/.config/dev-env/runtime/op-service-account-token ]]; then
+      export OP_SERVICE_ACCOUNT_TOKEN="$(<$HOME/.config/dev-env/runtime/op-service-account-token)"
+    fi
+  else
+    export OP_BIOMETRIC_UNLOCK_ENABLED=false
+  fi
   if [[ -r $HOME/.cache/ai/keys.env ]]; then
     set -a
     source "$HOME/.cache/ai/keys.env"
