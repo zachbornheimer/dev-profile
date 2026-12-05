@@ -59,6 +59,6 @@ done <<<"${declared}"
 # 4. [settings] from the entry applies, so nobody moved it into an include (mise rejects that).
 [ "$(mise settings get auto_install)" = "true" ] || fail "auto_install is not true"
 [ "$(mise settings get experimental)" = "true" ] || fail "experimental is not true"
-mise settings get trusted_config_paths | grep -Fq '~/Developer' || fail "trusted_config_paths lost the code root"
+for root in '~/Zysys' '~/Developer'; do mise settings get trusted_config_paths | grep -Fq "${root}" || fail "trusted_config_paths lost ${root}"; done
 
 echo "ok"
