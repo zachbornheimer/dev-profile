@@ -85,6 +85,9 @@ mtime_of() { date -r "$1" +%s 2>/dev/null || date +%s; }
 HEAL="${MISE_HISTORY_WATCHDOG_HEAL:-$(dirname "$0")/dev-profile-mise-dot-encryption-heal}"
 REPAIR="${MISE_HISTORY_WATCHDOG_REPAIR:-$(dirname "$0")/dev-profile-mise-history-repair}"
 NOTIFY="${MISE_HISTORY_WATCHDOG_NOTIFY:-}"
+# The duplicate-watcher sweep is the one step that kills processes; the fixture
+# must never let it see this machine's real watchers.
+PGREP_BIN="${MISE_HISTORY_WATCHDOG_PGREP:-pgrep}"
 # Apply timeouts and blank escalation details must not reset repair state.
 escalated=0
 check_incomplete=0
@@ -144,8 +147,8 @@ restart_service() {
 	case "$OS" in
 	Darwin)
 		[ "$reload_attempted" = 0 ] || return 0
-		if [ -z "$(service_pid)" ] && launchctl print "gui/$MY_UID/$SERVICE" 2>/dev/null |
-			grep -Eq 'last exit code = 78([^0-9]|$)'; then
+		if [ -z "$(service_pid)" ] &&
+			grep -Eq 'last exit code = 78([^0-9]|$)' <<<"$(launchctl print "gui/$MY_UID/$SERVICE" 2>/dev/null)"; then
 			reload_service "watcher has no pid, last exit code = 78"
 		else
 			launchctl kickstart -k "gui/$MY_UID/$SERVICE" 2>/dev/null || true
@@ -219,7 +222,7 @@ wait_watcher_gone() {
 }
 
 main_pid=$(service_pid)
-for pid in $(pgrep -f 'mise dot watch' 2>/dev/null || true); do
+for pid in $("$PGREP_BIN" -f 'mise dot watch' 2>/dev/null || true); do
 	if [ -n "${main_pid:-}" ]; then
 		in_tree_of "$pid" "$main_pid" && continue
 		kill "$pid" 2>/dev/null || true
@@ -341,6 +344,23 @@ if [[ "${stall:-}" == *"local saved history changed while planning; reconcile ag
 fi
 if [ -z "$stall" ] && grep -q 'conflict(s)' <<<"$status"; then
 	stall="sync conflicts are blocking publishing; run mise dot conflicts"
+fi
+# The status text keeps one flattened line, so a push's real cause is often
+# gone before a worker reads it (2026-12-03: a stray mise settings WARN filled
+# the whole detail while the watcher republished two minutes later). One
+# bounded retry decides transient from real; when it fails its own output
+# becomes the detail, so a worker reads what the push actually said.
+if [ -n "$stall" ] && [ "$stall" != "sync conflicts are blocking publishing; run mise dot conflicts" ]; then
+	if retry_out="$(mise_run "$WRITE_LIMIT_S" dot sync 2>&1)"; then
+		status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
+		stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
+		if [ -z "$stall" ]; then
+			log "cleared publish stall with mise dot sync: $(tr '\n\r' '  ' <<<"$retry_out" | cut -c1-200)"
+		fi
+	else
+		retry_err="$(tr '\n\r' '  ' <<<"$retry_out" | cut -c1-400)"
+		[ -z "$retry_err" ] || stall="$retry_err"
+	fi
 fi
 if [ -n "$stall" ]; then
 	stall="${stall//\"/}"

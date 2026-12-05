@@ -50,7 +50,11 @@ case "$*" in
 "dot conflicts") [ -f "${MISE_CONFLICTS:-}" ] && cat "$MISE_CONFLICTS" || echo "No sync conflicts" ;;
 "dot sync")
 	printf '%s\n' "$*" >>"$MISE_SYNC_CALLS"
-	[ -z "${FAKE_SYNC_FAIL:-}" ] || exit 1
+	if [ -n "${FAKE_SYNC_FAIL:-}" ]; then
+		[ -z "${FAKE_SYNC_STDERR:-}" ] || printf '%s\n' "$FAKE_SYNC_STDERR" >&2
+		exit 1
+	fi
+	[ -z "${SYNC_CLEARS_STALL:-}" ] || cp "$SYNC_CLEARS_STALL" "$MISE_STATUS"
 	;;
 "dot pull")
 	printf '%s\n' "$*" >>"$MISE_SYNC_CALLS"
@@ -140,6 +144,7 @@ export SPAWN_CWD_CALLS="$work/spawn-cwd-calls"
 export MISE_HISTORY_WATCHDOG_OS=Darwin
 # The watchdog resets PATH to the machine's own; this keeps the stubs in front of it.
 export MISE_HISTORY_WATCHDOG_PATH_PREFIX="$work/bin"
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 export MISE_HISTORY_REPAIR_STARTUP_GRACE_S=1
 log="$HOME/Library/Logs/mise-history-watchdog.log"
 spawn_log="$HOME/Library/Logs/mise-history-repair.log"
@@ -154,7 +159,7 @@ reset() {
 	: >"$log"
 	: >"$spawn_log"
 	rm -f "$MISE_CONFLICTS"
-	unset FAKE_APPLY_ERR FAKE_APPLY_SLEEP_S FAKE_APPLY_STATUS FAKE_SYNC_FAIL FAKE_PULL_FAIL
+	unset FAKE_APPLY_ERR FAKE_APPLY_SLEEP_S FAKE_APPLY_STATUS FAKE_SYNC_FAIL FAKE_SYNC_STDERR FAKE_PULL_FAIL SYNC_CLEARS_STALL
 }
 
 stalled() {
@@ -319,7 +324,7 @@ show) printf '%s\n' '{"ok":true,"result":{"status":"verifying","handoff":{"lates
 esac
 EOF
 chmod +x "$work/bin/atask-verifying"
-printf 'task=at-verifying\nattempts=1\nlast_spawn=%s\n' "$(( $(date +%s) - 3000 ))" >"$work/state/repair-publishing-blocked"
+printf 'task=at-verifying\nattempts=1\nlast_spawn=%s\n' "$(($(date +%s) - 3000))" >"$work/state/repair-publishing-blocked"
 verdict="$(MISE_HISTORY_REPAIR_ATASK="$work/bin/atask-verifying" bash "$repair" --class publishing-blocked --detail x)" ||
 	fail 'a verifying objective made the repair script exit non-zero'
 grep -q '^running at-verifying (verifying for ' <<<"$verdict" || fail "a verifying objective was not reported in flight: $verdict"
@@ -332,7 +337,7 @@ grep -q '^running at-verifying (verifying for ' <<<"$verdict" || fail "a verifyi
 reset
 export FIXTURE_REAL_PGREP="$pgrep_bin"
 export FIXTURE_WORKER_MARKER="zys13212-fixture-$RANDOM$RANDOM"
-( exec -a "omp --auto-approve -p Automatic mise dot fallback $FIXTURE_WORKER_MARKER" sleep 60 ) &
+(exec -a "omp --auto-approve -p Automatic mise dot fallback $FIXTURE_WORKER_MARKER" sleep 60) &
 live_worker=$!
 cat >"$work/bin/pgrep" <<'EOF'
 #!/usr/bin/env bash
@@ -357,6 +362,26 @@ tick 'reconcile-again self-heal'
 grep -q '^dot sync$' "$MISE_SYNC_CALLS" || fail "reconcile-again did not run mise dot sync: $(cat "$MISE_SYNC_CALLS")"
 grep -q '^dot pull$' "$MISE_SYNC_CALLS" || fail "reconcile-again did not run mise dot pull: $(cat "$MISE_SYNC_CALLS")"
 grep -q 'cleared stale-plan reconcile race with mise dot sync && mise dot pull' "$log" || fail "reconcile-again self-heal was not logged: $(cat "$log")"
+
+# --- a publish stall that heals on one retry needs no worker -----------------
+reset
+stalled
+printf '%s\n' '✓ 100 entries up to date (`--verbose` lists them all)' '  ✓ 908 checkpoints · latest 1147 (baseline, 2026-11-04 16:54)' '  watcher health (updated 13s ago): last capture 2026-11-04 18:00' >"$work/healed-status"
+export SYNC_CLEARS_STALL="$work/healed-status"
+tick 'publish stall heals on retry'
+[ "$(spawns)" = 0 ] || fail "a publish stall that cleared on retry still spawned a worker: $(cat "$SPAWN_CALLS")"
+[ "$(notifications)" = 0 ] || fail "a publish stall that cleared on retry notified the user: $(cat "$NOTIFY_CALLS") | log: $(cat "$log") | status: $(cat "$MISE_STATUS")"
+grep -q '^dot sync$' "$MISE_SYNC_CALLS" || fail "the publish stall was not retried with mise dot sync: $(cat "$MISE_SYNC_CALLS")"
+grep -q 'cleared publish stall with mise dot sync' "$log" || fail "the retry that cleared the stall was not logged: $(cat "$log")"
+
+# --- a retry that fails names the push's own words, not the flattened line ---
+reset
+stalled
+export FAKE_SYNC_FAIL=1
+export FAKE_SYNC_STDERR='error: failed to push some refs: remote history moved, fetch first'
+tick 'publish retry fails'
+[ "$(spawns)" = 1 ] || fail "a stall whose retry failed did not spawn a worker: $(cat "$SPAWN_CALLS")"
+grep -q '^detail=error: failed to push some refs: remote history moved' "$work/state/repair-publishing-blocked" || fail "the detail kept the flattened status line instead of the retry's output: $(cat "$work/state/repair-publishing-blocked") | log: $(cat "$log")"
 
 # --- mise dot apply failure escalates to omp with hand-reconciliation --------
 reset
