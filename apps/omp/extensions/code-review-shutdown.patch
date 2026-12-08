@@ -1,0 +1,37 @@
+--- a/review-store.ts
++++ b/review-store.ts
+@@ -48,1 +48,1 @@
+-  const registration: StopRegistration = { host, cached: (sessionId) => sessions.get(sessionId), inFlight: new Map() };
++  const registration: StopRegistration = { host, cached: (sessionId) => sessions.get(sessionId), inFlight: new Map(), deliver: (content, corrected) => deliver(content, corrected) };
+@@ -60,1 +60,1 @@
+-    await settleStop(spawner.registration, { session_id: spawner.sessionId }, ctx, deliver);
++    await settleStop(spawner.registration, { session_id: spawner.sessionId }, ctx, spawner.registration.deliver);
+@@ -126,7 +126,15 @@
+   const sessionShutdown = async (_event: unknown, ctx: ExtensionContext): Promise<undefined> => {
+     const agent = enrolled(ctx);
+-    await settleSubagent(agent);
+-    if (agent) liveAgents().delete(agent.id);
++    if (!agent) return undefined;
++    // Shutdown has a 2s host deadline; handover I/O and the parent's review belong off that path.
++    // Keep the agent discoverable until handover finishes, including for descendant handovers.
++    void settleSubagent(agent).catch((error: unknown) => {
++      const parent = agent.parentId ? liveAgents().get(agent.parentId) : undefined;
++      (parent?.registration?.deliver ?? deliver)(`Background shutdown review failed: ${String(error)}. The obligation remains pending.`);
++    }).finally(() => {
++      if (liveAgents().get(agent.id) === agent) liveAgents().delete(agent.id);
++    });
+     return undefined;
+   };
+ 
+--- a/stop.ts
++++ b/stop.ts
+@@ -19,1 +19,3 @@
+   inFlight: Map<string, Promise<void>>;
++  /** The owning session's next-turn channel, used when a child starts its parent's review. */
++  deliver?: (content: string, corrected?: boolean) => void;
+@@ -154,4 +156,5 @@
+       operation.correcting = false;
+       if (corrected) deliver?.(`Host design-review correction finished and verified: ${operation.pending.map(({ path }) => path).join(", ")}. No correction remains owed.`, true);
++      else if (findings) deliver?.(findings);
+       return;
+     }
