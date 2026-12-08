@@ -7,6 +7,11 @@ gofumpt = "latest"
 # `minimum_release_age = "0"`: the fork's own CI builds these releases (the
 # upstream supply-chain default of 24h would hide each day's build until the next).
 "github:zachbornheimer/oh-my-pi" = { version = "latest", matching = "omp-", minimum_release_age = "0" }
+# The fork CLI: the mise-backed manager of customized forks. The fork repository's own
+# CI publishes `build-<timestamp>-<sha>` tags with `fork-<target>` tarballs, so
+# `version_prefix = "build-"` and `matching = "fork-"` select those assets. The release-age
+# gate is open for the same reason as oh-my-pi's: that CI builds every release.
+"github:zachbornheimer/fork" = { version = "latest", version_prefix = "build-", matching = "fork-", minimum_release_age = "0" }
 # ghx: the rate-limit-aware `gh` wrapper, released by its own CI (private repo; the
 # github backend authenticates through [settings.github] credential_command below).
 # Assets are ghx_<version>_<os>_<arch>.tar.gz plus checksums.txt, which autodetect resolves
