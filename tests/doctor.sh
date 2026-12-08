@@ -70,6 +70,7 @@ bash "$root/tests/uv-lock-cooldown-fixture.sh" "$root" >/dev/null || fail "uv-lo
 bash "$root/tests/tools-install-fixture.sh" "$root" >/dev/null || fail "tools install fixture"
 bash "$root/tests/review-tools-fixture.sh" "$root" >/dev/null || fail "review tools fixture"
 bash "$root/tests/fork-sync-fixture.sh" "$root" >/dev/null || fail "fork sync fixture"
+bash "$root/tests/zachbornheimer-tool-pins-fixture.sh" "$root" >/dev/null || fail "zachbornheimer tool pins fixture"
 bash "$root/tests/herdr-plugins-fixture.sh" >/dev/null || fail "herdr plugins fixture"
 bash "$root/tests/adoption-fixture.sh" >/dev/null || fail "adoption fixture"
 bash "$root/tests/owners-fixture.sh" >/dev/null || fail "owners fixture"
