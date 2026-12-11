@@ -12,4 +12,6 @@ ruff = "0.16.10"
 # and pip shims ahead of the interpreter uv owns (shell/zsh/python.zsh); uv picks the runtime.
 # Bump only to a release at least 3 days old: the machine-wide uv cooldown
 # (exclude-newer = "3 days") refuses a younger one, and a refused pin fails `mise install`.
+# 1.189.0 was published 2026-12-09T21:09:40Z, so the cooldown only lets it
+# resolve from 2026-12-12T21:09:40Z: merge this pin no earlier than then.
 "pypi:semgrep" = "1.189.0"
