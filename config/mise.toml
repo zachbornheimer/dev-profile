@@ -172,7 +172,6 @@ recipients = ["age1qpl3tghy0660prmvz3x2dqjsn69m588e0j0v56ec0rswkujgyshs64dhtc"]
 
 [dotfiles]
 "~/.config/1Password" = { mode = "track", encrypt = true }
-"~/.config/agent-hooks" = { mode = "track", encrypt = true, exclude = ["*.bak*"] }
 "~/.config/ai" = { mode = "track", encrypt = true }
 "~/.config/ast-grep" = { mode = "track", encrypt = true }
 "~/.config/atuin" = { mode = "track", encrypt = true }
