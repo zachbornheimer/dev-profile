@@ -121,6 +121,47 @@ function dispatch(event: string, payload: Json): Promise<Json | undefined> {
   });
 }
 
+type Detached = { unref(): void; on(event: "error", handler: () => void): unknown };
+export type DetachedSpawner = (command: string, args: string[], options: Json) => Detached;
+const spawnDetached: DetachedSpawner = (command, args, options) => spawn(command, args, options);
+
+/**
+ * session_shutdown has a 2 s budget in omp, but the agent-hooks binary takes ~100 ms to seconds per event and
+ * its catalog allows 28 s. Awaiting it timed the handler out (2003 ms against 2000 ms on 2026-12-14). Shutdown
+ * hooks produce nothing omp reads, so one detached shell runs SessionEnd then Stop in order, outlives omp, and
+ * this returns at once. Payloads travel in the environment so no stdin pipe has to stay open.
+ */
+export function launchShutdownHooks(
+  base: Json,
+  runStop: boolean,
+  binary: string = BINARY,
+  spawner: DetachedSpawner = spawnDetached,
+): void {
+  const steps: [string, Json][] = [["SessionEnd", { ...base, hook_event_name: "SessionEnd" }]];
+  if (runStop) steps.push(["Stop", { ...base, hook_event_name: "Stop", stop_hook_active: false }]);
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    AGENT_HOOKS_CONFIG: CONFIG,
+    AGENT_HOOKS_AGENT: "claude",
+    AGENT_HOOKS_HOST: "omp",
+    SHUTDOWN_HOOK_BINARY: binary,
+  };
+  steps.forEach(([event, payload], i) => {
+    env[`SHUTDOWN_HOOK_EVENT_${i}`] = event;
+    env[`SHUTDOWN_HOOK_PAYLOAD_${i}`] = JSON.stringify(payload);
+  });
+  const script = steps
+    .map((_, i) => `printf '%s' "$SHUTDOWN_HOOK_PAYLOAD_${i}" | "$SHUTDOWN_HOOK_BINARY" "$SHUTDOWN_HOOK_EVENT_${i}" >/dev/null 2>&1 || true`)
+    .join("; ");
+  try {
+    const child = spawner("/bin/sh", ["-c", script], { env, detached: true, stdio: "ignore" });
+    child.on("error", () => { });
+    child.unref();
+  } catch {
+    // the hooks are best effort at shutdown
+  }
+}
+
 export default function register(pi: OmpApi): void {
   pi.on("session_start", async (_event, ctx) => {
     const payload: Json = {
@@ -249,15 +290,12 @@ export default function register(pi: OmpApi): void {
     }
   });
 
-  pi.on("session_shutdown", async (_event, ctx) => {
+  pi.on("session_shutdown", (_event, ctx) => {
     const base: Json = {
       session_id: ctx.sessionManager?.getSessionId?.() ?? "",
       transcript_path: ctx.sessionManager?.getSessionFile?.() ?? "",
       cwd: ctx.cwd ?? process.cwd(),
     };
-    await dispatch("SessionEnd", { ...base, hook_event_name: "SessionEnd" });
-    if (!stopHandledForTurn) {
-      await dispatch("Stop", { ...base, hook_event_name: "Stop", stop_hook_active: false });
-    }
+    launchShutdownHooks(base, !stopHandledForTurn);
   });
 }
