@@ -72,8 +72,6 @@ Codex desktop app are supported.
 
 ## Kept, and why
 
-- `AGENT_HOOKS_AGENT: "claude"` in `apps/omp/extensions/run-agent-hooks.ts`:
-  the agent id omp's bridge announces to the `agent-hooks` binary.
 - `~/.claude/hooks/state` and `~/.claude/goals` paths in shared hook settings and
   the goals hooks: live state directories those hooks read and write.
 - Hook row name `permissiondenied-shell-denial-steer-py`: referenced by
