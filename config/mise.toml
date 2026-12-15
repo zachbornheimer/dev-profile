@@ -17,7 +17,7 @@ gofumpt = "latest"
 # Assets are ghx_<version>_<os>_<arch>.tar.gz plus checksums.txt, which autodetect resolves
 # without `matching`. `postinstall` runs after every install or upgrade and re-points
 # ~/.local/bin/gh at the new install (`ghx wrap install`), so `gh` is always ghx.
-"github:zachbornheimer/ghx" = { version = "latest", minimum_release_age = "0", postinstall = "ghx wrap install" }
+"github:zachbornheimer/ghx" = { version = "latest", minimum_release_age = "0", postinstall = '"$MISE_TOOL_INSTALL_PATH/ghx" wrap install' }
 node = "22.23.4"
 
 [env._]
@@ -99,6 +99,19 @@ working_directory = "~/Developer"
 start_calendar_interval = { weekday = 0, hour = 9, minute = 0 }
 stdout_path = "~/Library/Logs/weekly-wt-prune.log"
 stderr_path = "~/Library/Logs/weekly-wt-prune.err.log"
+process_type = "Background"
+
+# Install promoted omp releases without upgrading unrelated tools or restarting sessions.
+[bootstrap.macos.launchd.agents.omp-daily-sync]
+program = "/bin/sh"
+args = [
+  "-c",
+  'export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/bin:/bin"; exec fork install oh-my-pi',
+]
+working_directory = "~"
+start_calendar_interval = [{ hour = 5, minute = 0 }, { hour = 17, minute = 0 }]
+stdout_path = "~/Library/Logs/omp-daily-sync.log"
+stderr_path = "~/Library/Logs/omp-daily-sync.err.log"
 process_type = "Background"
 
 # PARKED, NOT APPLIED (2026-10-26). The ContextForge bridges are declared below but commented out,
