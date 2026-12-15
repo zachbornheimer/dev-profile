@@ -36,6 +36,18 @@ pathlib.Path(sys.argv[2]).write_text(''.join(
     '\n[' + block for block in blocks[1:]
     if block.split(']', 1)[0] in {'bootstrap.linux.systemd.units.' + name for name in selected}
 ))
+# Render only the canonical child-file declarations for a track-only bin directory.
+import json
+root = pathlib.Path(sys.argv[1]).parent.parent
+deploy = pathlib.Path(sys.argv[2]).parent / 'deploy'
+deploy.mkdir()
+entries = []
+for name in ('omp', 'fork'):
+    target = f'~/.local/share/dev-profile/bin/dev-profile-{name}-sync'
+    entry = config['dotfile_groups']['dev-profile']['entries'][target]
+    assert entry['mode'] == 'copy' and entry['permissions'] == '755'
+    entries.append(f'[dotfiles.{json.dumps(target)}]\nsource = {json.dumps(str(root / entry["source"]))}\nmode = "copy"\npermissions = "755"\n')
+(deploy / 'mise.toml').write_text('\n'.join(entries))
 PY
 cat >"$work/bin/systemctl" <<'SHIM'
 #!/usr/bin/env bash
@@ -106,6 +118,16 @@ if grep -Eq -- '--user (enable|disable|restart|start|stop|daemon-reload)' "$work
 	echo 'FAIL fork scheduling fixture: reapply mutated converged schedules' >&2
 	exit 1
 fi
+"$mise_bin" -C "$work/deploy" dot apply --yes >"$work/deploy.out" 2>&1
+for name in omp fork; do
+	cmp "$root/bin/dev-profile-$name-sync" "$HOME/.local/share/dev-profile/bin/dev-profile-$name-sync"
+	[[ -x "$HOME/.local/share/dev-profile/bin/dev-profile-$name-sync" ]]
+done
+"$mise_bin" -C "$work/deploy" dot apply --dry-run >"$work/deploy-again" 2>&1
+if grep -Eq '^(cp|ln|chmod) ' "$work/deploy-again"; then
+	echo 'FAIL fork scheduling fixture: entrypoint reapply did not converge' >&2
+	exit 1
+fi
 # Exercise the command the generated omp unit actually invokes, without installing.
 cat >"$work/bin/fork" <<'SHIM'
 #!/usr/bin/env bash
@@ -125,16 +147,22 @@ printf 'omp\n%s\n' "$INSTALLED_IDENTITY"
 SHIM
 chmod +x "$work/bin/fork" "$work/bin/mise" "$work/bin/omp"
 export OMP_ENTRYPOINT="$work/bin/omp" ACTIVE_VERSION=fixture-release
-export INSTALLED_IDENTITY=github.com/zachbornheimer/oh-my-pi@fixture-release
+export INSTALLED_IDENTITY=build-fixture-release
 bash "$root/bin/dev-profile-omp-sync" >"$work/install"
 grep -Fxq 'install oh-my-pi' "$CALL_LOG"
 grep -Fxq "omp sync: $INSTALLED_IDENTITY" "$work/install"
-export INSTALLED_IDENTITY=github.com/zachbornheimer/oh-my-pi@stale
+# The real scheduler does not require setup:personal's optional ~/.local/bin link.
+mkdir -p "$MISE_DATA_DIR/shims"
+ln -s "$work/bin/omp" "$MISE_DATA_DIR/shims/omp"
+unset OMP_ENTRYPOINT
+bash "$root/bin/dev-profile-omp-sync" >"$work/shim-install"
+grep -Fxq "omp sync: $INSTALLED_IDENTITY" "$work/shim-install"
+export INSTALLED_IDENTITY=build-stale
 if bash "$root/bin/dev-profile-omp-sync" >"$work/mismatch" 2>&1; then
 	echo 'FAIL fork scheduling fixture: stale installed identity accepted' >&2
 	exit 1
 fi
-grep -Fq "but mise has 'github.com/zachbornheimer/oh-my-pi@fixture-release'" "$work/mismatch"
+grep -Fq "but mise has 'build-fixture-release'" "$work/mismatch"
 export INSTALL_EXIT=7
 if bash "$root/bin/dev-profile-omp-sync" >"$work/install-failed" 2>&1; then
 	echo 'FAIL fork scheduling fixture: install failure accepted' >&2
