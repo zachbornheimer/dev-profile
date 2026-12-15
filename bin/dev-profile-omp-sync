@@ -9,7 +9,7 @@ PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 export PATH
 
 repo="github:zachbornheimer/oh-my-pi"
-entrypoint="${OMP_ENTRYPOINT:-$HOME/.local/bin/omp}"
+entrypoint="${OMP_ENTRYPOINT:-${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/omp}"
 
 fork install oh-my-pi
 
@@ -20,7 +20,7 @@ if [ -z "$active" ]; then
 fi
 
 installed="$("$entrypoint" --version | sed -n '2p')"
-expected="github.com/zachbornheimer/oh-my-pi@$active"
+expected="build-$active"
 if [ "$installed" != "$expected" ]; then
 	echo "omp sync: installed '${installed:-<no identity line>}' but mise has '$expected'" >&2
 	exit 1

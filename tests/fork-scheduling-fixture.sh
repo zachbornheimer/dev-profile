@@ -125,16 +125,22 @@ printf 'omp\n%s\n' "$INSTALLED_IDENTITY"
 SHIM
 chmod +x "$work/bin/fork" "$work/bin/mise" "$work/bin/omp"
 export OMP_ENTRYPOINT="$work/bin/omp" ACTIVE_VERSION=fixture-release
-export INSTALLED_IDENTITY=github.com/zachbornheimer/oh-my-pi@fixture-release
+export INSTALLED_IDENTITY=build-fixture-release
 bash "$root/bin/dev-profile-omp-sync" >"$work/install"
 grep -Fxq 'install oh-my-pi' "$CALL_LOG"
 grep -Fxq "omp sync: $INSTALLED_IDENTITY" "$work/install"
-export INSTALLED_IDENTITY=github.com/zachbornheimer/oh-my-pi@stale
+# The real scheduler does not require setup:personal's optional ~/.local/bin link.
+mkdir -p "$MISE_DATA_DIR/shims"
+ln -s "$work/bin/omp" "$MISE_DATA_DIR/shims/omp"
+unset OMP_ENTRYPOINT
+bash "$root/bin/dev-profile-omp-sync" >"$work/shim-install"
+grep -Fxq "omp sync: $INSTALLED_IDENTITY" "$work/shim-install"
+export INSTALLED_IDENTITY=build-stale
 if bash "$root/bin/dev-profile-omp-sync" >"$work/mismatch" 2>&1; then
 	echo 'FAIL fork scheduling fixture: stale installed identity accepted' >&2
 	exit 1
 fi
-grep -Fq "but mise has 'github.com/zachbornheimer/oh-my-pi@fixture-release'" "$work/mismatch"
+grep -Fq "but mise has 'build-fixture-release'" "$work/mismatch"
 export INSTALL_EXIT=7
 if bash "$root/bin/dev-profile-omp-sync" >"$work/install-failed" 2>&1; then
 	echo 'FAIL fork scheduling fixture: install failure accepted' >&2
