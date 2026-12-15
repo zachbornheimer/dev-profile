@@ -15,7 +15,7 @@ run_done 'done' --no-pr --no-prune >"$work/keep.out" 2>&1 || fail "plain done: $
 [[ "$(git -C "$origin" show wip:base.txt)" == dirty ]] || fail 'tracked edit not published'
 [[ "$(git -C "$origin" show 'wip:new file.txt')" == untracked ]] || fail 'untracked file not published'
 [[ "$(git -C "$repo" branch --show-current)" == main ]] || fail 'primary must stay on main'
-git -C "$origin" cat-file -p wip | grep -q '^gpgsig' || fail 'snapshot must keep authoritative signing'
+grep -q '^gpgsig' <<<"$(git -C "$origin" cat-file -p wip)" || fail 'snapshot must keep authoritative signing'
 git -C "$repo" verify-commit wip >/dev/null 2>&1 || fail 'snapshot signature must verify'
 
 setup_clone hooks
@@ -27,6 +27,7 @@ exit 1
 HOOK
 chmod +x "$repo/.git/hooks/pre-commit"
 # A repository hook supplements global scanner hooks; it does not disable them.
+# shellcheck disable=SC2154 # fixture_owner is assigned by done-support.sh
 if run_done retire --no-pr --owner "$fixture_owner" >"$work/hooks.out" 2>&1; then fail 'failed commit hook must stop retirement'; fi
 [[ -d "$repo" && "$(cat "$repo/local.txt")" == retained ]] || fail 'failed hook must retain dirty file'
 
@@ -71,7 +72,7 @@ run_done retire --no-pr --owner "$fixture_owner" >"$work/stash.out" 2>&1 || fail
 [[ ! -d "$repo" ]] || fail 'retire did not trash stash clone'
 [[ "$(git -C "$origin" show wip-2:base.txt)" == stashed ]] || fail 'conflicting stash snapshot lost'
 [[ "$(git -C "$origin" show wip-2:stash-only.txt)" == stash-untracked ]] || fail 'stash untracked file lost'
-git -C "$origin" cat-file -p wip-2 | grep -q '^gpgsig' || fail 'stash snapshot unsigned'
+grep -q '^gpgsig' <<<"$(git -C "$origin" cat-file -p wip-2)" || fail 'stash snapshot unsigned'
 git -C "$TRASH_DIR/stashclash" verify-commit wip-2 >/dev/null 2>&1 || fail 'stash snapshot signature must verify'
 
 setup_clone conflict

@@ -28,6 +28,7 @@ setup_clone prune-ignored-retire
 printf 'private.bin\n' >"$repo/.git/info/exclude"
 git -C "$repo" worktree add -q -b retire-ignored-topic "$work/retire-ignored-topic"
 printf 'private bytes\n' >"$work/retire-ignored-topic/private.bin"
+# shellcheck disable=SC2154 # fixture_owner is assigned by done-support.sh
 if run_done retire --no-pr --owner "$fixture_owner" >"$work/retire-ignored.out" 2>&1; then fail 'retire must still refuse when any worktree holds ignored files'; fi
 [[ -d "$repo" && -d "$work/retire-ignored-topic" ]] || fail 'refused retire must not remove work'
 
