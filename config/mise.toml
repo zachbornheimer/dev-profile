@@ -1,3 +1,41 @@
+# Services only run through their persistent timers. Fork assembly precedes release
+# installation; neither schedule upgrades unrelated tools or restarts omp sessions.
+[bootstrap.linux.systemd.units.omp-daily-sync]
+description = "install and verify the promoted omp release"
+type = "oneshot"
+exec_start = "%h/.local/share/dev-profile/bin/dev-profile-omp-sync"
+working_directory = "%h"
+environment = { PATH = "%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin" }
+timeout_start_sec = "30min"
+timeout_stop_sec = "30s"
+standard_output = "journal"
+standard_error = "journal"
+start = false
+wanted_by = []
+[bootstrap.linux.systemd.units.omp-daily-sync-timer]
+description = "install promoted omp releases twice daily"
+on_calendar = "*-*-* 05,17:00:00"
+persistent = true
+unit = "omp-daily-sync"
+
+[bootstrap.linux.systemd.units.fork-daily-sync]
+description = "sync managed forks through delegated recovery"
+type = "oneshot"
+exec_start = "%h/.local/share/dev-profile/bin/dev-profile-fork-sync"
+working_directory = "%h"
+environment = { PATH = "%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin", PI_SESSION_ID = "fork-daily-sync" }
+timeout_start_sec = "2h"
+timeout_stop_sec = "30s"
+standard_output = "journal"
+standard_error = "journal"
+start = false
+wanted_by = []
+[bootstrap.linux.systemd.units.fork-daily-sync-timer]
+description = "sync managed forks twice daily"
+on_calendar = "*-*-* 04,16:00:00"
+persistent = true
+unit = "fork-daily-sync"
+
 [tools]
 "aqua:1password/cli" = "2.41.1"
 colima = "latest"

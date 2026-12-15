@@ -1,9 +1,0 @@
-[Unit]
-Description=Daily oh-my-pi release update (mise)
-Documentation=https://github.com/can1357/oh-my-pi
-
-[Service]
-Type=oneshot
-ExecStart=/home/zbornheimer/.local/bin/mise up github:zachbornheimer/oh-my-pi
-StandardOutput=journal
-StandardError=journal

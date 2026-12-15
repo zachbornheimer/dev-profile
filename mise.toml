@@ -62,7 +62,11 @@ run = "bash tests/doctor.sh"
 
 [tasks."test:dot-save-turn"]
 description = "Prove bounded checkpoint provenance and real snapshot reporting"
-run = ["python3 tests/dot-save-turn-history.py", "bash tests/dot-save-turn-fixture.sh", "bash bin/dev-profile-dot-save-turn.test.sh"]
+run = [
+  "python3 tests/dot-save-turn-history.py",
+  "bash tests/dot-save-turn-fixture.sh",
+  "bash bin/dev-profile-dot-save-turn.test.sh",
+]
 [tasks."test:owners"]
 description = "Prove the owner list is one file an adopter replaces, and that repo-owned follows it"
 run = "bash tests/owners-fixture.sh"
@@ -90,6 +94,10 @@ run = ["mise run doctor", "mise run test:rules"]
 [tasks."test:merge-conflicts"]
 description = "Allow rerere preimages while rejecting source conflict markers"
 run = "bash tests/merge-conflicts-fixture.sh"
+[tasks."test:fork-scheduling"]
+description = "Prove native Linux schedule rendering, activation and idempotence"
+run = 'bash tests/fork-scheduling-fixture.sh "$PWD"'
+
 [tasks."test:fork-sync"]
 description = "Prove scheduled fork updates recover conflicts and report failures"
 run = 'bash tests/fork-sync-fixture.sh "$PWD"'
