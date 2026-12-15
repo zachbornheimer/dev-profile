@@ -36,18 +36,6 @@ pathlib.Path(sys.argv[2]).write_text(''.join(
     '\n[' + block for block in blocks[1:]
     if block.split(']', 1)[0] in {'bootstrap.linux.systemd.units.' + name for name in selected}
 ))
-# Render only the canonical child-file declarations for a track-only bin directory.
-import json
-root = pathlib.Path(sys.argv[1]).parent.parent
-deploy = pathlib.Path(sys.argv[2]).parent / 'deploy'
-deploy.mkdir()
-entries = []
-for name in ('omp', 'fork'):
-    target = f'~/.local/share/dev-profile/bin/dev-profile-{name}-sync'
-    entry = config['dotfile_groups']['dev-profile']['entries'][target]
-    assert entry['mode'] == 'copy' and entry['permissions'] == '755'
-    entries.append(f'[dotfiles.{json.dumps(target)}]\nsource = {json.dumps(str(root / entry["source"]))}\nmode = "copy"\npermissions = "755"\n')
-(deploy / 'mise.toml').write_text('\n'.join(entries))
 PY
 cat >"$work/bin/systemctl" <<'SHIM'
 #!/usr/bin/env bash
@@ -116,16 +104,6 @@ cp "$CALL_LOG" "$work/first-calls"
 tail -n +"$(($(wc -l <"$work/first-calls") + 1))" "$CALL_LOG" >"$work/reapply-calls"
 if grep -Eq -- '--user (enable|disable|restart|start|stop|daemon-reload)' "$work/reapply-calls"; then
 	echo 'FAIL fork scheduling fixture: reapply mutated converged schedules' >&2
-	exit 1
-fi
-"$mise_bin" -C "$work/deploy" dot apply --yes >"$work/deploy.out" 2>&1
-for name in omp fork; do
-	cmp "$root/bin/dev-profile-$name-sync" "$HOME/.local/share/dev-profile/bin/dev-profile-$name-sync"
-	[[ -x "$HOME/.local/share/dev-profile/bin/dev-profile-$name-sync" ]]
-done
-"$mise_bin" -C "$work/deploy" dot apply --dry-run >"$work/deploy-again" 2>&1
-if grep -Eq '^(cp|ln|chmod) ' "$work/deploy-again"; then
-	echo 'FAIL fork scheduling fixture: entrypoint reapply did not converge' >&2
 	exit 1
 fi
 # Exercise the command the generated omp unit actually invokes, without installing.

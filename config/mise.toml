@@ -317,9 +317,6 @@ exclude = ["**"]
 "~/.config/worktrunk/config.toml/dev-profile" = { source = "config/worktrunk.toml", merge = true }
 "~/.config/yamllint/config" = { source = "config/yamllint.yaml", mode = "symlink" }
 "~/.local/share/dev-profile/bin" = { source = "bin", mode = "symlink" }
-# Explicit scheduled entrypoints also refresh machines that track the bin directory.
-"~/.local/share/dev-profile/bin/dev-profile-omp-sync" = { source = "bin/dev-profile-omp-sync", mode = "copy", permissions = "755" }
-"~/.local/share/dev-profile/bin/dev-profile-fork-sync" = { source = "bin/dev-profile-fork-sync", mode = "copy", permissions = "755" }
 "~/.local/share/dev-profile/mise.zsh" = { source = "shell/mise.zsh", mode = "symlink" }
 "~/.local/share/dev-profile/shell.zsh" = { source = "shell/shell.zsh", mode = "symlink" }
 "~/.local/share/dev-profile/xdg" = { source = "xdg", mode = "symlink" }
