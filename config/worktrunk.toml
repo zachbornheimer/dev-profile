@@ -479,13 +479,16 @@ primary=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 cd "$primary"
 git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
 wt step for-each -- wt done-check-preserved
-if ! wt step for-each -- sh -eu -c '
+if [ "$DONE_DROP" = 1 ]; then
+  # retire trashes the whole clone, so any ignored data anywhere refuses the run.
+  # plain done prunes per-tree: done-remove retains a tree with ignored files.
+  if ! wt step for-each -- sh -eu -c '
   p=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
   [ "$PWD" -ef "$p" ] && exit 0
   [ -z "$(git ls-files --others --ignored --exclude-standard)" ] || { echo "wt done: ignored files retained in $PWD" >&2; exit 1; }
 '; then
-  [ "$DONE_DROP" = 0 ] && exit 0
-  exit 1
+    exit 1
+  fi
 fi
 if [ "$DONE_DROP" = 0 ]; then
   [ "$DONE_PRUNE" = 0 ] || wt done-prune
@@ -552,16 +555,23 @@ PY
 [aliases.done-prune]
 prune = '''
 set -eu
+: >"$DONE_STATE/retained"
 wt step prune --dry-run --min-age=0s --format=json >"$DONE_STATE/prune-plan"
 jq -c '.[]' "$DONE_STATE/prune-plan" | while IFS= read -r item; do
   path=$(printf '%s' "$item" | jq -r '.path // empty')
   branch=$(printf '%s' "$item" | jq -r '.branch // empty')
   if [ -n "$path" ] && [ -d "$path" ]; then
-    DONE_PRUNING=1 wt -C "$path" done-remove
+    # A tree retained by done-check-removal (ignored files) must not stop the plan.
+    DONE_PRUNING=1 wt -C "$path" done-remove || printf '%s\n' "$path" >>"$DONE_STATE/retained"
   elif [ -n "$branch" ]; then
-    wt remove --foreground "$branch"
+    wt remove --foreground "$branch" || printf '%s\n' "$branch" >>"$DONE_STATE/retained"
   fi
 done
+if [ -s "$DONE_STATE/retained" ]; then
+  echo 'wt done: retained worktree (ignored files):' >&2
+  sed 's/^/  /' "$DONE_STATE/retained" >&2
+fi
+exit 0
 '''
 
 [aliases.done-remove]

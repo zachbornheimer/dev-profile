@@ -204,6 +204,8 @@ open(p,'w').write(s)
 PY
 
 # Project hooks run after user hooks; the final native hook must guard both.
+# A refused removal is per-tree: plain done retains and reports the tree (exit 0),
+# while drop stays all-or-nothing because it trashes the whole clone.
 for operation in 'done' drop; do
 	setup_clone "ignored-hook-$operation"
 	git -C "$repo" worktree add -q -b hook-topic "$work/ignored-hook-$operation-topic"
@@ -222,7 +224,14 @@ TOML
 		unset WORKTRUNK_PROJECT_CONFIG_PATH
 		run_done "$operation" --no-pr --owner "$fixture_owner"
 	) >"$work/ignored-hook-$operation.out" 2>&1; then
-		fail 'late ignored write must stop removal'
+		if [ "$operation" = drop ]; then
+			fail 'late ignored write must stop removal'
+		fi
+		grep -q 'retained worktree' "$work/ignored-hook-$operation.out" || fail 'plain done must report the retained tree'
+	else
+		if [ "$operation" = 'done' ]; then
+			fail 'plain done must retain a refused tree and exit 0'
+		fi
 	fi
 	[[ -d "$repo" && "$(cat "$work/ignored-hook-$operation-topic/hook-private.bin")" == 'hook private bytes' ]] || fail 'late ignored project hook lost bytes'
 done
