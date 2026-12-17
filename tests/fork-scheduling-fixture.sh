@@ -123,6 +123,12 @@ cat >"$work/bin/omp" <<'SHIM'
 [[ "$*" == --version ]] || exit 9
 printf 'omp\n%s\n' "$INSTALLED_IDENTITY"
 SHIM
+cat >"$work/bin/gh" <<'SHIM'
+#!/usr/bin/env bash
+[[ "$*" == 'release view -R zachbornheimer/oh-my-pi --json tagName --jq .tagName' ]] || exit 9
+printf '%s\n' "${PROMOTED:-build-fixture-release}"
+SHIM
+chmod +x "$work/bin/gh"
 chmod +x "$work/bin/fork" "$work/bin/mise" "$work/bin/omp"
 export OMP_ENTRYPOINT="$work/bin/omp" ACTIVE_VERSION=fixture-release
 export INSTALLED_IDENTITY=build-fixture-release
@@ -135,6 +141,11 @@ ln -s "$work/bin/omp" "$MISE_DATA_DIR/shims/omp"
 unset OMP_ENTRYPOINT
 bash "$root/bin/dev-profile-omp-sync" >"$work/shim-install"
 grep -Fxq "omp sync: $INSTALLED_IDENTITY" "$work/shim-install"
+if PROMOTED=build-newer bash "$root/bin/dev-profile-omp-sync" >"$work/stale" 2>&1; then
+	echo 'FAIL fork scheduling fixture: mise and shim agree on an outdated build' >&2
+	exit 1
+fi
+grep -Fq 'GitHub Latest' "$work/stale"
 export INSTALLED_IDENTITY=build-stale
 if bash "$root/bin/dev-profile-omp-sync" >"$work/mismatch" 2>&1; then
 	echo 'FAIL fork scheduling fixture: stale installed identity accepted' >&2

@@ -15,7 +15,14 @@ case "$1" in
  sync) printf '%s\n' "$SYNC_OUT" ;;
  status) printf '%s\n' "$STATUS_OUT" ;;
  doctor) printf '%s\n' "$DOCTOR_OUT" ;;
- update) echo "update $2" >>"$CALL_LOG"; echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"; printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
+ update)
+  echo "update $2" >>"$CALL_LOG"
+  echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"
+  if [[ $2 == oh-my-pi ]]; then
+   [[ ${SESSIONS_DB_URL:-} == fixture-db && ${AUTH_GATEWAY_TOKEN:-} == fixture-gateway && ${OMP_BACKGROUND:-} == 1 ]] || exit 7
+  fi
+  printf '%s\n' "$UPDATE_OUT"; exit "${UPDATE_EXIT:-0}" ;;
+ install) echo "$*" >>"$CALL_LOG" ;;
  report) echo 'repo mirror' ;;
  *) echo "unexpected operation $1" >&2; exit 1 ;;
 esac
@@ -23,6 +30,15 @@ SHIM
 cat >"${work}/bin/gh" <<'SHIM'
 #!/usr/bin/env bash
 echo "$*" >>"$CALL_LOG"
+[[ ${SESSIONS_DB_URL:-} != fixture-db ]] || exit 8
+case "$1 $2" in
+ 'run watch') [[ $3 == 123 && $* == *--exit-status* ]] || exit 9; [[ $SCENARIO == success || ( $SCENARIO == capacity && -e $CALL_LOG.retry ) ]]; exit ;;
+ 'run view') [[ $SCENARIO == checks ]] || echo 456 ;;
+ 'api repos/zachbornheimer/oh-my-pi/check-runs/456/annotations') [[ $SCENARIO == cancelled ]] && echo false || echo true ;;
+ 'run list') [[ $SCENARIO == superseded ]] && echo 124 || echo 123 ;;
+ 'run rerun') [[ $* == *'--job 456' ]] || exit 9; touch "$CALL_LOG.retry" ;;
+ 'release view') echo build-fixture ;;
+esac
 exit "${DISPATCH_EXIT:-0}"
 SHIM
 chmod +x "${work}/bin/fork" "${work}/bin/gh"
@@ -75,4 +91,33 @@ run finding
 [[ $rc == 3 ]] || fail "doctor finding exited $rc"
 grep -Fq 'missing mirror hook' "${work}/finding.err" || fail 'doctor evidence lost'
 
+unset SESSIONS_DB_URL AUTH_GATEWAY_TOKEN OMP_BACKGROUND
+mkdir -p "$HOME/.config/agent-state"
+printf '%s\n' SESSIONS_DB_URL=fixture-db AUTH_GATEWAY_TOKEN=fixture-gateway >"$HOME/.config/agent-state/env"
+printf '%s\n' '#!/bin/sh' 'echo fixture' >"$work/bin/mise"
+printf '%s\n' '#!/bin/sh' 'printf "omp\\nbuild-fixture\\n"' >"$work/bin/omp"
+chmod +x "$work/bin/mise" "$work/bin/omp"
+export OMP_ENTRYPOINT="$work/bin/omp" DOCTOR_OUT='[]' STATUS_OUT='[{"repo":"oh-my-pi","managed":true}]'
+export SCENARIO=success UPDATE_OUT='{"dispatched":true}'
+run missing-run
+[[ $rc == 1 ]] || fail 'unidentified dispatch passed'
+export UPDATE_OUT='{"dispatched":true,"runUrl":"https://github.com/zachbornheimer/oh-my-pi/actions/runs/123"}'
+for SCENARIO in success capacity exhausted checks cancelled superseded; do
+	rm -f "$CALL_LOG.retry"
+	run "$SCENARIO"
+	case $SCENARIO in
+	success | capacity)
+		[[ $rc == 0 ]] || fail "$SCENARIO exited $rc"
+		grep -Fxq 'omp sync: build-fixture' "$work/$SCENARIO.out" || fail "$SCENARIO did not install the promoted binary"
+		;;
+	*)
+		[[ $rc == 1 ]] || fail "$SCENARIO accepted a failed run"
+		if grep -q '^install ' "$CALL_LOG"; then fail "$SCENARIO installed after failure"; fi
+		;;
+	esac
+	case $SCENARIO in
+	capacity | exhausted) [[ $(grep -c '^run rerun ' "$CALL_LOG") == 1 ]] || fail "$SCENARIO retry count" ;;
+	*) [[ ! -e $CALL_LOG.retry ]] || fail "$SCENARIO retried" ;;
+	esac
+done
 echo 'fork sync fixture ok'
