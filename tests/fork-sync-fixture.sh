@@ -46,6 +46,16 @@ grep -Fxq 'session fork-daily-sync' "$CALL_LOG" || fail 'scheduled update has no
 if grep -Fq 'workflow run fork.yml' "$CALL_LOG"; then fail 'managed fork bypassed recovery'; fi
 grep -Fq 'workflow run fork-sync.yml -R zachbornheimer/hk --ref fork' "$CALL_LOG" || fail 'contribution fork must sync'
 
+export SYNC_OUT='[{"repo":"hexyl","action":"fast_forward","base":"abc","detail":"72h upstream quarantine: eligible base abc; mirror def (fast_forward); never rewound"}]'
+run quarantined-fast-forward
+[[ $rc == 0 ]] || fail "quarantined fast-forward exited $rc"
+
+export SYNC_OUT='[{"repo":"hexyl","action":"refuse","detail":"mirror diverged"}]'
+run sync-refused
+[[ $rc == 1 ]] || fail "refused sync exited $rc"
+
+export SYNC_OUT='[{"repo":"hexyl","action":"none"}]'
+
 export UPDATE_EXIT=1 UPDATE_OUT='{"error":"worker failed; resolution preserved"}'
 run failed
 [[ $rc == 1 ]] || fail "failed update exited $rc"
