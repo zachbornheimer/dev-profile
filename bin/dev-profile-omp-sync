@@ -5,7 +5,7 @@ set -euo pipefail
 
 # A systemd/launchd run has a minimal PATH; mise and the entrypoint live in
 # ~/.local/bin, and the entrypoint is a mise shim.
-PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 export PATH
 
 repo="github:zachbornheimer/oh-my-pi"
@@ -23,6 +23,11 @@ installed="$("$entrypoint" --version | sed -n '2p')"
 expected="build-$active"
 if [ "$installed" != "$expected" ]; then
 	echo "omp sync: installed '${installed:-<no identity line>}' but mise has '$expected'" >&2
+	exit 1
+fi
+promoted="$(gh release view -R "${repo#github:}" --json tagName --jq .tagName)"
+if [[ $installed != "$promoted" ]]; then
+	echo "omp sync: installed '$installed' but GitHub Latest is '$promoted'" >&2
 	exit 1
 fi
 echo "omp sync: $installed"
