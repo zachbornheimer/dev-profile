@@ -20,19 +20,32 @@ command -v fork >/dev/null 2>&1 || {
 
 # A cold network or a TLS stall on the first run of the day is not a fork failure: the
 # sync is fast-forward only and idempotent, so retry a few times before a tool error.
+# A mirror that did not fast-forward (exit 1) must not skip the managed updates: each
+# repo's `fork update` still syncs its own mirror and handles assembly conflicts.
+sync_failed=0
 out=""
 for attempt in 1 2 3; do
-	out="$(fork sync)" && break
+	if out="$(fork sync)"; then
+		break
+	fi
 	rc=$?
+	if [[ ${rc} -eq 1 ]]; then
+		echo "fork sync: some mirrors did not fast-forward; continuing with managed updates" >&2
+		sync_failed=1
+		break
+	fi
 	if [[ ${attempt} -eq 3 ]]; then
 		echo "${out}" >&2
-		echo "fork sync: sync failed ${attempt} times (last exit ${rc})" >&2
-		exit 2
+		echo "fork sync: sync failed ${attempt} times (last exit ${rc}); continuing with managed updates" >&2
+		sync_failed=2
+		break
 	fi
 	echo "fork sync: sync failed (exit ${rc}); retrying in $((attempt * 10))s" >&2
 	sleep $((attempt * 10))
 done
-echo "${out}"
+if [[ ${sync_failed} -ne 2 ]]; then
+	echo "${out}"
+fi
 
 # Keep failures in this shell (not a pipeline subshell) and finish the roster.
 roster="$(fork status)" || {
@@ -65,6 +78,10 @@ done <<<"${rows}"
 # does not change the exit code. Exit 1 stays reserved for a mirror that could not
 # fast-forward.
 fork report || echo "fork sync: report failed" >&2
+
+if [[ ${sync_failed} -ne 0 ]]; then
+	exit "${sync_failed}"
+fi
 
 if echo "${out}" | jq -e 'any(.[]; .action == "refuse" or (.action == "fast_forward" and (.detail | startswith("fast-forwarded") | not)))' >/dev/null; then
 	echo "fork sync: some mirrors did not fast-forward (see above)" >&2
