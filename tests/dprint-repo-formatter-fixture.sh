@@ -123,4 +123,27 @@ commit "${dir}" || fail "fork: a tab-indented TypeScript file must commit"
 [[ "$(committed_ts "${dir}")" == "${tabbed_ts%$'\n'}" ]] ||
 	fail "fork: the profile's dprint must not rewrite an unowned repo, got: $(committed_ts "${dir}")"
 
+# 5. A C# file in an owned repo with the profile's dprint config is formatted by CSharpier on commit.
+if command -v csharpier >/dev/null 2>&1 && csharpier --version >/dev/null 2>&1; then
+	profile="${scratch}/csharp-profile"
+	dir="${profile}/repo"
+	mkdir -p "${dir}/src" "${profile}/languages/common" "${profile}/languages/dotnet"
+	cp "${repo}/config/dprint.jsonc" "${dir}/dprint.jsonc"
+	printf '[tools]\n' >"${profile}/languages/common/tools.toml"
+	printf '[tools]\n' >"${profile}/languages/dotnet/tools.toml"
+	"${git_bin}" init -q -b main "${dir}"
+	printf 'base\n' >"${dir}/README.txt"
+	"${git_bin}" -C "${dir}" add -A
+	base_commit "${dir}" "chore: base"
+	printf 'class  Foo{public int  X=1;}\n' >"${dir}/src/Foo.cs"
+	"${git_bin}" -C "${dir}" add src/Foo.cs
+	"${git_bin}" -C "${dir}" commit -q -m "feat: add Foo.cs" >"${scratch}/commit.txt" 2>&1 ||
+		fail "csharp: a C# file must commit"
+	got="$("${git_bin}" -C "${dir}" show HEAD:src/Foo.cs)"
+	[[ "${got}" == *"public int X = 1;"* ]] ||
+		fail "csharp: dprint must format a C# file on commit, got: ${got}"
+	[[ "$("${git_bin}" -C "${dir}" status --porcelain)" == "" ]] ||
+		fail "csharp: formatting a C# file left unstaged changes"
+fi
+
 echo "ok dprint-repo-formatter"

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# dprint sends source on stdin (--stdin-path) and expects it on stdout; hk passes
+# files to rewrite in place. CSharpier resolves its configuration from the file
+# path, which --stdin-path supplies.
+
+runner="$(command -v csharpier 2>/dev/null || true)"
+if [[ -z "${runner}" ]]; then
+	mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+	shim="${mise_data}/shims/csharpier"
+	[[ -x "${shim}" ]] && runner="${shim}"
+fi
+if [[ -z "${runner}" ]]; then
+	[[ $# -eq 0 || "${1:-}" == "--stdin-path" ]] && cat
+	exit 0
+fi
+
+if [[ "${1:-}" == "--stdin-path" ]]; then
+	exec "${runner}" format --write-stdout --stdin-path "$2"
+fi
+if [[ $# -eq 0 ]]; then
+	exec "${runner}" format --write-stdout
+fi
+exec "${runner}" format "$@"
