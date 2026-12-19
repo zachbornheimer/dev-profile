@@ -1,0 +1,5 @@
+# C# formatting: dprint runs CSharpier through bin/dev-profile-csharp-format.
+# Pin the SDK too, so `mise install` has the dotnet that installs and runs the tool.
+[tools]
+dotnet = "10.0.405"
+"dotnet:CSharpier" = "1.4.3"

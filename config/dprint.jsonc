@@ -29,6 +29,7 @@
     "**/vendor",
     "**/third_party",
     "**/target",
+    "**/obj",
     "**/.git",
     "**/dist",
     "**/.runners",
@@ -129,6 +130,16 @@
         "command": "dev-profile-swift-format --stdin-path {{file_path}}",
         "exts": [
           "swift"
+        ]
+      },
+      {
+        "command": "dev-profile-csharp-format --stdin-path {{file_path}}",
+        "cacheKeyFiles": [
+          "../languages/dotnet/tools.toml"
+        ],
+        "exts": [
+          "cs",
+          "csx"
         ]
       },
       {

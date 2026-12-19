@@ -30,7 +30,7 @@ unset MISE_GLOBAL_CONFIG_FILE MISE_TRUSTED_CONFIG_PATHS
 #    fragment they came from is gone.
 [ -f "${root}/profile/mise.toml" ] || fail "profile/mise.toml is missing"
 [ ! -e "${root}/config/tools.toml" ] || fail "config/tools.toml still exists; the pins belong in languages/<lang>/tools.toml"
-for lang in common agents docker go kubernetes node python ruby rust terraform; do
+for lang in common agents docker dotnet go kubernetes node python ruby rust terraform; do
 	[ -f "${root}/languages/${lang}/tools.toml" ] || fail "languages/${lang}/tools.toml is missing"
 done
 

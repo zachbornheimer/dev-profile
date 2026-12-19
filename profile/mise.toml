@@ -9,6 +9,7 @@ include = [
   "../languages/common/tools.toml",
   "../languages/agents/tools.toml",
   "../languages/docker/tools.toml",
+  "../languages/dotnet/tools.toml",
   "../languages/go/tools.toml",
   "../languages/kubernetes/tools.toml",
   "../languages/node/tools.toml",
