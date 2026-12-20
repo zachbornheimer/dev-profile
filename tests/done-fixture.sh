@@ -327,4 +327,31 @@ done
 [[ "$(git -C "$repo" hash-object .git/FETCH_HEAD)" == "$fetch_before" && "$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_mtime_ns)' "$repo/.git/FETCH_HEAD")" == "$fetch_mtime" ]] || fail 'informational command fetched'
 [[ "$(git -C "$repo" --no-optional-locks status --porcelain)" == "$status_before" && "$(git -C "$repo" stash list --format=%H)" == "$stash_before" ]] || fail 'informational command changed status or stashes'
 [[ "$(cat "$repo/info.txt")" == informational ]] || fail 'informational command changed bytes'
+# A managed fork caches its default branch as `fork`, the config lane. A topic
+# already shipped on the upstream mirror is an ancestor of nothing prune measures,
+# so `wt step prune` plans nothing. done-prune must still remove that worktree and
+# keep a sibling whose tip the mirror does not contain.
+setup_clone shipped-base
+git -C "$repo" config worktrunk.default-branch fork
+git -C "$repo" branch fork
+git -C "$repo" remote set-url origin "$origin"
+git -C "$origin" fetch -q "$repo" fork:fork
+commit_file "$repo" shipped.txt shipped
+git -C "$repo" branch shipped
+git -C "$origin" fetch -q "$repo" main:main
+git -C "$origin" symbolic-ref HEAD refs/heads/main
+git -C "$repo" remote add upstream "$origin"
+git -C "$repo" fetch -q upstream
+git -C "$repo" remote set-head upstream --auto >/dev/null
+git -C "$repo" fetch -q origin
+git -C "$repo" worktree add -q -b shipped-topic "$work/shipped-topic" shipped
+commit_file "$repo" unique.txt unique
+git -C "$repo" branch unique-topic
+git -C "$repo" switch -q fork
+(cd "$repo" && wt -y prune) >"$work/shipped-base.out" 2>&1 || fail "shipped base: $(cat "$work/shipped-base.out")"
+[[ ! -d "$work/shipped-topic" ]] || fail 'worktree shipped on the upstream mirror must be removed'
+[[ -z "$(git -C "$repo" for-each-ref refs/heads/shipped-topic)" ]] || fail 'shipped topic branch must be deleted'
+git -C "$repo" show-ref --verify --quiet refs/heads/unique-topic || fail 'unshipped topic must be kept'
+git -C "$repo" show-ref --verify --quiet refs/heads/fork || fail 'fork lane must be kept'
+
 echo 'done fixture ok (keep, hooks, remote rejection, detached, stashes, conflicts, locked worktrees, size, nested, dry-run, unpublished)'

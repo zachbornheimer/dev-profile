@@ -190,7 +190,52 @@ wt done-lifecycle
 '''
 retire = "wt done -- --drop {{ args }}"
 drop = "wt done -- --drop {{ args }}"
-prune = "wt step prune --min-age=0s {{ args }}"
+prune = '''
+set -eu
+# wt step prune measures against the configured default branch. A managed fork
+# caches that as `fork`, the config lane, so a topic already shipped on the
+# upstream mirror or a promoted build tag never qualifies. This alias runs
+# under `sh`, so the shipped pass stays POSIX.
+state=$(mktemp -d)
+trap 'rm -rf "$state"' EXIT HUP INT TERM
+wt step prune --min-age=0s {{ args }}
+: >"$state/bases"
+: >"$state/branches"
+upstream=$(git rev-parse --symbolic-full-name refs/remotes/upstream/HEAD 2>/dev/null || true)
+case "$upstream" in
+  refs/remotes/*) printf '%s\n' "$upstream" >>"$state/bases" ;;
+esac
+git for-each-ref --sort=-creatordate --format='%(refname)' --count=1 'refs/tags/build-*' >>"$state/bases"
+[ -s "$state/bases" ] || exit 0
+wt list --format=json >"$state/worktrees"
+jq -r '.items[] | select(.worktree.main != true) | select([.worktree.changes.staged, .worktree.changes.modified, .worktree.changes.untracked, .worktree.changes.conflicted] | any) | .worktree.path' "$state/worktrees" >"$state/dirty"
+while IFS= read -r base; do
+  [ -n "$base" ] || continue
+  git merge-base --is-ancestor "$base" "$base" 2>/dev/null || continue
+  jq -r '.items[] | select(.worktree.main != true) | select(.worktree.detached != true) | [.head.sha, .worktree.path, .branch] | @tsv' "$state/worktrees" |
+    while IFS=$(printf '\t') read -r sha path branch; do
+      [ -n "$path" ] && [ -d "$path" ] || continue
+      grep -Fxq -- "$path" "$state/dirty" && continue
+      git merge-base --is-ancestor "$sha" "$base" || continue
+      wt -C "$path" remove --yes --foreground --no-delete-branch
+      [ -n "$branch" ] && printf '%s\n' "$branch" >>"$state/branches"
+    done
+done <"$state/bases"
+protected='^(fork|main|master)$|^backup/'
+while IFS= read -r name; do
+  [ -n "$name" ] || continue
+  printf '%s\n' "$name" | grep -Eq "$protected" && continue
+  git show-ref --verify --quiet "refs/heads/$name" || continue
+  sha=$(git rev-parse "refs/heads/$name")
+  shipped=0
+  while IFS= read -r base; do
+    [ -n "$base" ] || continue
+    git merge-base --is-ancestor "$sha" "$base" && shipped=1 && break
+  done <"$state/bases"
+  [ "$shipped" = 1 ] || continue
+  git branch -D "$name"
+done <"$state/branches"
+'''
 tree-for-changes = '''
 {% if args %}
 if ! git rev-parse --verify -q HEAD >/dev/null 2>&1; then
