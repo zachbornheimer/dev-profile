@@ -29,6 +29,10 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Create a signed checkpoint with the normal profile identity and signing.
+# A runner without that identity cannot produce one, and inventing an identity
+# is forbidden, so the fixture fails closed instead of signing as someone else.
+git config --global --get user.email >/dev/null ||
+	fail 'no git identity configured; the fixture signs checkpoints as the profile user'
 git init --quiet --bare "$work/history.git"
 tree="$(git --git-dir="$work/history.git" mktree </dev/null)"
 tip="$(printf 'fixture\n' | git --git-dir="$work/history.git" commit-tree "$tree")"
