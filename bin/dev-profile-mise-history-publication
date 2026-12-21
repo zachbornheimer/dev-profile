@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Read-only publication evidence for repair proofs and watchdog ticks.
+
+Git fetches go into a disposable object store, never the saved history. Exit 0
+means resolved; 1 means a conclusive fault; 2 means observation is inconclusive.
+"""
+
+import argparse
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+class Unknown(Exception):
+    """Required evidence could not be observed."""
+
+
+def command(args, limit, env=None, allowed=(0,)):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=limit, env=env)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Unknown(f"{args[0]} observation failed: {error}") from error
+    if result.returncode not in allowed:
+        raise Unknown(f"{args[0]} exited {result.returncode}: {result.stderr.strip()[:300]}")
+    return result
+
+
+def required(record, key, kind):
+    if not isinstance(record, dict) or key not in record or type(record[key]) is not kind:
+        raise Unknown(f"missing or invalid {key}")
+    return record[key]
+
+
+def nullable(record, key):
+    if key not in record or (record[key] is not None and not isinstance(record[key], str)):
+        raise Unknown(f"missing or invalid nullable {key}")
+    return record[key]
+
+
+def status(mise, limit):
+    raw = command([mise, "dot", "status", "--json"], limit).stdout
+    try:
+        history = required(json.loads(raw), "history", dict)
+        sync = required(history, "sync", dict)
+        for key in ("enabled",):
+            required(history, key, bool)
+        for key in ("pending_operations", "checkpoints"):
+            if required(history, key, int) < 0:
+                raise Unknown(f"negative {key}")
+        # unsaved=null explicitly means comparison unavailable, not a clean tree.
+        for key in ("unsaved",):
+            if not all(isinstance(item, str) for item in required(history, key, list)):
+                raise Unknown(f"invalid {key}")
+        nullable(history, "unavailable")
+        for key in ("history_repo",):
+            if not required(history, key, str).strip():
+                raise Unknown(f"empty {key}")
+        for key in ("origin", "branch", "mode"):
+            if not required(sync, key, str).strip():
+                raise Unknown(f"empty {key}")
+        for key in ("last_error", "failing_since", "application_failure", "validation_error",
+                    "last_publish", "last_fetch", "last_apply"):
+            nullable(sync, key)
+        for key in ("pending_applications", "conflicts"):
+            required(sync, key, list)
+        if not all(isinstance(item, str) for item in sync["pending_applications"]):
+            raise Unknown("invalid pending_applications")
+        if not all(isinstance(item, list) and len(item) == 2
+                   and all(isinstance(part, str) for part in item) for item in sync["conflicts"]):
+            raise Unknown("invalid conflicts")
+        required(sync, "declarations_changed", bool)
+        if required(sync, "consecutive_failures", int) < 0:
+            raise Unknown("negative consecutive_failures")
+        for key in ("not_applied", "omitted", "nested"):
+            if key in history and not isinstance(history[key], list):
+                raise Unknown(f"invalid {key}")
+        if "home_move" in history and not isinstance(history["home_move"], str):
+            raise Unknown("invalid home_move")
+    except (ValueError, TypeError) as error:
+        raise Unknown(f"invalid status JSON: {error}") from error
+    return history
+
+
+def git(repo, *args, limit=10, env=None, allowed=(0,)):
+    return command(["git", "--git-dir", repo, *args], limit, env, allowed)
+
+
+def saved(history, limit):
+    repo = str(Path(history["history_repo"]).expanduser().resolve())
+    tip = git(repo, "rev-parse", "--verify", "HEAD^{commit}", limit=limit).stdout.strip()
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tip):
+        raise Unknown("invalid saved revision")
+    sync = history["sync"]
+    git(repo, "check-ref-format", "refs/heads/" + sync["branch"], limit=limit)
+    return dict(repo=repo, origin=sync["origin"], branch=sync["branch"], tip=tip)
+
+
+def encode(baseline):
+    return base64.urlsafe_b64encode(json.dumps(baseline, sort_keys=True).encode()).decode()
+
+
+def remote_tip(basis, limit):
+    ref = "refs/heads/" + basis["branch"]
+    result = command(["git", "ls-remote", "--exit-code", "--", basis["origin"], ref], limit)
+    rows = result.stdout.splitlines()
+    if len(rows) != 1 or len(rows[0].split()) != 2 or rows[0].split()[1] != ref:
+        raise Unknown("invalid remote branch observation")
+    tip = rows[0].split()[0]
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tip):
+        raise Unknown("invalid remote revision")
+    return tip
+
+
+def publication(basis, baseline, limit):
+    if baseline is not None:
+        if any(baseline.get(key) != basis[key] for key in ("repo", "origin", "branch")):
+            raise Unknown("incident destination changed")
+        if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", str(baseline.get("tip", ""))):
+            raise Unknown("incident checkpoint baseline missing or invalid")
+    remote = remote_tip(basis, limit)
+    # A remote descendant might not exist locally. Fetch into scratch storage:
+    # no saved refs, tracking refs, indexes or FETCH_HEAD are changed.
+    with tempfile.TemporaryDirectory(prefix="mise-publication-") as directory:
+        command(["git", "init", "--bare", "--object-format=" +
+                 ("sha256" if len(basis["tip"]) == 64 else "sha1"), directory], limit)
+        env = dict(os.environ, GIT_ALTERNATE_OBJECT_DIRECTORIES=str(Path(basis["repo"]) / "objects"))
+        git(directory, "fetch", "--no-tags", "--no-write-fetch-head", "--", basis["origin"],
+            "refs/heads/" + basis["branch"], limit=limit, env=env)
+        for tip in (basis["tip"], remote, *((baseline["tip"],) if baseline else ())):
+            git(directory, "cat-file", "-e", tip + "^{commit}", limit=limit, env=env)
+        def ancestor(left, right):
+            return git(directory, "merge-base", "--is-ancestor", left, right,
+                       limit=limit, env=env, allowed=(0, 1)).returncode == 0
+        preserved = baseline is None or (ancestor(baseline["tip"], basis["tip"])
+                                         and ancestor(baseline["tip"], remote))
+        covered = ancestor(basis["tip"], remote)
+    if remote_tip(basis, limit) != remote:
+        raise Unknown("remote branch changed during observation")
+    return covered, preserved, remote
+
+
+def verdict(history, covered, preserved):
+    sync = history["sync"]
+    if not preserved:
+        return "unresolved", "incident checkpoint baseline is no longer preserved"
+    if sync["mode"] != "sync":
+        return "unresolved", "publishing is not enabled (mode=" + sync["mode"] + ")"
+    if sync["last_error"] and sync["last_error"].strip():
+        return "blocked", sync["last_error"]
+    if sync["conflicts"]:
+        return "blocked", "sync conflicts are blocking publishing; run mise dot conflicts"
+    if not covered:
+        return "blocked", "saved history contains unpublished checkpoints"
+    if (not history["enabled"] or history["unavailable"] or history["unsaved"]
+            or history["pending_operations"] or history.get("not_applied")
+            or history.get("omitted") or history.get("home_move")
+            or sync["pending_applications"] or sync["declarations_changed"]
+            or any(sync[key] is not None for key in ("last_error", "failing_since",
+                                                     "application_failure", "validation_error"))
+            or sync["consecutive_failures"]):
+        return "unresolved", "saved history is published but capture or application remains unresolved"
+    return "healthy", "saved history and incident baseline are published"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline")
+    parser.add_argument("--baseline-snapshot", action="store_true")
+    parser.add_argument("--proof", action="store_true")
+    args = parser.parse_args()
+    limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
+    mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
+    try:
+        history = status(mise, limit)
+        basis = saved(history, limit)
+        if args.baseline_snapshot:
+            print(encode(basis))
+            return 0
+        baseline = None
+        if args.baseline:
+            try:
+                baseline = json.loads(base64.urlsafe_b64decode(args.baseline))
+                if not isinstance(baseline, dict):
+                    raise ValueError("baseline is not an object")
+            except (ValueError, TypeError) as error:
+                raise Unknown("incident checkpoint baseline missing or invalid") from error
+        elif args.proof:
+            raise Unknown("incident checkpoint baseline missing")
+        covered, preserved, remote = publication(basis, baseline, limit)
+        # Re-read both status and HEAD. No retry loop: a new checkpoint or changed
+        # health/destination makes this tick inconclusive, never stale success.
+        current = status(mise, limit)
+        if current != history or saved(current, limit) != basis:
+            raise Unknown("saved history or status changed during observation")
+        if remote_tip(basis, limit) != remote:
+            raise Unknown("remote branch changed during observation")
+        classification, reason = verdict(history, covered, preserved)
+        result = dict(classification=classification, reason=reason, published=covered,
+                      baseline=encode(basis))
+        print(json.dumps(result))
+        return 0 if classification == "healthy" else 1
+    except Unknown as error:
+        print(json.dumps(dict(classification="unknown", reason=str(error), published=None)))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

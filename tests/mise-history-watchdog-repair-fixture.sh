@@ -28,6 +28,14 @@ python_dir="$(dirname "$python3_bin")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# Create a signed checkpoint with the normal profile identity and signing.
+git init --quiet --bare "$work/history.git"
+tree="$(git --git-dir="$work/history.git" mktree </dev/null)"
+tip="$(printf 'fixture\n' | git --git-dir="$work/history.git" commit-tree "$tree")"
+git --git-dir="$work/history.git" update-ref refs/heads/main "$tip"
+git --git-dir="$work/history.git" symbolic-ref HEAD refs/heads/main
+git clone --quiet --bare "$work/history.git" "$work/remote.git"
+export FIXTURE_HISTORY="$work/history.git" FIXTURE_REMOTE="$work/remote.git"
 export HOME="$work/home"
 # The watchdog honours an inherited log dir; a login shell exports the real one,
 # which would send every tick's log outside this fixture's HOME.
@@ -43,9 +51,26 @@ export ATASK_DB="$work/atask.db"
 export ATASK_OUTPUT=json
 
 # --- stubs ------------------------------------------------------------------
+cat >"$work/bin/status-json" <<'PY'
+#!/usr/bin/env python3
+import json, os, re
+from pathlib import Path
+text = Path(os.environ['MISE_STATUS']).read_text()
+match = re.search(r'last error: (.*)', text)
+error = match.group(1) if match else None
+print(json.dumps({'history': {
+    'enabled': True, 'history_repo': os.environ['FIXTURE_HISTORY'],
+    'checkpoints': 1, 'unsaved': [], 'pending_operations': 0, 'unavailable': None,
+    'sync': {'origin': os.environ['FIXTURE_REMOTE'], 'branch': 'main', 'mode': 'sync',
+             'last_publish': None, 'last_fetch': None, 'last_apply': None,
+             'pending_applications': [], 'conflicts': [], 'declarations_changed': False,
+             'last_error': error, 'failing_since': None, 'consecutive_failures': 0,
+             'application_failure': None, 'validation_error': None}}}))
+PY
 cat >"$work/bin/mise" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
+"dot status --json") exec status-json ;;
 "dot status") cat "$MISE_STATUS" ;;
 "dot conflicts") [ -f "${MISE_CONFLICTS:-}" ] && cat "$MISE_CONFLICTS" || echo "No sync conflicts" ;;
 "dot sync")
@@ -267,6 +292,7 @@ tick 'retry'
 
 # --- a stale/missing task id in state is replaced with a fresh task ----------
 printf 'task=at-deadbeef\nattempts=1\nlast_spawn=0\n' >"$work/state/repair-publishing-blocked"
+"$root/bin/dev-profile-mise-history-publication" --baseline-snapshot >"$work/state/repair-publication-baseline"
 : >"$SPAWN_CALLS"
 tick 'stale task id'
 [ "$(spawns)" = 1 ] || fail 'stale task id did not spawn a worker'
@@ -325,6 +351,7 @@ esac
 EOF
 chmod +x "$work/bin/atask-verifying"
 printf 'task=at-verifying\nattempts=1\nlast_spawn=%s\n' "$(($(date +%s) - 3000))" >"$work/state/repair-publishing-blocked"
+"$root/bin/dev-profile-mise-history-publication" --baseline-snapshot >"$work/state/repair-publication-baseline"
 verdict="$(MISE_HISTORY_REPAIR_ATASK="$work/bin/atask-verifying" bash "$repair" --class publishing-blocked --detail x)" ||
 	fail 'a verifying objective made the repair script exit non-zero'
 grep -q '^running at-verifying (verifying for ' <<<"$verdict" || fail "a verifying objective was not reported in flight: $verdict"
@@ -345,6 +372,7 @@ exec "$FIXTURE_REAL_PGREP" -f "Automatic mise dot fallback ${FIXTURE_WORKER_MARK
 EOF
 chmod +x "$work/bin/pgrep"
 printf 'task=at-live\nattempts=1\nlast_spawn=0\n' >"$work/state/repair-publishing-blocked"
+"$root/bin/dev-profile-mise-history-publication" --baseline-snapshot >"$work/state/repair-publication-baseline"
 verdict="$(bash "$repair" --class publishing-blocked --detail x)" ||
 	fail 'a live worker made the repair script exit non-zero'
 grep -qE '^running [0-9]+ \(live worker\)$' <<<"$verdict" || fail "a live worker was not reported: $verdict"

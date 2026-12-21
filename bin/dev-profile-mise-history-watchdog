@@ -311,17 +311,46 @@ fi
 # Otherwise an omp worker run gets the failure first and resolves a conflict by
 # hand (both versions rescued first); the user hears of it only when the worker
 # cannot start, runs out of attempts, or meets a secret-scan refusal.
-status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
-stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
+PUBLICATION="$(dirname "$0")/dev-profile-mise-history-publication"
+STATE_DIR="${MISE_HISTORY_REPAIR_STATE:-$HOME/.local/state/mise-history-watchdog}"
+baseline_file="$STATE_DIR/repair-publication-baseline"
+publication_read() {
+	local code=0 baseline_args=()
+	if [ -f "$baseline_file" ]; then
+		baseline_args=(--baseline "$(cat "$baseline_file")")
+	elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
+		baseline_args=(--baseline missing)
+	fi
+	publication_out="$(MISE_HISTORY_WATCHDOG_MISE="$MISE_BIN" "$PUBLICATION" "${baseline_args[@]}")" || code=$?
+	publication_class=unknown
+	stall=""
+	if [ "$code" -le 2 ]; then
+		publication_class="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["classification"])' <<<"$publication_out")" || publication_class=unknown
+	fi
+	publication_reason="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["reason"])' <<<"$publication_out")" || publication_reason="verifier did not return valid evidence"
+	case "$publication_class" in
+	healthy) ;;
+	blocked)
+		stall="$publication_reason"
+		if [ ! -f "$baseline_file" ]; then
+			mkdir -p "$STATE_DIR"
+			python3 -c 'import json,sys; print(json.load(sys.stdin)["baseline"])' <<<"$publication_out" >"$baseline_file"
+		fi
+		;;
+	*)
+		check_incomplete=1
+		log "publication check $publication_class: $publication_reason; retaining repair state"
+		;;
+	esac
+}
+publication_read
 if [[ "${stall:-}" == *"local saved history changed while planning; reconcile again"* ]]; then
 	if mise_run "$WRITE_LIMIT_S" dot sync >/dev/null 2>&1 && mise_run "$WRITE_LIMIT_S" dot pull >/dev/null 2>&1; then
-		log "cleared stale-plan reconcile race with mise dot sync && mise dot pull"
-		status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
-		stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
+		publication_read
+		if [ "$publication_class" = healthy ]; then
+			log "cleared stale-plan reconcile race with mise dot sync && mise dot pull"
+		fi
 	fi
-fi
-if [ -z "$stall" ] && grep -q 'conflict(s)' <<<"$status"; then
-	stall="sync conflicts are blocking publishing; run mise dot conflicts"
 fi
 # The status text keeps one flattened line, so a push's real cause is often
 # gone before a worker reads it (2026-12-03: a stray mise settings WARN filled
@@ -330,9 +359,8 @@ fi
 # becomes the detail, so a worker reads what the push actually said.
 if [ -n "$stall" ] && [ "$stall" != "sync conflicts are blocking publishing; run mise dot conflicts" ]; then
 	if retry_out="$(mise_run "$WRITE_LIMIT_S" dot sync 2>&1)"; then
-		status="$(mise_run "$READ_LIMIT_S" dot status 2>/dev/null || true)"
-		stall="$(sed -n 's/.*✗ last error: //p' <<<"$status" | head -1)"
-		if [ -z "$stall" ]; then
+		publication_read
+		if [ "$publication_class" = healthy ]; then
 			log "cleared publish stall with mise dot sync: $(tr '\n\r' '  ' <<<"$retry_out" | cut -c1-200)"
 		fi
 	else
@@ -393,6 +421,14 @@ fi
 
 # Keep the ledger when apply was inconclusive or an escalation lacked detail.
 # Otherwise an active worker could lose its cooldown and attempt budget.
+# Daily saves and successful repairs may create new checkpoints after the
+# initial observation. Revalidate before clearing the incident ledger.
+if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
+	publication_read
+	if [ -n "$stall" ]; then
+		escalate publishing-blocked "$stall"
+	fi
+fi
 if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
 	"$REPAIR" --clear >/dev/null 2>&1 || true
 fi
