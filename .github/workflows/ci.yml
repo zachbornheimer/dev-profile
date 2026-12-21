@@ -37,6 +37,12 @@ jobs:
           export MISE_GLOBAL_CONFIG_FILE="${GITHUB_WORKSPACE}/profile/mise.toml"
           echo "MISE_GLOBAL_CONFIG_FILE=${MISE_GLOBAL_CONFIG_FILE}" >>"$GITHUB_ENV"
           "${GITHUB_WORKSPACE}/bin/dev-profile-tools-install"
+      # The runner has no ~/.gitconfig. Fixtures that commit take identity from the
+      # environment rather than setting it themselves.
+      - name: Git identity for fixtures that commit
+        run: |
+          git config --global user.name "dev-profile ci"
+          git config --global user.email "ci@example.invalid"
       - name: Test
         # Pins live in the repo. There is no generate step.
         env:
