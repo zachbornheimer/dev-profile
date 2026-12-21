@@ -211,12 +211,16 @@ publishing-blocked)
 		# normalized evidence is verified by the emitted proof itself, so a steady
 		# tick costs no status read.
 		if ! python3 -c 'import base64,json,sys; d=json.loads(base64.urlsafe_b64decode(sys.stdin.read())); sys.exit(0 if "origin_digest" in d and "origin" not in d else 1)' <<<"$baseline" 2>/dev/null; then
-			if normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")"; then
+			if normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
 				baseline="$normalized"
 				if [ "$DRY_RUN" = 0 ]; then
 					printf '%s\n' "$baseline" >"$baseline_file"
 				fi
 			elif [ "$DRY_RUN" = 0 ]; then
+				if grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+					printf 'alerted %s\n' unknown
+					exit 0
+				fi
 				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
 				exit 2
 			else
@@ -227,6 +231,12 @@ publishing-blocked)
 		# A legacy incident may already have been repaired. Today's checkpoint
 		# is not evidence of its original saved history.
 		if [ "$DRY_RUN" = 0 ]; then
+			# Permanent: the original checkpoint is gone, so tell a person once.
+			if grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+				printf 'alerted %s\n' unknown
+				exit 0
+			fi
+			printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
 			printf '%s\n' 'incident publication baseline missing; no repair started' >&2
 			exit 2
 		fi
