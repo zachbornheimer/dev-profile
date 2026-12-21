@@ -133,6 +133,7 @@ def git_environment():
         "GIT_PREFIX",
         "GIT_SHALLOW_FILE",
         "GIT_COMMON_DIR",
+        "GIT_NAMESPACE",
     }
     env = {
         key: value
@@ -177,7 +178,10 @@ def saved(history, limit):
 
 
 def destination_digest(origin):
-    return hashlib.sha256(origin.encode()).hexdigest()
+    # Credentials are transport state, not destination identity. Only strip
+    # URL userinfo: local paths and scp-style destinations retain their names.
+    address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@", r"\1", origin)
+    return hashlib.sha256(address.encode()).hexdigest()
 
 
 def encode(baseline):
@@ -343,10 +347,14 @@ def verdict(history, covered, preserved):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline")
+    baseline_input = parser.add_mutually_exclusive_group()
+    baseline_input.add_argument("--baseline")
+    baseline_input.add_argument("--baseline-stdin", action="store_true")
     parser.add_argument("--baseline-snapshot", action="store_true")
     parser.add_argument("--proof", action="store_true")
     args = parser.parse_args()
+    if args.baseline_stdin:
+        args.baseline = sys.stdin.read().strip()
     mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
     try:
         try:
