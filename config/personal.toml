@@ -14,3 +14,14 @@ exclude = ["**"]
 "~/Developer/Personal/deny.toml" = { source = "deny.toml", mode = "symlink" }
 "~/Developer/Personal/dprint.jsonc" = { source = "dprint.jsonc", mode = "symlink" }
 "~/Developer/Personal/mise.toml" = { source = "personal-overlay.toml", mode = "symlink" }
+
+# dprint resolves relative cacheKeyFiles from the config's directory. The Personal
+# config is a symlink at ~/Developer/Personal/dprint.jsonc, so expose the language
+# pins beside the code root only when this overlay is linked.
+[dotfile_groups.personal-dprint]
+root = "."
+target = "~/Developer"
+exclude = ["**"]
+
+[dotfile_groups.personal-dprint.entries]
+"~/Developer/languages" = { source = "languages", mode = "symlink" }
