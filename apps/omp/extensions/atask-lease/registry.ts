@@ -28,6 +28,11 @@ export class Registry {
     return this.#root;
   }
 
+  /** True while this process holds a live activation for `session`. */
+  owns(session: string): boolean {
+    return this.#registrations.has(session);
+  }
+
   activate(session: string): Registration | undefined {
     if (this.#registrations.has(session)) return undefined;
     const registration = Object.freeze({ session });
