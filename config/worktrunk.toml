@@ -544,7 +544,11 @@ for raw in paths.split(b'\0'):
     if stat.S_ISREG(info.st_mode) and info.st_size > limit:
         sys.exit(f'wt done: {path} over {maximum} MB')
 common = os.fsdecode(subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])).strip()
-if os.path.isdir(os.path.join(common, 'modules')):
+# A populated submodule object store blocks only retirement (--drop trashes the clone and
+# its only copy of those objects). Git creates an empty modules/ dir itself; a plain
+# `wt done` keeps the clone, so it must not fail every worktree over it.
+modules = os.path.join(common, 'modules')
+if os.environ.get('DONE_DROP') == '1' and os.path.isdir(modules) and os.listdir(modules):
     sys.exit(f'wt done: nested repository in {common}/modules')
 PY
 '''
@@ -552,7 +556,7 @@ PY
 [aliases.done-prune]
 prune = '''
 set -eu
-wt step prune --dry-run --min-age=0s --format=json >"$DONE_STATE/prune-plan"
+wt step prune --dry-run --min-age="${DONE_MIN_AGE:-1d}" --format=json >"$DONE_STATE/prune-plan"
 jq -c '.[]' "$DONE_STATE/prune-plan" | while IFS= read -r item; do
   path=$(printf '%s' "$item" | jq -r '.path // empty')
   branch=$(printf '%s' "$item" | jq -r '.branch // empty')

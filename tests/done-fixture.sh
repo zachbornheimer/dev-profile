@@ -176,6 +176,12 @@ mkdir -p "$repo/.git/modules/absent"
 if run_done retire --no-pr --owner "$fixture_owner" >"$work/submodule.out" 2>&1; then fail 'submodule object store must block retirement'; fi
 [[ -d "$repo/.git/modules/absent" ]] || fail 'submodule metadata removed'
 
+# Git creates an empty modules/ itself for any repo that declares submodules; plain done must not fail over it.
+setup_clone empty-modules
+mkdir -p "$repo/.git/modules"
+git -C "$repo" worktree add -q -b empty-modules-topic "$work/empty-modules-topic"
+run_done 'done' --no-pr >"$work/empty-modules.out" 2>&1 || fail "empty modules/ must not block plain done: $(cat "$work/empty-modules.out")"
+
 setup_clone aggregate
 git -C "$repo" worktree add -q -b reject "$work/aggregate-reject"
 printf 'reject\n' >"$work/aggregate-reject/secret.txt"
