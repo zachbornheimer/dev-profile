@@ -207,6 +207,21 @@ publishing-blocked)
 	baseline_file="$STATE_DIR/repair-publication-baseline"
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
+		if ! baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline "$baseline")"; then
+			printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
+			exit 2
+		fi
+		if [ "$DRY_RUN" = 0 ]; then
+			printf '%s\n' "$baseline" >"$baseline_file"
+		fi
+	elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
+		# A legacy incident may already have been repaired. Today's checkpoint
+		# is not evidence of its original saved history.
+		if [ "$DRY_RUN" = 0 ]; then
+			printf '%s\n' 'incident publication baseline missing; no repair started' >&2
+			exit 2
+		fi
+		baseline=missing
 	else
 		if baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot)"; then
 			if [ "$DRY_RUN" = 0 ]; then

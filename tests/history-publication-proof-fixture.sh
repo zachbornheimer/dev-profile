@@ -59,6 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
         failures.append("watchdog cleared ledger after failed publication observation")
     if tick.returncode:
         failures.append(f"watchdog crashed: {tick.stderr}")
+    ledger.unlink()
 
     # Disposable objects need no developer identity or signing service.
     env.update(GIT_AUTHOR_NAME='fixture', GIT_COMMITTER_NAME='fixture',
@@ -81,11 +82,11 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.returncode == 0, result.stderr
         tips.append(result.stdout.strip())
     oldest, middle, newest = tips
-    git('--git-dir', repo, 'update-ref', 'refs/heads/fixture', newest)
+    git('--git-dir', repo, 'update-ref', 'refs/heads/main', newest)
     git("clone", "--quiet", "--bare", repo, remote)
     def refs(local=middle, upstream=middle):
-        git("--git-dir", repo, "update-ref", "refs/heads/fixture", local)
-        git("--git-dir", repo, "symbolic-ref", "HEAD", "refs/heads/fixture")
+        git("--git-dir", repo, "update-ref", "refs/heads/main", local)
+        git("--git-dir", repo, "symbolic-ref", "HEAD", "refs/heads/main")
         git("--git-dir", remote, "update-ref", "refs/heads/fixture", upstream)
     refs()
     document = {'history': {
@@ -115,7 +116,7 @@ count.write_text(str(n))
 if control.get('sleep'): time.sleep(control['sleep'])
 if n >= control.get('change_at', 2) and control.get('concurrent'):
     subprocess.run(['git', '--git-dir', control['repo'], 'update-ref',
-                    'refs/heads/fixture', control['concurrent']], check=True)
+                    'refs/heads/main', control['concurrent']], check=True)
 if n > 1 and control.get('remote_change'):
     subprocess.run(['git', '--git-dir', control['remote'], 'update-ref',
                     'refs/heads/fixture', control['remote_change']], check=True)
@@ -149,6 +150,75 @@ sys.exit(control.get('exit', 0))
     assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
     proof_cmd = ['bash', '-c', proof]
     check('equal tips, supported nullable fields', observe(command=proof_cmd), 0)
+    # The configured remote branch is not the local saved-history branch.
+    refs(local=newest)
+    git('--git-dir', repo, 'update-ref', '--no-deref', 'HEAD', middle)
+    check('detached HEAD must not hide saved main backlog', observe(command=proof_cmd), 1)
+    refs()
+    git('--git-dir', repo, 'update-ref', '-d', 'refs/heads/main')
+    git('--git-dir', repo, 'update-ref', '--no-deref', 'HEAD', middle)
+    check('missing canonical saved branch', observe(command=proof_cmd), 2)
+    refs()
+    # A pre-existing incident without a baseline cannot acquire today's tip.
+    ledger.write_text('task=existing\nattempts=1\n')
+    reset_status()
+    legacy_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                       '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
+    legacy_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
+                        for line in legacy_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    check('legacy repair proof cannot recapture baseline', run(['bash', '-c', legacy_proof]), 2)
+    env['MISE_HISTORY_REPAIR_ATASK'] = stub('atask', 'exit 1')
+    env['MISE_HISTORY_REPAIR_PGREP'] = env['MISE_HISTORY_WATCHDOG_PGREP']
+    env['MISE_HISTORY_REPAIR_SPAWN'] = stub('omp', 'exit 1')
+    legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                          '--class', 'publishing-blocked', '--detail', 'fixture'])
+    check('legacy repair cannot start without original baseline', legacy_attempt, 2)
+    if (state / 'repair-publication-baseline').exists():
+        failures.append('legacy repair persisted a replacement baseline')
+        (state / 'repair-publication-baseline').unlink()
+    ledger.unlink()
+    # Synthetic URL credentials must not be copied into the proof or state.
+    credential_plan = observe(changed=lambda h: h['sync'].update(origin='https://fixture:synthetic-password@example.invalid/history'),
+                              command=['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                                       '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
+    import shlex
+    credential_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
+                            for line in credential_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    credential_token = shlex.split(credential_proof)[-1]
+    import base64
+    if b'synthetic-password' in base64.urlsafe_b64decode(credential_token):
+        failures.append('emitted proof baseline retains reversible URL credentials')
+    reset_status()
+    # Existing evidence is normalized without replacing its incident checkpoint.
+    original_baseline = dict(repo=str(repo), origin=str(remote), branch='fixture', tip=middle)
+    baseline_path = state / 'repair-publication-baseline'
+    baseline_path.write_text(base64.urlsafe_b64encode(json.dumps(original_baseline).encode()).decode())
+    refs(local=newest, upstream=newest)
+    reset_status()
+    preserved_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                          '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
+    preserved_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
+                           for line in preserved_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    normalized = json.loads(base64.urlsafe_b64decode(shlex.split(preserved_proof)[-1]))
+    assert normalized['tip'] == middle, 'normalization replaced original checkpoint with current tip'
+    assert 'origin' not in normalized and 'origin_digest' in normalized
+    check('normalized existing baseline proof', run(['bash', '-c', preserved_proof]), 0)
+    baseline_path.unlink()
+    refs()
+    reset_status()
+    # Git repository environment must not redirect scratch objects or grafts.
+    foreign = work / 'foreign-objects'
+    foreign.mkdir()
+    poisoned_index = work / 'foreign-index'
+    env.update(GIT_OBJECT_DIRECTORY=str(foreign), GIT_DIR=str(repo),
+               GIT_WORK_TREE=str(home), GIT_INDEX_FILE=str(poisoned_index),
+               GIT_SHALLOW_FILE=str(work / 'missing-shallow'))
+    check('repository environment isolation', observe(command=proof_cmd), 0)
+    if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
+        failures.append('verifier wrote outside its scratch object store')
+    for key in ('GIT_OBJECT_DIRECTORY', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_SHALLOW_FILE'):
+        env.pop(key)
+    refs()
     refs(upstream=newest)
     check('remote descendant', observe(command=proof_cmd), 0)
     remote_tree = git('--git-dir', remote, 'mktree')
