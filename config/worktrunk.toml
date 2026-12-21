@@ -680,22 +680,22 @@ fi
 # An unfinished merge (a fork-resolve scratch tree) is preserved, never refused: --commit concludes it as a snapshot
 # commit that keeps both parents and every conflicted file, so the worktree can then be published and removed.
 merging=0
-if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+if [ -e "$(git rev-parse --git-path MERGE_HEAD)" ] || [ -n "$(git ls-files -u)" ]; then
   [ "$DONE_COMMIT" = 1 ] || { echo 'wt done: unfinished merge requires --commit; work retained' >&2; exit 1; }
   merging=1
+  # Snapshot first: neither switching branches nor `wt step commit` works with an unfinished merge.
+  git add -A
+  GIT_EDITOR=true git commit --no-edit -q -m 'chore: save unfinished merge'
 fi
 b=$(git branch --show-current)
 dirty=$(git status --porcelain)
-if [ -z "$b" ] || [ -n "$dirty" ] || [ "$merging" = 1 ]; then
+if [ -z "$b" ] || [ -n "$dirty" ]; then
   [ "$DONE_COMMIT" = 1 ] || { echo 'wt done: uncommitted or detached work requires --commit' >&2; exit 1; }
   original=$b
   if [ -z "$b" ]; then b=$(wt done-free-name -- "detached-$(git rev-parse --short=12 HEAD)");
   elif [ "$b" = '{{ default_branch }}' ]; then b=$(wt done-free-name -- wip); fi
   [ "$b" = "$original" ] || git switch -c "$b"
-  if [ "$merging" = 1 ]; then
-    git add -A
-    GIT_EDITOR=true git commit --no-edit -q -m 'chore: save unfinished merge'
-  elif [ -n "$dirty" ]; then wt step commit; fi
+  if [ -n "$dirty" ]; then wt step commit; fi
   [ "$original" != '{{ default_branch }}' ] || git switch "$original"
 fi
 '''

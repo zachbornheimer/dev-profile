@@ -107,6 +107,18 @@ snapshot=backup/conflicts/midmerge/scratch
 git -C "$origin" merge-base --is-ancestor "$(git -C "$repo" rev-parse main)" "$snapshot" || fail 'main side lost from published snapshot'
 git -C "$origin" show "$snapshot:base.txt" | grep -q '<<<<<<<' || fail 'conflicted bytes not preserved'
 
+# A detached HEAD mid-merge (an interrupted fork-resolve tree) cannot `git switch -c` until the merge is concluded.
+setup_clone detachedmerge
+git -C "$repo" switch -q -c scratch
+commit_file "$repo" base.txt scratch-side
+git -C "$repo" switch -q main
+commit_file "$repo" base.txt main-side
+git -C "$repo" switch -q --detach scratch
+if git -C "$repo" merge main >/dev/null 2>&1; then fail 'detachedmerge fixture did not conflict'; fi
+run_done 'done' --no-pr --no-prune >"$work/detachedmerge.out" 2>&1 || fail "detached unfinished merge: $(cat "$work/detachedmerge.out")"
+[[ ! -e "$repo/.git/MERGE_HEAD" ]] || fail 'detached merge must be concluded as a snapshot'
+git -C "$origin" for-each-ref --format='%(refname)' 'refs/heads/detached-*' | grep -q . || fail 'detached snapshot not published under a detached-* branch'
+
 setup_clone linked
 git -C "$repo" worktree add -q -b topic "$work/linked-topic"
 printf 'linked\n' >"$work/linked-topic/linked.txt"
