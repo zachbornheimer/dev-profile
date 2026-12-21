@@ -58,8 +58,9 @@ assert_exit_42() {
 }
 
 write_split_private_key() {
-	printf -- '%s%s RSA %s %s-----\nMIIfixture\n%s%s RSA %s %s-----\n' \
-		'-----' BEGIN PRIVATE KEY '-----' END PRIVATE KEY >"$1"
+	local dashes='-----' kind='PRIVATE KEY'
+	printf -- '%sBEGIN RSA %s%s\nMIIfixture\n%sEND RSA %s%s\n' \
+		"${dashes}" "${kind}" "${dashes}" "${dashes}" "${kind}" "${dashes}" >"$1"
 }
 
 seed_origin_main() {
