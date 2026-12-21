@@ -310,6 +310,9 @@ exclude = ["**"]
 "~/.omp/agent/extensions/extension-timeout-repair.ts" = { source = "apps/omp/extensions/extension-timeout-repair.ts", mode = "symlink" }
 "~/.omp/agent/extensions/handler-timing.ts" = { source = "apps/omp/extensions/handler-timing.ts", mode = "symlink" }
 "~/.config/dprint/dprint.jsonc" = { source = "config/dprint.jsonc", mode = "symlink" }
+# dprint resolves relative cacheKeyFiles from the config's directory. The live global
+# config is a symlink under ~/.config/dprint, so expose the language pins beside it.
+"~/.config/languages" = { source = "languages", mode = "symlink" }
 "~/.config/hk/config.pkl" = { source = "hk/hk.pkl", mode = "symlink" }
 "~/.config/mise/conf.d/dev-profile" = { source = "profile", mode = "symlink" }
 "~/.config/worktrunk/config.toml/dev-profile" = { source = "config/worktrunk.toml", merge = true }

@@ -154,7 +154,7 @@
         ]
       },
       {
-        "command": "dprint-cue-fmt",
+        "command": "cue fmt -",
         "cacheKeyFiles": [
           "../languages/cue/tools.toml"
         ],
@@ -163,7 +163,7 @@
         ]
       },
       {
-        "command": "google-java-format",
+        "command": "google-java-format -",
         "cacheKeyFiles": [
           "../languages/java/tools.toml"
         ],
@@ -172,7 +172,7 @@
         ]
       },
       {
-        "command": "dprint-nixfmt",
+        "command": "nixfmt -",
         "cacheKeyFiles": [
           "../languages/nix/tools.toml"
         ],
