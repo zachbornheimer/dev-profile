@@ -22,6 +22,15 @@ class Unknown(Exception):
     """Required evidence could not be observed."""
 
 
+class Permanent(Unknown):
+    """Stored evidence can never be validated against the live destination."""
+
+
+# mise captures saved history on this ref; sync.branch names only the
+# destination branch on the remote.
+SAVED_HISTORY_REF = "refs/heads/main"
+
+
 def diagnostic(text):
     return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]*@", r"\1[redacted]@", text)
 
@@ -179,19 +188,18 @@ def git(repo, *args, limit=10, env=None, allowed=(0,)):
 
 def saved(history, limit):
     repo = str(Path(history["history_repo"]).expanduser().resolve())
-    # mise captures HISTORY_REF=refs/heads/main; sync.branch names only the
-    # destination branch. Detached or redirected HEAD cannot hide saved history.
+    # Detached or redirected HEAD cannot hide saved history.
     tip = git(
         repo,
         "rev-parse",
         "--verify",
-        "refs/heads/main^{commit}",
+        SAVED_HISTORY_REF + "^{commit}",
         limit=limit,
         allowed=(0, 128),
     )
     if tip.returncode:
         raise Unknown(
-            "cannot read saved history branch refs/heads/main: "
+            f"cannot read saved history branch {SAVED_HISTORY_REF}: "
             + diagnostic(tip.stderr.strip())
         )
     tip = tip.stdout.strip()
@@ -210,7 +218,9 @@ def destination_digest(origin):
     # Greedy up to the last @ before the path, so an unescaped @ inside the
     # credential cannot leave part of it in the hashed spelling.
     address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/]*@", r"\1", origin)
-    if re.search(r"^[^:]+:[^@/]+@", address):
+    # The user part of an scp-style address cannot contain a path separator,
+    # so a local path such as /srv/a:b@c/repo is not mistaken for credentials.
+    if re.search(r"^[^:/]+:[^@/]+@", address):
         raise Unknown("origin carries credentials in a non-URL spelling")
     return hashlib.sha256(address.encode()).hexdigest()
 
@@ -290,19 +300,22 @@ def validate_baseline(basis, baseline):
         # destination field for comparison, but never emit it in a new proof.
         origin_digest = baseline.get("origin_digest")
         if origin_digest is None and isinstance(baseline.get("origin"), str):
-            origin_digest = destination_digest(baseline["origin"])
+            try:
+                origin_digest = destination_digest(baseline["origin"])
+            except Unknown as error:
+                raise Permanent(str(error)) from None
         if not isinstance(origin_digest, str) or not re.fullmatch(
             r"[0-9a-f]{64}", origin_digest
         ):
-            raise Unknown("incident destination baseline missing or invalid")
+            raise Permanent("incident destination baseline missing or invalid")
         if any(
             baseline.get(key) != basis[key] for key in ("repo", "branch")
         ) or origin_digest != destination_digest(basis["origin"]):
-            raise Unknown("incident destination changed")
+            raise Permanent("incident destination changed")
         if not isinstance(baseline.get("tip"), str) or not re.fullmatch(
             r"(?:[0-9a-f]{40}|[0-9a-f]{64})", baseline["tip"]
         ):
-            raise Unknown("incident checkpoint baseline missing or invalid")
+            raise Permanent("incident checkpoint baseline missing or invalid")
 
 
 def publication(basis, baseline, limit):
@@ -483,11 +496,11 @@ def main():
         print(json.dumps(result))
         return 0 if classification == "healthy" else 1
     except Unknown as error:
-        print(
-            json.dumps(
-                dict(classification="unknown", reason=str(error), published=None)
-            )
-        )
+        result = dict(classification="unknown", reason=str(error), published=None)
+        if isinstance(error, Permanent):
+            # Stored evidence that can never match: retrying cannot help.
+            result["permanent"] = True
+        print(json.dumps(result))
         return 2
 
 

@@ -237,13 +237,18 @@ publishing-blocked)
 					persist_baseline
 				fi
 			elif [ "$DRY_RUN" = 0 ]; then
-				if [ "$baseline_kind" = legacy ]; then
+				if [ "$baseline_kind" = legacy ] && ! python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("permanent") is True else 1)' <<<"${normalized:-}" 2>/dev/null; then
 					# Valid legacy evidence survives an unavailable observation.
 					# Retain it and retry later without permanently alerting.
 					printf 'running %s\n' 'baseline observation unavailable'
 					exit 0
 				fi
-				# Permanent: a corrupt baseline fails every tick, so tell a person once.
+				# Permanent: a corrupt baseline, or a legacy one that can never match the
+				# live destination, fails every tick, so tell a person once.
+				if grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+					printf 'alerted %s\n' unknown
+					exit 0
+				fi
 				printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
 				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
 				exit 2
