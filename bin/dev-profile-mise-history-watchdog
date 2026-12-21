@@ -263,20 +263,13 @@ if [ "$op_live" = 0 ] && [ -n "${health:-}" ] && [ "$health" -ge 600 ] 2>/dev/nu
 	log "watcher health frozen ${health}s; restarted $SERVICE"
 fi
 
-# 3. Stale locks: the watcher syncs every 60s and its operations take
-# seconds, so a lock older than 10 minutes is orphaned (killed process,
-# wedged watcher, or crash). Age alone decides; a live-process check would
-# never fire because the watcher itself always matches it.
-for lock in operation sync.lock; do
-	f="$HIST_DIR/$lock"
-	[ -e "$f" ] || continue
-	# `date -r FILE` prints the file's mtime on both BSD and GNU date; `stat` does not agree across them.
-	lock_age=$(($(date +%s) - $(mtime_of "$f")))
-	if [ "$lock_age" -ge 600 ] && [ "$op_live" = 0 ]; then
-		rm -f "$f"
-		log "removed stale $lock (${lock_age}s old)"
-	fi
-done
+# 3. Lock files are never unlinked. Native mise holds kernel locks on the stable
+# `operation` and `sync.lock` paths; removing a file by age lets a new process
+# lock a different inode while the original owner still runs, which defeats
+# mutual exclusion (2026-12-21: 409 age-based removals, and two adoptions failed
+# with "setup history changed during adoption"). The kernel releases a dead
+# owner's lock, so a leftover file is harmless; the frozen-watcher restart in
+# step 2 is the only recovery a wedged owner needs.
 
 # 4. Encryption declarations: the policy is encrypt-by-default, and a bare
 # `{ mode = "track" }` — exactly what `mise dot track` writes — records the

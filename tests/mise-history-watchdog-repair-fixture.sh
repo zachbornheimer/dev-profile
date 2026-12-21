@@ -446,16 +446,17 @@ MISE_HISTORY_REPAIR_STATE="$work/state" bash "$repair" --clear || fail 'the clea
 [ ! -e "$work/state/repair-publishing-blocked" ] || fail 'the clear left the ledger behind'
 [ -f "$work/state/rescued/t/x.local" ] || fail 'the clear deleted a worker rescue copy'
 
-# --- a stale history lock goes, a fresh one stays (on either OS's date) ------
+# --- history lock files are never unlinked: native mise holds kernel locks on them
 reset
 healthy
 mkdir -p "$HOME/.local/state/mise/history"
 touch -t 202001010000 "$HOME/.local/state/mise/history/sync.lock"
-touch "$HOME/.local/state/mise/history/operation"
-tick 'stale lock'
-[ ! -e "$HOME/.local/state/mise/history/sync.lock" ] || fail 'a lock from 2020 was left in place'
-[ -e "$HOME/.local/state/mise/history/operation" ] || fail 'a fresh lock was removed'
-grep -q 'removed stale sync.lock' "$log" || fail "the lock removal was not logged: $(cat "$log")"
+touch -t 202001010000 "$HOME/.local/state/mise/history/operation"
+tick 'old lock files'
+[ -e "$HOME/.local/state/mise/history/sync.lock" ] || fail 'the watchdog unlinked sync.lock, which breaks native lock exclusion'
+[ -e "$HOME/.local/state/mise/history/operation" ] || fail 'the watchdog unlinked operation, which breaks native lock exclusion'
+if grep -q 'removed stale' "$log"; then fail "a lock removal was logged: $(cat "$log")"; fi
+rm -f "$HOME/.local/state/mise/history/operation" "$HOME/.local/state/mise/history/sync.lock"
 rm -f "$HOME/.local/state/mise/history/operation"
 
 # --- a live long operation is neither restarted nor stripped of its lock -----
@@ -469,7 +470,7 @@ tick 'live operation'
 if grep -q 'watcher health frozen' "$log"; then fail "a live operation's watcher was restarted: $(cat "$log")"; fi
 touch -t 202001010000 "$HOME/.local/state/mise/history/operation.json"
 tick 'abandoned operation'
-[ ! -e "$HOME/.local/state/mise/history/operation" ] || fail 'the lock of an abandoned operation was kept'
+[ -e "$HOME/.local/state/mise/history/operation" ] || fail 'the lock file of an abandoned operation was unlinked'
 grep -q 'watcher health frozen 900s' "$log" || fail 'an abandoned operation did not get its watcher restarted'
 rm -f "$HOME/.local/state/mise/history/operation.json"
 
