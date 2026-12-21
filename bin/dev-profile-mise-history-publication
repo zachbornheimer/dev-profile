@@ -8,6 +8,7 @@ means resolved; 1 means a conclusive fault; 2 means observation is inconclusive.
 import argparse
 import base64
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,10 @@ class Unknown(Exception):
     """Required evidence could not be observed."""
 
 
+def diagnostic(text):
+    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@", r"\1[redacted]@", text)
+
+
 def command(args, limit, env=None, allowed=(0,)):
     try:
         result = subprocess.run(
@@ -29,7 +34,7 @@ def command(args, limit, env=None, allowed=(0,)):
         raise Unknown(f"{args[0]} observation failed: {error}") from error
     if result.returncode not in allowed:
         raise Unknown(
-            f"{args[0]} exited {result.returncode}: {result.stderr.strip()[:300]}"
+            f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())[:300]}"
         )
     return result
 
@@ -97,7 +102,8 @@ def status(mise, limit):
         required(sync, "declarations_changed", bool)
         if required(sync, "consecutive_failures", int) < 0:
             raise Unknown("negative consecutive_failures")
-        for key in ("not_applied", "omitted", "nested"):
+        # nested describes tracked directory layout, not capture health.
+        for key in ("not_applied", "omitted"):
             if key in history and not isinstance(history[key], list):
                 raise Unknown(f"invalid {key}")
         if "home_move" in history and not isinstance(history["home_move"], str):
@@ -108,7 +114,21 @@ def status(mise, limit):
 
 
 def git(repo, *args, limit=10, env=None, allowed=(0,)):
-    return command(["git", "--git-dir", repo, *args], limit, env, allowed)
+    return command(
+        [
+            "git",
+            "-c",
+            "protocol.ext.allow=never",
+            "-c",
+            "protocol.fd.allow=never",
+            "--git-dir",
+            repo,
+            *args,
+        ],
+        limit,
+        env,
+        allowed,
+    )
 
 
 def saved(history, limit):
@@ -132,7 +152,19 @@ def encode(baseline):
 def remote_tip(basis, limit):
     ref = "refs/heads/" + basis["branch"]
     result = command(
-        ["git", "ls-remote", "--exit-code", "--", basis["origin"], ref], limit
+        [
+            "git",
+            "-c",
+            "protocol.ext.allow=never",
+            "-c",
+            "protocol.fd.allow=never",
+            "ls-remote",
+            "--exit-code",
+            "--",
+            basis["origin"],
+            ref,
+        ],
+        limit,
     )
     rows = result.stdout.splitlines()
     if len(rows) != 1 or len(rows[0].split()) != 2 or rows[0].split()[1] != ref:
@@ -147,8 +179,8 @@ def publication(basis, baseline, limit):
     if baseline is not None:
         if any(baseline.get(key) != basis[key] for key in ("repo", "origin", "branch")):
             raise Unknown("incident destination changed")
-        if not re.fullmatch(
-            r"(?:[0-9a-f]{40}|[0-9a-f]{64})", str(baseline.get("tip", ""))
+        if not isinstance(baseline.get("tip"), str) or not re.fullmatch(
+            r"(?:[0-9a-f]{40}|[0-9a-f]{64})", baseline["tip"]
         ):
             raise Unknown("incident checkpoint baseline missing or invalid")
     remote = remote_tip(basis, limit)
@@ -215,7 +247,7 @@ def verdict(history, covered, preserved):
     if sync["mode"] != "sync":
         return "unresolved", "publishing is not enabled (mode=" + sync["mode"] + ")"
     if sync["last_error"] and sync["last_error"].strip():
-        return "blocked", sync["last_error"]
+        return "blocked", diagnostic(sync["last_error"])
     if sync["conflicts"]:
         return (
             "blocked",
@@ -257,16 +289,21 @@ def main():
     parser.add_argument("--baseline-snapshot", action="store_true")
     parser.add_argument("--proof", action="store_true")
     args = parser.parse_args()
-    limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
     mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
     try:
+        try:
+            limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
+        except ValueError as error:
+            raise Unknown("invalid read limit") from error
+        if not math.isfinite(limit) or limit <= 0:
+            raise Unknown("read limit must be finite and positive")
         history = status(mise, limit)
         basis = saved(history, limit)
         if args.baseline_snapshot:
             print(encode(basis))
             return 0
         baseline = None
-        if args.baseline:
+        if args.baseline is not None:
             try:
                 baseline = json.loads(base64.urlsafe_b64decode(args.baseline))
                 if not isinstance(baseline, dict):

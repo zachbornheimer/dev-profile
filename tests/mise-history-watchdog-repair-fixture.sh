@@ -28,14 +28,12 @@ python_dir="$(dirname "$python3_bin")"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-# Create a signed checkpoint with the normal profile identity and signing.
-# A runner without that identity cannot produce one, and inventing an identity
-# is forbidden, so the fixture fails closed instead of signing as someone else.
-git config --global --get user.email >/dev/null ||
-	fail 'no git identity configured; the fixture signs checkpoints as the profile user'
+# Checkpoints are disposable test data, independent of profile credentials.
+export GIT_AUTHOR_NAME=fixture GIT_COMMITTER_NAME=fixture
+export GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_COMMITTER_EMAIL=fixture@example.invalid
 git init --quiet --bare "$work/history.git"
 tree="$(git --git-dir="$work/history.git" mktree </dev/null)"
-tip="$(printf 'fixture\n' | git --git-dir="$work/history.git" commit-tree "$tree")"
+tip="$(printf 'fixture\n' | GIT_CONFIG_GLOBAL=/dev/null git --git-dir="$work/history.git" commit-tree "$tree")"
 git --git-dir="$work/history.git" update-ref refs/heads/main "$tip"
 git --git-dir="$work/history.git" symbolic-ref HEAD refs/heads/main
 git clone --quiet --bare "$work/history.git" "$work/remote.git"

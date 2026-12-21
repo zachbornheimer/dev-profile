@@ -208,10 +208,18 @@ publishing-blocked)
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
 	else
-		baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot)" || baseline="missing"
-		if [ "$DRY_RUN" = 0 ]; then
-			mkdir -p "$STATE_DIR"
-			printf '%s\n' "$baseline" >"$baseline_file"
+		if baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot)"; then
+			if [ "$DRY_RUN" = 0 ]; then
+				mkdir -p "$STATE_DIR"
+				printf '%s\n' "$baseline" >"$baseline_file"
+			fi
+		else
+			# Never start a worker without a pre-repair preservation snapshot.
+			if [ "$DRY_RUN" = 0 ]; then
+				printf '%s\n' 'publication baseline unavailable; no repair started' >&2
+				exit 2
+			fi
+			baseline=missing
 		fi
 	fi
 	printf -v proof_command '%q --proof --baseline %q' "$script_dir/dev-profile-mise-history-publication" "$baseline"

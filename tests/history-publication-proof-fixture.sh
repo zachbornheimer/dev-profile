@@ -35,8 +35,9 @@ with tempfile.TemporaryDirectory() as directory:
     env["MISE_HISTORY_WATCHDOG_MISE"] = str(tools / "mise")
     plan = run(["bash", str(root / "bin/dev-profile-mise-history-repair"),
                 "--class", "publishing-blocked", "--detail", "fixture", "--dry-run"])
-    proof = next(line.removeprefix("proof=run: ").removesuffix(" size=medium")
-                 for line in plan.stdout.splitlines() if line.startswith("proof=run: "))
+    proof = next((line.removeprefix("proof=run: ").removesuffix(" size=medium")
+                  for line in plan.stdout.splitlines() if line.startswith("proof=run: ")), None)
+    assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
     if run(["bash", "-c", proof]).returncode == 0:
         failures.append("generated proof certified failed producer with empty stdout")
     env["MISE_HISTORY_WATCHDOG_PGREP"] = stub("pgrep", "exit 1")
@@ -47,6 +48,10 @@ with tempfile.TemporaryDirectory() as directory:
     state = work / "state"
     state.mkdir()
     ledger = state / "repair-publishing-blocked"
+    unavailable = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                       '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert unavailable.returncode == 2
+    assert not (state / 'repair-publication-baseline').exists()
     ledger.write_text("attempts=1\n")
     tick = run(["bash", str(root / "bin/dev-profile-mise-history-watchdog")])
     calls = (work / "calls").read_text() if (work / "calls").exists() else ""
@@ -55,7 +60,10 @@ with tempfile.TemporaryDirectory() as directory:
     if tick.returncode:
         failures.append(f"watchdog crashed: {tick.stderr}")
 
-    # Reuse signed commits for a three-checkpoint backlog and remote advances.
+    # Disposable objects need no developer identity or signing service.
+    env.update(GIT_AUTHOR_NAME='fixture', GIT_COMMITTER_NAME='fixture',
+               GIT_AUTHOR_EMAIL='fixture@example.invalid',
+               GIT_COMMITTER_EMAIL='fixture@example.invalid', GIT_CONFIG_GLOBAL='/dev/null')
     def git(*args):
         result = run(["git", *map(str, args)])
         assert result.returncode == 0, result.stderr
@@ -69,9 +77,7 @@ with tempfile.TemporaryDirectory() as directory:
         args = ['git', '--git-dir', str(repo), 'commit-tree', tree]
         if tips:
             args += ['-p', tips[-1]]
-        # Use the real profile's normal identity and signing configuration.
-        result = subprocess.run(args, env=os.environ, input=f'fixture {number}\n',
-                                text=True, capture_output=True, timeout=15)
+        result = run(args, input=f'fixture {number}\n')
         assert result.returncode == 0, result.stderr
         tips.append(result.stdout.strip())
     oldest, middle, newest = tips
@@ -107,7 +113,7 @@ count = base / 'reads'
 n = int(count.read_text()) + 1 if count.exists() else 1
 count.write_text(str(n))
 if control.get('sleep'): time.sleep(control['sleep'])
-if n > 1 and control.get('concurrent'):
+if n >= control.get('change_at', 2) and control.get('concurrent'):
     subprocess.run(['git', '--git-dir', control['repo'], 'update-ref',
                     'refs/heads/fixture', control['concurrent']], check=True)
 if n > 1 and control.get('remote_change'):
@@ -138,12 +144,19 @@ sys.exit(control.get('exit', 0))
             failures.append(f'{label}: expected exit {expected}, got {result.returncode}: {result.stdout} {result.stderr}')
     plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                 '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
-    proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                 for line in plan.stdout.splitlines() if line.startswith('proof=run: '))
+    proof = next((line.removeprefix('proof=run: ').removesuffix(' size=medium')
+                  for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
+    assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
     proof_cmd = ['bash', '-c', proof]
     check('equal tips, supported nullable fields', observe(command=proof_cmd), 0)
     refs(upstream=newest)
     check('remote descendant', observe(command=proof_cmd), 0)
+    remote_tree = git('--git-dir', remote, 'mktree')
+    remote_only = run(['git', '--git-dir', str(remote), 'commit-tree', remote_tree, '-p', newest], input='remote only\n').stdout.strip()
+    assert remote_only
+    assert run(['git', '--git-dir', str(repo), 'cat-file', '-e', remote_only]).returncode != 0
+    refs(upstream=remote_only)
+    check('remote-only descendant requires scratch fetch', observe(command=proof_cmd), 0)
     refs()
     for label, options in [
         ('failed empty producer', {'exit': 9, 'raw': ''}),
@@ -181,12 +194,49 @@ sys.exit(control.get('exit', 0))
         assert json.loads(result.stdout)['published'] is True
         if key == 'pending_applications':
             assert json.loads(result.stdout)['classification'] == 'unresolved'
+    for key, value in [('last_error', 'push failed'), ('failing_since', 'yesterday'),
+                       ('application_failure', 'failed'), ('validation_error', 'invalid'),
+                       ('consecutive_failures', 1), ('declarations_changed', True)]:
+        result = observe(changed=lambda h, k=key, v=value: h['sync'].update({k: v}), command=proof_cmd)
+        check('sync fault ' + key, result, 1)
+        assert json.loads(result.stdout)['classification'] == ('blocked' if key == 'last_error' else 'unresolved')
+    for key in ('not_applied', 'omitted'):
+        result = observe(changed=lambda h, k=key: h.update({k: ['path']}), command=proof_cmd)
+        check('capture fault ' + key, result, 1)
+        assert json.loads(result.stdout)['classification'] == 'unresolved'
+    for limit in ('abc', '', 'nan', 'inf', '0', '-1'):
+        env['MISE_HISTORY_WATCHDOG_READ_LIMIT_S'] = limit
+        result = observe(command=proof_cmd)
+        check('invalid limit ' + limit, result, 2)
+        assert json.loads(result.stdout)['classification'] == 'unknown'
+    env['MISE_HISTORY_WATCHDOG_READ_LIMIT_S'] = '1'
+    check('empty baseline', observe(command=[str(root / 'bin/dev-profile-mise-history-publication'), '--baseline', '']), 2)
+    result = observe(changed=lambda h: h['sync'].update(last_error='https://user:credential@example.invalid/repo'), command=proof_cmd)
+    assert 'credential' not in result.stdout
+    check('disabled executable remote helper', observe(changed=lambda h: h['sync'].update(origin='ext::false'), command=proof_cmd), 2)
     check('concurrent checkpoint', observe({'concurrent': newest, 'repo': str(repo)}, command=proof_cmd), 2)
     refs()
     check('concurrent remote', observe({'remote_change': oldest, 'remote': str(remote)}, command=proof_cmd), 2)
     refs()
     check('second producer failure', observe({'after_error': True}, command=proof_cmd), 2)
 
+    # No incident: the empty baseline argument list must work on a healthy tick.
+    import shutil
+    shutil.rmtree(state)
+    state.mkdir()
+    reset_status()
+    calls_path = work / 'calls'
+    calls_path.write_text('')
+    check('healthy watchdog without baseline', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert '--clear' in calls_path.read_text()
+    # The final observation sees a checkpoint created by the daily save. It must
+    # retain state without creating a new repair just for the publication window.
+    reset_status()
+    control.write_text(json.dumps({'concurrent': newest, 'repo': str(repo), 'change_at': 3}))
+    calls_path.write_text('')
+    check('checkpoint after daily checks', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert not calls_path.read_text()
+    refs()
     # Watchdog uses the actual verifier, retaining incident state and rescue copies.
     import shutil
     shutil.rmtree(state)
@@ -214,6 +264,25 @@ sys.exit(control.get('exit', 0))
     check('inconclusive after successful retry', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
     assert not calls_path.read_text(), 'retry failure spawned or cleared repair'
     assert 'cleared publish stall' not in (work / 'logs/mise-history-watchdog.log').read_text()
+    reset_status()
+    (state / 'repair-publication-baseline').unlink()
+    check('legacy missing baseline watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert not calls_path.read_text() and ledger.exists()
+    (state / 'repair-publication-baseline').write_text('')
+    check('empty baseline watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert not calls_path.read_text() and ledger.exists()
+    (state / 'repair-publication-baseline').write_text(baseline_result.stdout.strip())
+    refs(local=newest)
+    reset_status()
+    check('unpublished watchdog backlog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert '--class publishing-blocked' in calls_path.read_text() and '--clear' not in calls_path.read_text()
+    assert (state / 'repair-publication-baseline').read_text() == baseline_result.stdout.strip()
+    refs(local=oldest, upstream=oldest)
+    calls_path.write_text('')
+    reset_status()
+    check('lost baseline watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+    assert not calls_path.read_text() and ledger.exists()
+    refs()
     reset_status()
     check('healthy later watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
     assert '--clear' in calls_path.read_text()

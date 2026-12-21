@@ -321,7 +321,7 @@ publication_read() {
 	elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
 		baseline_args=(--baseline missing)
 	fi
-	publication_out="$(MISE_HISTORY_WATCHDOG_MISE="$MISE_BIN" "$PUBLICATION" "${baseline_args[@]}")" || code=$?
+	publication_out="$(MISE_HISTORY_WATCHDOG_MISE="$MISE_BIN" "$PUBLICATION" ${baseline_args[@]+"${baseline_args[@]}"})" || code=$?
 	publication_class=unknown
 	stall=""
 	if [ "$code" -le 2 ]; then
@@ -426,7 +426,10 @@ fi
 if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
 	publication_read
 	if [ -n "$stall" ]; then
-		escalate publishing-blocked "$stall"
+		# A checkpoint from the daily save may still await the watcher. Keep
+		# state, but let the next tick's bounded sync retry assess the stall.
+		check_incomplete=1
+		log "publication changed after daily checks; retaining repair state"
 	fi
 fi
 if [ "$escalated" = 0 ] && [ "$check_incomplete" = 0 ]; then
