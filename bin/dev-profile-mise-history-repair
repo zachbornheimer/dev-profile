@@ -207,12 +207,21 @@ publishing-blocked)
 	baseline_file="$STATE_DIR/repair-publication-baseline"
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
-		if ! baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")"; then
-			printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
-			exit 2
-		fi
-		if [ "$DRY_RUN" = 0 ]; then
-			printf '%s\n' "$baseline" >"$baseline_file"
+		# Only legacy evidence (still carrying a reversible origin) is rewritten;
+		# normalized evidence is verified by the emitted proof itself, so a steady
+		# tick costs no status read.
+		if ! python3 -c 'import base64,json,sys; d=json.loads(base64.urlsafe_b64decode(sys.stdin.read())); sys.exit(0 if "origin_digest" in d and "origin" not in d else 1)' <<<"$baseline" 2>/dev/null; then
+			if normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")"; then
+				baseline="$normalized"
+				if [ "$DRY_RUN" = 0 ]; then
+					printf '%s\n' "$baseline" >"$baseline_file"
+				fi
+			elif [ "$DRY_RUN" = 0 ]; then
+				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
+				exit 2
+			else
+				baseline=missing
+			fi
 		fi
 	elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
 		# A legacy incident may already have been repaired. Today's checkpoint
