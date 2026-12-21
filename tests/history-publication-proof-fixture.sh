@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,15 +39,22 @@ with tempfile.TemporaryDirectory() as directory:
                       for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
         assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
         return proof
-    def baseline_of(plan):
+    def baseline_token(plan):
         proof = proof_of(plan)
-        tokens = shlex.split(proof)
-        if '--baseline' not in tokens:
-            failures.append(f'proof has no --baseline argument: {proof!r}')
+        try:
+            tokens = shlex.split(proof)
+            return tokens[tokens.index('--baseline') + 1]
+        except (ValueError, IndexError) as error:
+            failures.append(f'proof has no parseable --baseline argument: {error}: {proof!r}')
+            return None
+
+    def baseline_of(plan):
+        token = baseline_token(plan)
+        if token is None:
             return None
         try:
-            return json.loads(base64.urlsafe_b64decode(tokens[tokens.index('--baseline') + 1]))
-        except (ValueError, IndexError) as error:
+            return json.loads(base64.urlsafe_b64decode(token))
+        except ValueError as error:
             failures.append(f'proof baseline is not decodable: {error}')
             return None
     stub("mise", 'case "$*" in "dot status"*) exit 9 ;; *) exit 0 ;; esac')
@@ -207,8 +215,7 @@ sys.exit(control.get('exit', 0))
     corrupt_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                         '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     check('corrupt baseline still previews under dry-run', corrupt_plan, 0)
-    corrupt_tokens = shlex.split(proof_of(corrupt_plan))
-    if corrupt_tokens[corrupt_tokens.index('--baseline') + 1] != 'missing':
+    if baseline_token(corrupt_plan) != 'missing':
         failures.append('corrupt baseline preview did not degrade to a missing baseline')
     (state / 'repair-publication-baseline').unlink()
     ledger.unlink(missing_ok=True)
@@ -222,7 +229,8 @@ sys.exit(control.get('exit', 0))
     if 'synthetic-password' in json.dumps(credential_baseline) or 'origin' in credential_baseline or 'synthetic-password' in credential_proof:
         failures.append('emitted proof baseline retains reversible URL credentials')
     # A transport exception must not copy a credential-bearing argv to JSON.
-    real_git = subprocess.run(['which', 'git'], env=env, text=True, capture_output=True, check=True).stdout.strip()
+    real_git = shutil.which('git', path=env.get('PATH'))
+    assert real_git, 'git is required by the fixture'
     fake_git = tools / 'git'
     fake_git.write_text('''#!/usr/bin/env python3
 import os, sys, time

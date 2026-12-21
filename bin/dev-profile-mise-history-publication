@@ -39,10 +39,10 @@ def command(args, limit, env=None, allowed=(0,)):
             if isinstance(error, subprocess.TimeoutExpired)
             else "could not start"
         )
-        raise Unknown(f"{args[0]} observation {reason}") from error
+        raise Unknown(f"{args[0]} observation {reason}") from None
     if result.returncode not in allowed:
         raise Unknown(
-            f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())[:300]}"
+            f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())}"
         )
     return result
 
@@ -189,7 +189,10 @@ def saved(history, limit):
         allowed=(0, 128),
     )
     if tip.returncode:
-        raise Unknown("saved history branch refs/heads/main is missing")
+        raise Unknown(
+            "saved history branch refs/heads/main is missing: "
+            + diagnostic(tip.stderr.strip())
+        )
     tip = tip.stdout.strip()
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tip):
         raise Unknown("invalid saved revision")

@@ -221,7 +221,7 @@ except (ValueError,TypeError):
  normalized=legacy=False
 sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null || baseline_kind=$?
 		if [ "$baseline_kind" != 0 ]; then
-			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" = 2 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != 1 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
 				printf 'alerted %s\n' unknown
 				exit 0
 			fi
