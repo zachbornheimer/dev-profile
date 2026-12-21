@@ -88,6 +88,25 @@ commit_file "$repo" extra.txt later
 run_done 'done' --no-pr --no-prune >"$work/conflict2.out" 2>&1 || fail "second diverged snapshot: $(cat "$work/conflict2.out")"
 [[ "$(git -C "$origin" rev-parse backup/conflicts/conflict/feature)" == "$local_tip" ]] || fail 'prior conflict backup overwritten'
 
+# An unfinished merge (the shape a fork-resolve scratch tree is left in) must be snapshotted, not refused.
+setup_clone midmerge
+git -C "$repo" switch -q -c scratch
+commit_file "$repo" base.txt scratch-side
+git -C "$repo" switch -q main
+commit_file "$repo" base.txt main-side
+git -C "$repo" switch -q scratch
+if git -C "$repo" merge main >/dev/null 2>&1; then fail 'midmerge fixture did not conflict'; fi
+[[ -e "$repo/.git/MERGE_HEAD" ]] || fail 'midmerge fixture has no merge in progress'
+if run_done 'done' --no-commit --no-pr --no-prune >"$work/midmerge-nocommit.out" 2>&1; then fail 'unfinished merge must be refused under --no-commit'; fi
+[[ -e "$repo/.git/MERGE_HEAD" ]] || fail 'refused done must leave the merge untouched'
+run_done 'done' --no-pr --no-prune >"$work/midmerge.out" 2>&1 || fail "unfinished merge: $(cat "$work/midmerge.out")"
+[[ ! -e "$repo/.git/MERGE_HEAD" ]] || fail 'merge must be concluded as a snapshot'
+[[ "$(git -C "$repo" rev-list --parents -n1 scratch | wc -w)" == 3 ]] || fail 'snapshot must keep both merge parents'
+snapshot=backup/conflicts/midmerge/scratch
+[[ "$(git -C "$origin" rev-parse "$snapshot")" == "$(git -C "$repo" rev-parse scratch)" ]] || fail 'snapshot not published'
+git -C "$origin" merge-base --is-ancestor "$(git -C "$repo" rev-parse main)" "$snapshot" || fail 'main side lost from published snapshot'
+git -C "$origin" show "$snapshot:base.txt" | grep -q '<<<<<<<' || fail 'conflicted bytes not preserved'
+
 setup_clone linked
 git -C "$repo" worktree add -q -b topic "$work/linked-topic"
 printf 'linked\n' >"$work/linked-topic/linked.txt"
@@ -327,4 +346,4 @@ done
 [[ "$(git -C "$repo" hash-object .git/FETCH_HEAD)" == "$fetch_before" && "$(python3 -c 'import os,sys; print(os.stat(sys.argv[1]).st_mtime_ns)' "$repo/.git/FETCH_HEAD")" == "$fetch_mtime" ]] || fail 'informational command fetched'
 [[ "$(git -C "$repo" --no-optional-locks status --porcelain)" == "$status_before" && "$(git -C "$repo" stash list --format=%H)" == "$stash_before" ]] || fail 'informational command changed status or stashes'
 [[ "$(cat "$repo/info.txt")" == informational ]] || fail 'informational command changed bytes'
-echo 'done fixture ok (keep, hooks, remote rejection, detached, stashes, conflicts, locked worktrees, size, nested, dry-run, unpublished)'
+echo 'done fixture ok (keep, hooks, remote rejection, detached, stashes, conflicts, unfinished merge, locked worktrees, size, nested, dry-run, unpublished)'
