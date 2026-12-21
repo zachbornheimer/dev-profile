@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dev-profile-php-fmt hands phpcbf a temp copy of stdin and must give dprint the
+# dprint-php-fmt hands phpcbf a temp copy of stdin and must give dprint the
 # fixed bytes back on stdout. A standard's <arg name="basepath"> moves the file
 # phpcbf writes whenever that file sits outside the basepath:
 # Common::stripBasepath drops the path's leading separator and Reports/Cbf
@@ -42,7 +42,7 @@ printf '<?php\necho 1;\n' >"${scratch}/want.php"
 # The hk dprint step runs from the repo root, so basepath resolves there.
 cd "${scratch}/site"
 code=0
-"${repo}/bin/dev-profile-php-fmt" --stdin-path "${scratch}/site/wp-content/plugins/plugin.php" \
+"${repo}/bin/dprint-php-fmt" --stdin-path
 	<"${scratch}/site/wp-content/plugins/plugin.php" >"${scratch}/got.php" 2>/dev/null || code=$?
 
 [[ "${code}" -eq 0 ]] || fail "the stdin format exited ${code}: phpcbf could not write the temp copy it fixed"

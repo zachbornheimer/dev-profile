@@ -84,13 +84,14 @@
         ]
       },
       {
-        "command": "dev-profile-php-fmt --stdin-path {{file_path}}",
+        "command": "dprint-php-fmt --stdin-path {{file_path}}",
+        "cacheKeyFiles": ["../languages/php/tools.toml"],
         "exts": [
           "php"
         ]
       },
       {
-        "command": "dev-profile-perltidy-format {{file_path}}",
+        "command": "dprint-perltidy-format {{file_path}}",
         "exts": [
           "pl",
           "pm",
@@ -104,36 +105,38 @@
         ]
       },
       {
-        "command": "dev-profile-pkl-fmt",
+        "command": "dprint-pkl-fmt",
         "exts": [
           "pkl"
         ]
       },
       {
-        "command": "dev-profile-rustfmt --stdin-path {{file_path}}",
+        "command": "dprint-rustfmt --stdin-path {{file_path}}",
         "exts": [
           "rs"
         ]
       },
       {
-        "command": "dev-profile-clang-format",
+        "command": "dprint-clang-format",
         "exts": [
           "c",
           "h",
           "cc",
           "cpp",
           "cxx",
-          "hpp"
+          "hpp",
+          "m",
+          "mm"
         ]
       },
       {
-        "command": "dev-profile-swift-format --stdin-path {{file_path}}",
+        "command": "dprint-swift-format --stdin-path {{file_path}}",
         "exts": [
           "swift"
         ]
       },
       {
-        "command": "dev-profile-csharp-format --stdin-path {{file_path}}",
+        "command": "dprint-csharp-format --stdin-path {{file_path}}",
         "cacheKeyFiles": [
           "../languages/dotnet/tools.toml"
         ],
@@ -145,7 +148,64 @@
       {
         "command": "tofu fmt -",
         "exts": [
-          "tf"
+          "tf",
+          "tfvars",
+          "hcl"
+        ]
+      },
+      {
+        "command": "dprint-cue-fmt",
+        "cacheKeyFiles": [
+          "../languages/cue/tools.toml"
+        ],
+        "exts": [
+          "cue"
+        ]
+      },
+      {
+        "command": "google-java-format",
+        "cacheKeyFiles": [
+          "../languages/java/tools.toml"
+        ],
+        "exts": [
+          "java"
+        ]
+      },
+      {
+        "command": "dprint-nixfmt",
+        "cacheKeyFiles": [
+          "../languages/nix/tools.toml"
+        ],
+        "exts": [
+          "nix"
+        ]
+      },
+      {
+        "command": "templ fmt",
+        "cacheKeyFiles": [
+          "../languages/templ/tools.toml"
+        ],
+        "exts": [
+          "templ"
+        ]
+      },
+      {
+        "command": "dprint-vbsfmt --stdin-path {{file_path}}",
+        "cacheKeyFiles": [
+          "../languages/vbscript/tools.toml"
+        ],
+        "exts": [
+          "vbs"
+        ]
+      },
+      {
+        "command": "dprint-batch-format --stdin-path {{file_path}}",
+        "cacheKeyFiles": [
+          "../languages/batch/tools.toml"
+        ],
+        "exts": [
+          "bat",
+          "cmd"
         ]
       }
     ]

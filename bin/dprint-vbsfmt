@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# vbsfmt formats a file in place; dprint hands source on stdin and reads stdout.
+# Usage: dprint-vbsfmt --stdin-path FILE   stdin to stdout (dprint)
+#        dprint-vbsfmt FILE...            in place (hk)
+if ! command -v vbsfmt >/dev/null 2>&1; then
+	[[ $# -gt 0 && "${1:-}" != "--stdin-path" ]] || cat
+	exit 0
+fi
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "${tmpdir}"' EXIT
+if [[ "${1:-}" == "--stdin-path" ]]; then
+	tmp="${tmpdir}/stdin.vbs"
+	cat >"${tmp}"
+	vbsfmt fmt "${tmp}" >/dev/null
+	cat "${tmp}"
+	exit 0
+fi
+if [[ $# -eq 0 ]]; then
+	tmp="${tmpdir}/stdin.vbs"
+	cat >"${tmp}"
+	vbsfmt fmt "${tmp}" >/dev/null
+	cat "${tmp}"
+	exit 0
+fi
+for f in "$@"; do
+	vbsfmt fmt "${f}" >/dev/null
+done

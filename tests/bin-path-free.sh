@@ -15,21 +15,21 @@ src=$'<?php\necho 1;\n'
 mkdir -p "${scratch}/Downloads"
 
 out="$(printf '%s' "${src}" | env -i HOME="${scratch}" PATH="${bare}" \
-	"${repo}/bin/dev-profile-php-fmt" --stdin-path "${scratch}/Downloads/test.php")" || {
+	"${repo}/bin/dprint-php-fmt" --stdin-path "${scratch}/Downloads/test.php")" || {
 
-	echo "FAIL: dev-profile-php-fmt exited $? with PATH=${bare}" >&2
+	echo "FAIL: dprint-php-fmt exited $? with PATH=${bare}" >&2
 	exit 1
 }
 if [[ "${out}"$'\n' != "${src}" ]]; then
-	echo "FAIL: dev-profile-php-fmt changed or lost the input" >&2
+	echo "FAIL: dprint-php-fmt changed or lost the input" >&2
 	exit 1
 fi
 
 # Through a symlinked bin dir, as deployed at ~/.local/share/dev-profile/bin.
 ln -s "${repo}/bin" "${scratch}/bin"
 printf '%s' "${src}" | env -i HOME="${scratch}" PATH="${bare}" \
-	"${scratch}/bin/dev-profile-php-fmt" --stdin-path "${scratch}/Downloads/test.php" >/dev/null || {
-	echo "FAIL: dev-profile-php-fmt via a linked bin dir" >&2
+	"${scratch}/bin/dprint-php-fmt" --stdin-path "${scratch}/Downloads/test.php" >/dev/null || {
+	echo "FAIL: dprint-php-fmt via a linked bin dir" >&2
 	exit 1
 }
 

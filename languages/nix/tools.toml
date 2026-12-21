@@ -1,0 +1,3 @@
+# Nix formatting: dprint runs nixfmt on stdin.
+[tools]
+"github:NixOS/nixfmt" = "1.5.0"

@@ -1,0 +1,3 @@
+# Java formatting: dprint runs google-java-format on stdin.
+[tools]
+google-java-format = "2.0.0"

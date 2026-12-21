@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # C# is a dprint exec formatter: the profile config maps cs and csx to
-# dev-profile-csharp-format, which pipes stdin to CSharpier for dprint and
+# dprint-csharp-format, which pipes stdin to CSharpier for dprint and
 # formats files in place for hk. Usage: csharp-format-fixture.sh <generated-dir>
 set -euo pipefail
 
 out="${1:?usage: csharp-format-fixture.sh <generated-dir>}"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "${work}"' EXIT
-fmt="${out}/bin/dev-profile-csharp-format"
+fmt="${out}/bin/dprint-csharp-format"
 
 fail() {
 	echo "FAIL csharp-format fixture: $*" >&2
 	exit 1
 }
 
-grep -Fq '"command": "dev-profile-csharp-format --stdin-path {{file_path}}"' "${out}/config/dprint.jsonc" ||
-	fail "config/dprint.jsonc must route C# through dev-profile-csharp-format"
+grep -Fq '"command": "dprint-csharp-format --stdin-path {{file_path}}"' "${out}/config/dprint.jsonc" ||
+	fail "config/dprint.jsonc must route C# through dprint-csharp-format"
 
 # A CSharpier that records argv and the file content, so the wrapper's modes are
 # proved without a real .NET SDK in the fixture.
