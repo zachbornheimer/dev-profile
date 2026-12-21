@@ -487,7 +487,6 @@ tick 'old lock files'
 [ -e "$HOME/.local/state/mise/history/operation" ] || fail 'the watchdog unlinked operation, which breaks native lock exclusion'
 if grep -q 'removed stale' "$log"; then fail "a lock removal was logged: $(cat "$log")"; fi
 rm -f "$HOME/.local/state/mise/history/operation" "$HOME/.local/state/mise/history/sync.lock"
-rm -f "$HOME/.local/state/mise/history/operation"
 
 # --- a live long operation is neither restarted nor stripped of its lock -----
 reset
