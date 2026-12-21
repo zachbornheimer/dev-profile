@@ -220,6 +220,10 @@ try:
 except Exception:
  normalized=legacy=False
 sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null || baseline_kind=$?
+		case "$baseline_kind" in
+		0 | 1 | 2) ;;
+		*) baseline_kind=1 ;; # classifier could not run: retry, never a permanent alert
+		esac
 		if [ "$baseline_kind" != 0 ]; then
 			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != 1 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
 				printf 'alerted %s\n' unknown

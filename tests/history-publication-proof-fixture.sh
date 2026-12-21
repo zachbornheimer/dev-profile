@@ -246,7 +246,8 @@ else:
     assert 'synthetic' not in timeout_result.stdout and 'password' not in timeout_result.stdout
     fake_git.unlink()
     # A credential in a non-URL (scp-style) spelling is rejected, not hashed.
-    scp_result = observe(changed=lambda h: h['sync'].update(origin='fixture:synthetic-secret@example.invalid:history'))
+    scp_result = observe(command=[str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-snapshot'],
+                         changed=lambda h: h['sync'].update(origin='fixture:synthetic-secret@example.invalid:history'))
     check('scp-style credential origin stays inconclusive', scp_result, 2)
     assert 'synthetic-secret' not in scp_result.stdout + scp_result.stderr
     # Closed stdin is inconclusive rather than a conclusive fault or traceback.
@@ -289,8 +290,8 @@ exit 1''')
     assert (state / 'repair-publication-baseline').read_text() == legacy_before
     assert not ledger.exists(), 'transient read must not persist a permanent alert'
     control.write_text('{}')
-    legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
-    assert legacy_attempt.returncode == 1, legacy_attempt.stderr
+    legacy_normalized = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert legacy_normalized.returncode == 1, legacy_normalized.stderr
     normalized_legacy = json.loads(base64.urlsafe_b64decode((state / 'repair-publication-baseline').read_text()))
     assert normalized_legacy['tip'] == oldest and 'origin' not in normalized_legacy
     assert normalized_legacy['origin_digest'] == decoded['origin_digest']
@@ -330,13 +331,17 @@ exit 1''')
                     GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign',
                     GIT_ALTERNATE_OBJECT_DIRECTORIES=str(foreign),
                     GIT_CONFIG_GLOBAL=str(work / 'foreign-global-config'),
-                    GIT_CONFIG_SYSTEM=str(work / 'foreign-system-config'))
+                    GIT_CONFIG_SYSTEM=str(work / 'foreign-system-config'),
+                    GIT_TRACE=str(work / 'trace-out'), GIT_TRACE2_EVENT=str(work / 'trace2-out'),
+                    GIT_EXEC_PATH=str(work / 'no-such-exec-path'))
     env.update(poisoned)
     check('repository environment isolation', observe(options={'require_clean_git': list(poisoned)}, command=proof_cmd), 0)
-    if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
+    if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists() \
+            or (work / 'trace-out').exists() or (work / 'trace2-out').exists():
         failures.append('verifier wrote outside its scratch object store')
     for key in poisoned:
         env.pop(key)
+    env['GIT_CONFIG_GLOBAL'] = '/dev/null'
     refs()
     refs(upstream=newest)
     check('remote descendant', observe(command=proof_cmd), 0)
