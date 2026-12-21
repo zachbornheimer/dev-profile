@@ -75,9 +75,85 @@ commit "symlinks"
 expect_fail "symlink to /home/user/Developer/target.ts" app/abs-link.ts
 expect_pass app/rel-link.ts
 
-# A push judged through SAH_PUSH_REFS (a new branch: remote sha all zeros) sees the same.
+# A directory inside a longer path is only named like a home root: a relative import, a package directory, a
+# URL path. None of them is an absolute path, so none is judged.
+cat >app/real.ts <<'EOF'
+x
+import { spawnRootSessionId } from "../task/root-session";
+import page from "./home/page";
+const pkg = "packages/home/index.ts";
+const list = "src/Users/list.ts";
+const notes = "~/root.txt";
+const cause = "/root-cause.md";
+const docs = "https://example.com/home/docs/";
+const out = "$(pwd)/home/out/";
+EOF
+commit "relative segments"
+expect_pass app/real.ts
+
+# The superuser's home is still one, with or without a path below it.
+printf 'x\ncd /root\n' >app/real.ts
+commit "add the superuser home"
+expect_fail "cd /root" app/real.ts
+printf 'x\nKEY=/root/.ssh/id\n' >app/real.ts
+commit "add a path below the superuser home"
+expect_fail "/root/.ssh/id" app/real.ts
+
+# A one-letter flag glued to its path still starts an absolute path.
+printf 'x\nCFLAGS=-I/home/user/include\n' >app/real.ts
+commit "add a home behind a compiler flag"
+expect_fail "-I/home/user/include" app/real.ts
+# In a push the hook saves git's pre-push stdin in DEV_PROFILE_PUSH_REFS, and the judge measures from it.
 zeros=0000000000000000000000000000000000000000
-printf 'refs/heads/feature %s refs/heads/feature %s\n' "$(git rev-parse HEAD)" "${zeros}" >"${work}/refs"
-if SAH_PUSH_REFS="${work}/refs" run_judge app/abs-link.ts; then fail "an added absolute symlink must fail (SAH_PUSH_REFS)"; fi
+refs="${work}/refs"
+push_refs() { printf '%s %s %s %s\n' "$@" >"${refs}"; } # <local ref> <local sha> <remote ref> <remote sha>
+judge_push() { DEV_PROFILE_PUSH_REFS="${refs}" run_judge "$@"; }
+
+# A new branch (remote sha all zeros) is measured from the commits a remote already holds.
+push_refs refs/heads/feature "$(git rev-parse HEAD)" refs/heads/feature "${zeros}"
+if judge_push app/abs-link.ts; then fail "an added absolute symlink must fail on a new branch"; fi
+
+# A literal the remote tip already holds is not the push's, even when the default branch lacks it: only what
+# the push adds above that tip is judged.
+printf 'HELD=/home/user/held\n' >app/held.conf
+commit "a literal that gets published"
+git push -q origin HEAD:refs/heads/feature
+git fetch -q origin
+published="$(git rev-parse HEAD)"
+printf 'HELD=/home/user/held\n# a comment\n' >app/held.conf
+commit "edit above the published literal"
+push_refs refs/heads/feature "$(git rev-parse HEAD)" refs/heads/feature "${published}"
+judge_push app/held.conf || fail "a literal the remote tip already holds must pass"
+printf 'HELD=/home/user/held\n# a comment\nMORE=/home/user/more\n' >app/held.conf
+commit "add a literal above the published one"
+push_refs refs/heads/feature "$(git rev-parse HEAD)" refs/heads/feature "${published}"
+if judge_push app/held.conf; then fail "a literal added above the remote tip must fail"; fi
+grep -Fq -- "/home/user/more" "${work}/output.txt" || fail "the failure must name the added literal"
+if grep -Fq -- "/home/user/held" "${work}/output.txt"; then fail "the published literal must not be named"; fi
+
+# A branch the remote has never seen inherits what another published branch holds.
+git switch -q -c topic "${published}"
+printf 'HELD=/home/user/held\n# topic\n' >app/held.conf
+commit "a new branch edits a file that holds a published literal"
+push_refs refs/heads/topic "$(git rev-parse HEAD)" refs/heads/topic "${zeros}"
+judge_push app/held.conf || fail "a literal a new branch inherited from a published branch must pass"
+
+# A published commit pushed under a new name publishes nothing new.
+push_refs refs/heads/feature "${published}" refs/heads/backup "${zeros}"
+judge_push app/held.conf || fail "a published commit pushed under a new name must pass"
+
+# A rewritten branch (its remote tip is not an ancestor of the pushed tip) inherits published history too.
+git switch -q -c side origin/main
+printf 'y\n' >app/side.ts
+commit "the tip the remote holds"
+git push -q origin HEAD:refs/heads/side
+git fetch -q origin
+old_side="$(git rev-parse HEAD)"
+git reset -q --hard "${published}"
+printf 'HELD=/home/user/held\n# side\n' >app/held.conf
+commit "the branch moved onto a published branch"
+push_refs refs/heads/side "$(git rev-parse HEAD)" refs/heads/side "${old_side}"
+judge_push app/held.conf || fail "a literal a rewritten branch inherited must pass"
+zeros=0000000000000000000000000000000000000000
 
 echo "ok foreign-home-paths"
