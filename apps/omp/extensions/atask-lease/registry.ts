@@ -45,6 +45,11 @@ export class Registry {
     return registration;
   }
 
+  /** True while this process holds an active registration for `session`. */
+  owns(session: string): boolean {
+    return this.#registrations.has(session);
+  }
+
   revoke(registration: Registration): void {
     if (this.#registrations.get(registration.session) !== registration) return;
     rmSync(this.#path(registration.session), { force: true });
