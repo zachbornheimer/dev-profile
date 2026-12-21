@@ -59,7 +59,9 @@ def nullable(record, key):
 
 
 def status(mise, limit):
-    raw = command([mise, "dot", "status", "--json"], limit).stdout
+    raw = command(
+        [mise, "dot", "status", "--json"], limit, env=git_environment()
+    ).stdout
     try:
         history = required(json.loads(raw), "history", dict)
         sync = required(history, "sync", dict)
@@ -184,7 +186,9 @@ def destination_digest(origin):
     # URL userinfo: local paths and scp-style destinations retain their names.
     # The digest hashes the origin exactly as mise reports it; persisted
     # digests stay comparable only while that spelling is stable.
-    address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@", r"\1", origin)
+    # Greedy up to the last @ before the path, so an unescaped @ inside the
+    # credential cannot leave part of it in the hashed spelling.
+    address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/]*@", r"\1", origin)
     return hashlib.sha256(address.encode()).hexdigest()
 
 

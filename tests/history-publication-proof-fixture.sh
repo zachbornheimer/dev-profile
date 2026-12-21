@@ -3,9 +3,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 python3 - "$root" <<'PY'
+import base64
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -31,13 +33,16 @@ with tempfile.TemporaryDirectory() as directory:
         return str(path)
     def run(args, **kwargs):
         return subprocess.run(args, env=env, text=True, capture_output=True, timeout=15, **kwargs)
+    def proof_of(plan):
+        proof = next((line.removeprefix('proof=run: ').removesuffix(' size=medium')
+                      for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
+        assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
+        return proof
     stub("mise", 'case "$*" in "dot status"*) exit 9 ;; *) exit 0 ;; esac')
     env["MISE_HISTORY_WATCHDOG_MISE"] = str(tools / "mise")
     plan = run(["bash", str(root / "bin/dev-profile-mise-history-repair"),
                 "--class", "publishing-blocked", "--detail", "fixture", "--dry-run"])
-    proof = next((line.removeprefix("proof=run: ").removesuffix(" size=medium")
-                  for line in plan.stdout.splitlines() if line.startswith("proof=run: ")), None)
-    assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
+    proof = proof_of(plan)
     if run(["bash", "-c", proof]).returncode == 0:
         failures.append("generated proof certified failed producer with empty stdout")
     env["MISE_HISTORY_WATCHDOG_PGREP"] = stub("pgrep", "exit 1")
@@ -145,9 +150,7 @@ sys.exit(control.get('exit', 0))
             failures.append(f'{label}: expected exit {expected}, got {result.returncode}: {result.stdout} {result.stderr}')
     plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                 '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
-    proof = next((line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                  for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
-    assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
+    proof = proof_of(plan)
     proof_cmd = ['bash', '-c', proof]
     check('equal tips, supported nullable fields', observe(command=proof_cmd), 0)
     # The configured remote branch is not the local saved-history branch.
@@ -164,8 +167,7 @@ sys.exit(control.get('exit', 0))
     reset_status()
     legacy_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                        '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
-    legacy_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                        for line in legacy_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    legacy_proof = proof_of(legacy_plan)
     check('legacy repair proof cannot recapture baseline', run(['bash', '-c', legacy_proof]), 2)
     env['MISE_HISTORY_REPAIR_ATASK'] = stub('atask', 'exit 1')
     env['MISE_HISTORY_REPAIR_PGREP'] = env['MISE_HISTORY_WATCHDOG_PGREP']
@@ -173,6 +175,8 @@ sys.exit(control.get('exit', 0))
     legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                           '--class', 'publishing-blocked', '--detail', 'fixture'])
     check('legacy repair cannot start without original baseline', legacy_attempt, 2)
+    check('legacy incident alerts once then stays quiet', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                                                               '--class', 'publishing-blocked', '--detail', 'fixture']), 0)
     if (state / 'repair-publication-baseline').exists():
         failures.append('legacy repair persisted a replacement baseline')
         (state / 'repair-publication-baseline').unlink()
@@ -193,11 +197,8 @@ sys.exit(control.get('exit', 0))
     credential_plan = observe(changed=lambda h: h['sync'].update(origin='https://fixture:synthetic-password@example.invalid/history'),
                               command=['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                                        '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
-    import shlex
-    credential_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                            for line in credential_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    credential_proof = proof_of(credential_plan)
     credential_token = shlex.split(credential_proof)[-1]
-    import base64
     if b'synthetic-password' in base64.urlsafe_b64decode(credential_token):
         failures.append('emitted proof baseline retains reversible URL credentials')
     reset_status()
@@ -220,14 +221,16 @@ exit 1''')
     # Normalized evidence needs no status read: a failing producer must not
     # stop a repair whose baseline is already safe.
     control.write_text(json.dumps({'exit': 9, 'raw': ''}))
+    ledger.unlink(missing_ok=True)
     steady = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
-    assert steady.returncode != 2, f'normalized baseline needlessly re-read status: {steady.returncode} {steady.stderr}'
+    assert steady.returncode == 1, f'normalized baseline must reach the worker attempt without a status read: {steady.returncode} {steady.stderr}'
     control.write_text('{}')
     # Legacy credential-bearing baselines normalize through stdin, retaining tip.
     legacy = dict(repo=str(repo), origin=credential_origin, branch='fixture', tip=oldest)
     (state / 'repair-publication-baseline').write_text(base64.urlsafe_b64encode(json.dumps(legacy).encode()).decode())
+    ledger.unlink(missing_ok=True)
     legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
-    assert legacy_attempt.returncode == 0, legacy_attempt.stderr
+    assert legacy_attempt.returncode == 1, legacy_attempt.stderr
     normalized_legacy = json.loads(base64.urlsafe_b64decode((state / 'repair-publication-baseline').read_text()))
     assert normalized_legacy['tip'] == oldest and 'origin' not in normalized_legacy
     assert normalized_legacy['origin_digest'] == decoded['origin_digest']
@@ -247,26 +250,29 @@ exit 1''')
     reset_status()
     preserved_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                           '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
-    preserved_proof = next(line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                           for line in preserved_plan.stdout.splitlines() if line.startswith('proof=run: '))
+    preserved_proof = proof_of(preserved_plan)
     normalized = json.loads(base64.urlsafe_b64decode(shlex.split(preserved_proof)[-1]))
     assert normalized['tip'] == middle, 'normalization replaced original checkpoint with current tip'
     assert 'origin' not in normalized and 'origin_digest' in normalized
     check('normalized existing baseline proof', run(['bash', '-c', preserved_proof]), 0)
     baseline_path.unlink()
+    for key in ('MISE_HISTORY_REPAIR_ATASK', 'MISE_HISTORY_REPAIR_PGREP', 'MISE_HISTORY_REPAIR_SPAWN'):
+        env.pop(key, None)
     refs()
     reset_status()
     # Git repository environment must not redirect scratch objects or grafts.
     foreign = work / 'foreign-objects'
     foreign.mkdir()
     poisoned_index = work / 'foreign-index'
-    env.update(GIT_OBJECT_DIRECTORY=str(foreign), GIT_DIR=str(repo),
-               GIT_WORK_TREE=str(home), GIT_INDEX_FILE=str(poisoned_index),
-               GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign')
+    poisoned = dict(GIT_OBJECT_DIRECTORY=str(foreign), GIT_DIR=str(repo),
+                    GIT_WORK_TREE=str(home), GIT_INDEX_FILE=str(poisoned_index),
+                    GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign',
+                    GIT_ALTERNATE_OBJECT_DIRECTORIES=str(foreign))
+    env.update(poisoned)
     check('repository environment isolation', observe(command=proof_cmd), 0)
     if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
         failures.append('verifier wrote outside its scratch object store')
-    for key in ('GIT_OBJECT_DIRECTORY', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_SHALLOW_FILE', 'GIT_NAMESPACE'):
+    for key in poisoned:
         env.pop(key)
     refs()
     refs(upstream=newest)
@@ -300,7 +306,7 @@ exit 1''')
     check('missing branch despite cached tracking ref', observe(command=proof_cmd), 2)
     refs()
     # A fabricated baseline references an object that does not exist anywhere.
-    import base64
+    # base64 is imported at the top of the fixture.
     baseline = dict(repo=str(repo), origin=str(remote), branch='fixture', tip='f' * 40)
     encoded = base64.urlsafe_b64encode(json.dumps(baseline).encode()).decode()
     check('required commit unavailable', observe(command=[str(root / 'bin/dev-profile-mise-history-publication'), '--proof', '--baseline', encoded]), 2)
