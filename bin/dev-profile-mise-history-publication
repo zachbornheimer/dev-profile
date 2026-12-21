@@ -32,7 +32,11 @@ def command(args, limit, env=None, allowed=(0,)):
             args, capture_output=True, text=True, timeout=limit, env=env
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        raise Unknown(f"{args[0]} observation failed: {error}") from error
+        # The exception text embeds argv, so a credential-bearing origin must
+        # be redacted before it reaches the watchdog state or an escalation.
+        raise Unknown(
+            f"{args[0]} observation failed: {diagnostic(str(error))}"
+        ) from error
     if result.returncode not in allowed:
         raise Unknown(
             f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())[:300]}"
@@ -174,8 +178,16 @@ def saved(history, limit):
     # mise captures HISTORY_REF=refs/heads/main; sync.branch names only the
     # destination branch. Detached or redirected HEAD cannot hide saved history.
     tip = git(
-        repo, "rev-parse", "--verify", "refs/heads/main^{commit}", limit=limit
-    ).stdout.strip()
+        repo,
+        "rev-parse",
+        "--verify",
+        "refs/heads/main^{commit}",
+        limit=limit,
+        allowed=(0, 128),
+    )
+    if tip.returncode:
+        raise Unknown("saved history branch refs/heads/main is missing")
+    tip = tip.stdout.strip()
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tip):
         raise Unknown("invalid saved revision")
     sync = history["sync"]
@@ -191,10 +203,15 @@ def destination_digest(origin):
     # Greedy up to the last @ before the path, so an unescaped @ inside the
     # credential cannot leave part of it in the hashed spelling.
     address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/]*@", r"\1", origin)
+    if re.search(r"^[^:]+:[^@/]+@", address):
+        raise Unknown("origin carries credentials in a non-URL spelling")
     return hashlib.sha256(address.encode()).hexdigest()
 
 
 def encode(baseline):
+    for key in ("repo", "branch", "tip"):
+        if key not in baseline:
+            raise Unknown(f"baseline missing {key}")
     # Proofs and state are not credential stores. Retain destination identity,
     # not a reversible copy of a possibly credential-bearing transport URL.
     evidence = dict(

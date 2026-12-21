@@ -221,6 +221,7 @@ publishing-blocked)
 					printf 'alerted %s\n' unknown
 					exit 0
 				fi
+				# Permanent: a corrupt baseline fails every tick, so tell a person once.
 				printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
 				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
 				exit 2
@@ -228,7 +229,7 @@ publishing-blocked)
 				baseline=missing
 			fi
 		fi
-	elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
+	elif [ -f "$STATE_DIR/repair-$CLASS" ]; then
 		# A legacy incident may already have been repaired. Today's checkpoint
 		# is not evidence of its original saved history.
 		if [ "$DRY_RUN" = 0 ]; then

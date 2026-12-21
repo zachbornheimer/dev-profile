@@ -38,6 +38,17 @@ with tempfile.TemporaryDirectory() as directory:
                       for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
         assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
         return proof
+    def baseline_of(plan):
+        proof = proof_of(plan)
+        tokens = shlex.split(proof)
+        if '--baseline' not in tokens:
+            failures.append(f'proof has no --baseline argument: {proof!r}')
+            return None
+        try:
+            return json.loads(base64.urlsafe_b64decode(tokens[tokens.index('--baseline') + 1]))
+        except (ValueError, IndexError) as error:
+            failures.append(f'proof baseline is not decodable: {error}')
+            return None
     stub("mise", 'case "$*" in "dot status"*) exit 9 ;; *) exit 0 ;; esac')
     env["MISE_HISTORY_WATCHDOG_MISE"] = str(tools / "mise")
     plan = run(["bash", str(root / "bin/dev-profile-mise-history-repair"),
@@ -186,8 +197,8 @@ sys.exit(control.get('exit', 0))
     ledger.write_text('task=existing\nattempts=1\n')
     check('corrupt baseline blocks repair', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                                                  '--class', 'publishing-blocked', '--detail', 'fixture']), 2)
-    check('unrecoverable baseline alerts once then stays quiet', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
-                                                                      '--class', 'publishing-blocked', '--detail', 'fixture']), 0)
+    check('corrupt baseline alerts once then stays quiet', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                                                                '--class', 'publishing-blocked', '--detail', 'fixture']), 0)
     corrupt_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                         '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     check('corrupt baseline still previews under dry-run', corrupt_plan, 0)
@@ -201,7 +212,7 @@ sys.exit(control.get('exit', 0))
                                        '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     credential_proof = proof_of(credential_plan)
     credential_token = shlex.split(credential_proof)[-1]
-    if b'synthetic-password' in base64.urlsafe_b64decode(credential_token):
+    if b'synthetic-password' in base64.urlsafe_b64decode(credential_token) or 'synthetic-password' in credential_proof:
         failures.append('emitted proof baseline retains reversible URL credentials')
     reset_status()
     # Existing evidence is normalized without replacing its incident checkpoint.
@@ -253,7 +264,7 @@ exit 1''')
     preserved_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                           '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     preserved_proof = proof_of(preserved_plan)
-    normalized = json.loads(base64.urlsafe_b64decode(shlex.split(preserved_proof)[-1]))
+    normalized = baseline_of(preserved_plan)
     assert normalized['tip'] == middle, 'normalization replaced original checkpoint with current tip'
     assert 'origin' not in normalized and 'origin_digest' in normalized
     check('normalized existing baseline proof', run(['bash', '-c', preserved_proof]), 0)
