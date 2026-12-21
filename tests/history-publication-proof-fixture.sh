@@ -190,6 +190,38 @@ sys.exit(control.get('exit', 0))
         failures.append('emitted proof baseline retains reversible URL credentials')
     reset_status()
     # Existing evidence is normalized without replacing its incident checkpoint.
+    # Normal execution persists safe evidence before any task or worker starts.
+    credential_origin = 'https://fixture:synthetic-password@example.invalid/history'
+    status_path.write_text(json.dumps(dict(history=dict(document['history'], sync=dict(document['history']['sync'], origin=credential_origin)))))
+    witness = work / 'before-worker'
+    env['MISE_HISTORY_REPAIR_ATASK'] = stub('atask-witness', f'''test -s "{state}/repair-publication-baseline" || exit 23
+cp "{state}/repair-publication-baseline" "{witness}"
+exit 1''')
+    fresh_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert fresh_attempt.returncode == 1, fresh_attempt.stderr
+    persisted = (state / 'repair-publication-baseline').read_text()
+    assert witness.read_text() == persisted
+    decoded = json.loads(base64.urlsafe_b64decode(persisted))
+    assert 'origin' not in decoded and 'origin_digest' in decoded
+    assert 'synthetic-password' not in json.dumps(decoded)
+    assert decoded['tip'] == middle
+    # Legacy credential-bearing baselines normalize through stdin, retaining tip.
+    legacy = dict(repo=str(repo), origin=credential_origin, branch='fixture', tip=oldest)
+    (state / 'repair-publication-baseline').write_text(base64.urlsafe_b64encode(json.dumps(legacy).encode()).decode())
+    legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert legacy_attempt.returncode == 0, legacy_attempt.stderr
+    normalized_legacy = json.loads(base64.urlsafe_b64decode((state / 'repair-publication-baseline').read_text()))
+    assert normalized_legacy['tip'] == oldest and 'origin' not in normalized_legacy
+    assert normalized_legacy['origin_digest'] == decoded['origin_digest']
+    # Credential rotation preserves destination identity, a changed path does not.
+    status_path.write_text(json.dumps(dict(history=dict(document['history'], sync=dict(document['history']['sync'], origin='https://fixture:rotated@example.invalid/history')))))
+    rotation = run([str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-snapshot', '--baseline-stdin'], input=persisted)
+    check('credential rotation keeps destination', rotation, 0)
+    assert rotation.stdout.strip() == persisted.strip()
+    status_path.write_text(json.dumps(dict(history=dict(document['history'], sync=dict(document['history']['sync'], origin='https://fixture:rotated@example.invalid/other')))))
+    check('changed destination remains inconclusive', run([str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-snapshot', '--baseline-stdin'], input=persisted), 2)
+    (state / 'repair-publication-baseline').unlink()
+    reset_status()
     original_baseline = dict(repo=str(repo), origin=str(remote), branch='fixture', tip=middle)
     baseline_path = state / 'repair-publication-baseline'
     baseline_path.write_text(base64.urlsafe_b64encode(json.dumps(original_baseline).encode()).decode())
@@ -212,11 +244,11 @@ sys.exit(control.get('exit', 0))
     poisoned_index = work / 'foreign-index'
     env.update(GIT_OBJECT_DIRECTORY=str(foreign), GIT_DIR=str(repo),
                GIT_WORK_TREE=str(home), GIT_INDEX_FILE=str(poisoned_index),
-               GIT_SHALLOW_FILE=str(work / 'missing-shallow'))
+               GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign')
     check('repository environment isolation', observe(command=proof_cmd), 0)
     if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
         failures.append('verifier wrote outside its scratch object store')
-    for key in ('GIT_OBJECT_DIRECTORY', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_SHALLOW_FILE'):
+    for key in ('GIT_OBJECT_DIRECTORY', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_SHALLOW_FILE', 'GIT_NAMESPACE'):
         env.pop(key)
     refs()
     refs(upstream=newest)

@@ -207,7 +207,7 @@ publishing-blocked)
 	baseline_file="$STATE_DIR/repair-publication-baseline"
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
-		if ! baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline "$baseline")"; then
+		if ! baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")"; then
 			printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
 			exit 2
 		fi
