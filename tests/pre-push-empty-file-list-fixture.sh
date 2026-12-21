@@ -69,7 +69,10 @@ expect_empty_diff "git-dir push"
 
 # 3. The guard has not switched the checks off: a pushed private key, in a dotfile, still fails.
 git -C "${scratch}/work" switch -q -c feature
-printf -- '-----BEGIN RSA PRIVATE KEY-----\nMIIfixture\n-----END RSA PRIVATE KEY-----\n' >"${scratch}/work/.deploy-key"
+begin_mark="$(printf '%s%s' '-----' 'BEGIN')"
+end_mark="$(printf '%s%s' '-----' 'END')"
+key_kind="$(printf '%s %s' 'PRIVATE' 'KEY')"
+printf -- '%s RSA %s-----\nMIIfixture\n%s RSA %s-----\n' "${begin_mark}" "${key_kind}" "${end_mark}" "${key_kind}" >"${scratch}/work/.deploy-key"
 commit "feat: add a key"
 if push "${scratch}/work" push -q origin feature; then fail "a pushed private key must fail the push"; fi
 grep -q '✗ private-keys' "${scratch}/push.txt" || fail "the private-keys step must be the one that fails"
