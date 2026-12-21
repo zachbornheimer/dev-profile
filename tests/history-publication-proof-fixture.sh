@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory() as directory:
         failures.append("watchdog cleared ledger after failed publication observation")
     if tick.returncode:
         failures.append(f"watchdog crashed: {tick.stderr}")
-    ledger.unlink()
+    ledger.unlink(missing_ok=True)
 
     # Disposable objects need no developer identity or signing service.
     env.update(GIT_AUTHOR_NAME='fixture', GIT_COMMITTER_NAME='fixture',
@@ -176,7 +176,19 @@ sys.exit(control.get('exit', 0))
     if (state / 'repair-publication-baseline').exists():
         failures.append('legacy repair persisted a replacement baseline')
         (state / 'repair-publication-baseline').unlink()
-    ledger.unlink()
+    ledger.unlink(missing_ok=True)
+    # A corrupt stored baseline blocks a real repair but still previews.
+    (state / 'repair-publication-baseline').write_text('not-a-baseline')
+    ledger.write_text('task=existing\nattempts=1\n')
+    check('corrupt baseline blocks repair', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                                                 '--class', 'publishing-blocked', '--detail', 'fixture']), 2)
+    corrupt_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                        '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
+    check('corrupt baseline still previews under dry-run', corrupt_plan, 0)
+    if '--baseline missing' not in corrupt_plan.stdout:
+        failures.append('corrupt baseline preview did not degrade to a missing baseline')
+    (state / 'repair-publication-baseline').unlink()
+    ledger.unlink(missing_ok=True)
     # Synthetic URL credentials must not be copied into the proof or state.
     credential_plan = observe(changed=lambda h: h['sync'].update(origin='https://fixture:synthetic-password@example.invalid/history'),
                               command=['bash', str(root / 'bin/dev-profile-mise-history-repair'),
@@ -205,6 +217,12 @@ exit 1''')
     assert 'origin' not in decoded and 'origin_digest' in decoded
     assert 'synthetic-password' not in json.dumps(decoded)
     assert decoded['tip'] == middle
+    # Normalized evidence needs no status read: a failing producer must not
+    # stop a repair whose baseline is already safe.
+    control.write_text(json.dumps({'exit': 9, 'raw': ''}))
+    steady = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert steady.returncode != 2, f'normalized baseline needlessly re-read status: {steady.returncode} {steady.stderr}'
+    control.write_text('{}')
     # Legacy credential-bearing baselines normalize through stdin, retaining tip.
     legacy = dict(repo=str(repo), origin=credential_origin, branch='fixture', tip=oldest)
     (state / 'repair-publication-baseline').write_text(base64.urlsafe_b64encode(json.dumps(legacy).encode()).decode())

@@ -122,6 +122,8 @@ def git_environment():
         "GIT_CONFIG",
         "GIT_CONFIG_PARAMETERS",
         "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_GLOBAL",
+        "GIT_CONFIG_SYSTEM",
         "GIT_OBJECT_DIRECTORY",
         "GIT_DIR",
         "GIT_WORK_TREE",
@@ -180,6 +182,8 @@ def saved(history, limit):
 def destination_digest(origin):
     # Credentials are transport state, not destination identity. Only strip
     # URL userinfo: local paths and scp-style destinations retain their names.
+    # The digest hashes the origin exactly as mise reports it; persisted
+    # digests stay comparable only while that spelling is stable.
     address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@]*@", r"\1", origin)
     return hashlib.sha256(address.encode()).hexdigest()
 
@@ -353,10 +357,13 @@ def main():
     parser.add_argument("--baseline-snapshot", action="store_true")
     parser.add_argument("--proof", action="store_true")
     args = parser.parse_args()
-    if args.baseline_stdin:
-        args.baseline = sys.stdin.read().strip()
     mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
     try:
+        if args.baseline_stdin:
+            try:
+                args.baseline = sys.stdin.read().strip()
+            except (OSError, UnicodeError) as error:
+                raise Unknown(f"baseline stdin read failed: {error}") from error
         try:
             limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
         except ValueError as error:
