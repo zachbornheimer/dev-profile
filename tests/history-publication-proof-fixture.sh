@@ -186,6 +186,8 @@ sys.exit(control.get('exit', 0))
     ledger.write_text('task=existing\nattempts=1\n')
     check('corrupt baseline blocks repair', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                                                  '--class', 'publishing-blocked', '--detail', 'fixture']), 2)
+    check('unrecoverable baseline alerts once then stays quiet', run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
+                                                                      '--class', 'publishing-blocked', '--detail', 'fixture']), 0)
     corrupt_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                         '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     check('corrupt baseline still previews under dry-run', corrupt_plan, 0)

@@ -221,6 +221,7 @@ publishing-blocked)
 					printf 'alerted %s\n' unknown
 					exit 0
 				fi
+				printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
 				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
 				exit 2
 			else

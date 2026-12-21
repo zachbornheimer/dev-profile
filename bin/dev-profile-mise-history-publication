@@ -118,7 +118,9 @@ def status(mise, limit):
 
 def git_environment():
     # Repository-local variables must not redirect evidence reads or scratch
-    # writes into the invoking checkout. Keep transport/authentication settings.
+    # writes into the invoking checkout. Config-file redirections are removed
+    # too, so a caller cannot choose the verifier's credential helpers or URL
+    # rewrites; transport variables such as SSH settings are kept.
     local = {
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_CONFIG",
@@ -366,7 +368,7 @@ def main():
         if args.baseline_stdin:
             try:
                 args.baseline = sys.stdin.read().strip()
-            except (OSError, UnicodeError) as error:
+            except (AttributeError, OSError, UnicodeError, ValueError) as error:
                 raise Unknown(f"baseline stdin read failed: {error}") from error
         try:
             limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
