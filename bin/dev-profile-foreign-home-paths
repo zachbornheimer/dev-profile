@@ -26,7 +26,8 @@ from fnmatch import fnmatch
 
 MAC_HOME, LINUX_HOME, ROOT_HOME = "Users", "home", "root"
 # A home path is absolute, so its first slash starts a path: nothing a path can hold comes before it.
-# `packages/home/x`, `./root`, `~/root.txt` and `$(pwd)/home/x` name a directory inside a longer path. A
+# A directory named like a home root inside a longer path (a relative import, a package directory, a path
+# below ~ or a command substitution) is not one; tests/foreign-home-paths-fixture.sh lists the spellings. A
 # one-letter flag glued to its path (-I/home/me/include) still starts one.  portable-home-ok
 PATH_START = r"(?:(?<![A-Za-z0-9_.~*)}\]-])|(?<=(?<![A-Za-z0-9_-])-[A-Za-z]))"
 HOME_PATH = re.compile(
