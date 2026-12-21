@@ -41,7 +41,9 @@ jobs:
         # Pins live in the repo. There is no generate step.
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: mise run test
+        run: |
+          mise run test:history-publication-proof
+          mise run test
 
   # The published action, run from this checkout, the way a consumer repo uses it
   # (`uses:` then `mise run ci`). The sample repos sit outside every code root.

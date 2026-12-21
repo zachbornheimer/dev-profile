@@ -43,6 +43,9 @@ run = [
   "~/.local/share/dev-profile/bin/dev-profile-omp-machine-setup",
 ]
 
+[tasks."test:history-publication-proof"]
+description = "Reject uncertain publication and preserve incident checkpoint coverage"
+run = "bash tests/history-publication-proof-fixture.sh"
 [tasks."test:done-metadata"]
 description = "Keep large-tree preservation checks metadata-only and bounded"
 run = "bash tests/done-metadata-fixture.sh"
