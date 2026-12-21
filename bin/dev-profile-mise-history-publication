@@ -7,6 +7,7 @@ means resolved; 1 means a conclusive fault; 2 means observation is inconclusive.
 
 import argparse
 import base64
+import hashlib
 import json
 import math
 import os
@@ -22,7 +23,7 @@ class Unknown(Exception):
 
 
 def diagnostic(text):
-    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@", r"\1[redacted]@", text)
+    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]*@", r"\1[redacted]@", text)
 
 
 def command(args, limit, env=None, allowed=(0,)):
@@ -31,7 +32,14 @@ def command(args, limit, env=None, allowed=(0,)):
             args, capture_output=True, text=True, timeout=limit, env=env
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        raise Unknown(f"{args[0]} observation failed: {error}") from error
+        # Exceptions embed argv, which may contain credentials. Report only
+        # the failure kind; never copy the transport address into durable state.
+        reason = (
+            "timed out"
+            if isinstance(error, subprocess.TimeoutExpired)
+            else "could not start"
+        )
+        raise Unknown(f"{args[0]} observation {reason}") from None
     if result.returncode not in allowed:
         raise Unknown(
             f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())[:300]}"
@@ -58,7 +66,9 @@ def nullable(record, key):
 
 
 def status(mise, limit):
-    raw = command([mise, "dot", "status", "--json"], limit).stdout
+    raw = command(
+        [mise, "dot", "status", "--json"], limit, env=git_environment()
+    ).stdout
     try:
         history = required(json.loads(raw), "history", dict)
         sync = required(history, "sync", dict)
@@ -113,6 +123,42 @@ def status(mise, limit):
     return history
 
 
+def git_environment():
+    # Repository-local variables must not redirect evidence reads or scratch
+    # writes into the invoking checkout. Config-file redirections, trace sinks
+    # and the helper search path are removed too; transport variables such as
+    # SSH settings are kept.
+    local = {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_GLOBAL",
+        "GIT_CONFIG_SYSTEM",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_IMPLICIT_WORK_TREE",
+        "GIT_GRAFT_FILE",
+        "GIT_INDEX_FILE",
+        "GIT_NO_REPLACE_OBJECTS",
+        "GIT_REPLACE_REF_BASE",
+        "GIT_PREFIX",
+        "GIT_SHALLOW_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_NAMESPACE",
+        "GIT_EXEC_PATH",
+    }
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in local
+        and not key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_TRACE"))
+    }
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    return env
+
+
 def git(repo, *args, limit=10, env=None, allowed=(0,)):
     return command(
         [
@@ -126,16 +172,29 @@ def git(repo, *args, limit=10, env=None, allowed=(0,)):
             *args,
         ],
         limit,
-        env,
+        git_environment() if env is None else env,
         allowed,
     )
 
 
 def saved(history, limit):
     repo = str(Path(history["history_repo"]).expanduser().resolve())
+    # mise captures HISTORY_REF=refs/heads/main; sync.branch names only the
+    # destination branch. Detached or redirected HEAD cannot hide saved history.
     tip = git(
-        repo, "rev-parse", "--verify", "HEAD^{commit}", limit=limit
-    ).stdout.strip()
+        repo,
+        "rev-parse",
+        "--verify",
+        "refs/heads/main^{commit}",
+        limit=limit,
+        allowed=(0, 128),
+    )
+    if tip.returncode:
+        raise Unknown(
+            "cannot read saved history branch refs/heads/main: "
+            + diagnostic(tip.stderr.strip())
+        )
+    tip = tip.stdout.strip()
     if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", tip):
         raise Unknown("invalid saved revision")
     sync = history["sync"]
@@ -143,9 +202,38 @@ def saved(history, limit):
     return dict(repo=repo, origin=sync["origin"], branch=sync["branch"], tip=tip)
 
 
+def destination_digest(origin):
+    # Credentials are transport state, not destination identity. Only strip
+    # URL userinfo: local paths and scp-style destinations retain their names.
+    # The digest hashes the origin exactly as mise reports it; persisted
+    # digests stay comparable only while that spelling is stable.
+    # Greedy up to the last @ before the path, so an unescaped @ inside the
+    # credential cannot leave part of it in the hashed spelling.
+    address = re.sub(r"^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/]*@", r"\1", origin)
+    if re.search(r"^[^:]+:[^@/]+@", address):
+        raise Unknown("origin carries credentials in a non-URL spelling")
+    return hashlib.sha256(address.encode()).hexdigest()
+
+
 def encode(baseline):
+    for key in ("repo", "branch", "tip"):
+        if key not in baseline:
+            raise Unknown(f"baseline missing {key}")
+    # Proofs and state are not credential stores. Retain destination identity,
+    # not a reversible copy of a possibly credential-bearing transport URL.
+    evidence = dict(
+        repo=baseline["repo"],
+        branch=baseline["branch"],
+        tip=baseline["tip"],
+        origin_digest=baseline.get("origin_digest"),
+    )
+    if evidence["origin_digest"] is None:
+        origin = baseline.get("origin")
+        if not isinstance(origin, str):
+            raise Unknown("baseline missing origin")
+        evidence["origin_digest"] = destination_digest(origin)
     return base64.urlsafe_b64encode(
-        json.dumps(baseline, sort_keys=True).encode()
+        json.dumps(evidence, sort_keys=True).encode()
     ).decode()
 
 
@@ -165,6 +253,7 @@ def remote_tip(basis, limit):
             ref,
         ],
         limit,
+        env=git_environment(),
     )
     rows = result.stdout.splitlines()
     if len(rows) != 1 or len(rows[0].split()) != 2 or rows[0].split()[1] != ref:
@@ -175,14 +264,49 @@ def remote_tip(basis, limit):
     return tip
 
 
-def publication(basis, baseline, limit):
+def baseline_kind(baseline):
+    if not isinstance(baseline, dict) or not all(
+        isinstance(baseline.get(key), str) and baseline[key]
+        for key in ("repo", "branch", "tip")
+    ):
+        return "invalid"
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", baseline["tip"]):
+        return "invalid"
+    digest = baseline.get("origin_digest")
+    if (
+        isinstance(digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", digest)
+        and "origin" not in baseline
+    ):
+        return "normalized"
+    if isinstance(baseline.get("origin"), str) and baseline["origin"]:
+        return "legacy"
+    return "invalid"
+
+
+def validate_baseline(basis, baseline):
     if baseline is not None:
-        if any(baseline.get(key) != basis[key] for key in ("repo", "origin", "branch")):
+        # Old incidents retain their original checkpoint. Accept their legacy
+        # destination field for comparison, but never emit it in a new proof.
+        origin_digest = baseline.get("origin_digest")
+        if origin_digest is None and isinstance(baseline.get("origin"), str):
+            origin_digest = destination_digest(baseline["origin"])
+        if not isinstance(origin_digest, str) or not re.fullmatch(
+            r"[0-9a-f]{64}", origin_digest
+        ):
+            raise Unknown("incident destination baseline missing or invalid")
+        if any(
+            baseline.get(key) != basis[key] for key in ("repo", "branch")
+        ) or origin_digest != destination_digest(basis["origin"]):
             raise Unknown("incident destination changed")
         if not isinstance(baseline.get("tip"), str) or not re.fullmatch(
             r"(?:[0-9a-f]{40}|[0-9a-f]{64})", baseline["tip"]
         ):
             raise Unknown("incident checkpoint baseline missing or invalid")
+
+
+def publication(basis, baseline, limit):
+    validate_baseline(basis, baseline)
     remote = remote_tip(basis, limit)
     # A remote descendant might not exist locally. Fetch into scratch storage:
     # no saved refs, tracking refs, indexes or FETCH_HEAD are changed.
@@ -196,11 +320,10 @@ def publication(basis, baseline, limit):
                 directory,
             ],
             limit,
+            env=git_environment(),
         )
-        env = dict(
-            os.environ,
-            GIT_ALTERNATE_OBJECT_DIRECTORIES=str(Path(basis["repo"]) / "objects"),
-        )
+        env = git_environment()
+        env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = str(Path(basis["repo"]) / "objects")
         git(
             directory,
             "fetch",
@@ -285,12 +408,35 @@ def verdict(history, covered, preserved):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline")
+    baseline_input = parser.add_mutually_exclusive_group()
+    baseline_input.add_argument("--baseline")
+    baseline_input.add_argument("--baseline-stdin", action="store_true")
     parser.add_argument("--baseline-snapshot", action="store_true")
+    parser.add_argument(
+        "--baseline-kind",
+        action="store_true",
+        help="classify stored evidence without observing live status",
+    )
     parser.add_argument("--proof", action="store_true")
     args = parser.parse_args()
     mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
     try:
+        if args.baseline_stdin:
+            try:
+                # A baseline is a short token; refuse unbounded input.
+                args.baseline = sys.stdin.read(65537)
+                if len(args.baseline) > 65536:
+                    raise Unknown("baseline stdin too large")
+                args.baseline = args.baseline.strip()
+            except (AttributeError, OSError, UnicodeError, ValueError) as error:
+                raise Unknown(f"baseline stdin read failed: {error}") from error
+        if args.baseline_kind:
+            try:
+                baseline = json.loads(base64.urlsafe_b64decode(args.baseline or ""))
+            except (ValueError, TypeError, RecursionError):
+                baseline = None
+            print(baseline_kind(baseline))
+            return 0
         try:
             limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
         except ValueError as error:
@@ -299,9 +445,6 @@ def main():
             raise Unknown("read limit must be finite and positive")
         history = status(mise, limit)
         basis = saved(history, limit)
-        if args.baseline_snapshot:
-            print(encode(basis))
-            return 0
         baseline = None
         if args.baseline is not None:
             try:
@@ -314,8 +457,16 @@ def main():
                 ) from error
         elif args.proof:
             raise Unknown("incident checkpoint baseline missing")
+        if args.baseline_snapshot:
+            # Normalize existing evidence without substituting today's tip.
+            if baseline is not None:
+                validate_baseline(basis, baseline)
+                print(encode(baseline))
+            else:
+                print(encode(basis))
+            return 0
         covered, preserved, remote = publication(basis, baseline, limit)
-        # Re-read both status and HEAD. No retry loop: a new checkpoint or changed
+        # Re-read both status and saved main. No retry loop: a new checkpoint or changed
         # health/destination makes this tick inconclusive, never stale success.
         current = status(mise, limit)
         if current != history or saved(current, limit) != basis:

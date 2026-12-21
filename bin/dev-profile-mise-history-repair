@@ -205,13 +205,71 @@ publishing-blocked)
 		"Run every command through run_command; commit with wt step commit as signed conventional commits, with no attribution trailers."
 	)
 	baseline_file="$STATE_DIR/repair-publication-baseline"
+	persist_baseline() {
+		local temporary
+		temporary="$(mktemp "$baseline_file.XXXXXX")" || return 1
+		if printf '%s\n' "$baseline" >"$temporary" && mv -f "$temporary" "$baseline_file"; then
+			return 0
+		fi
+		rm -f "$temporary"
+		return 1
+	}
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
+		# Only legacy evidence (still carrying a reversible origin) is rewritten;
+		# normalized evidence is verified by the emitted proof itself, so a steady
+		# tick costs no status read.
+		baseline_kind="$("$script_dir/dev-profile-mise-history-publication" --baseline-kind --baseline-stdin <<<"$baseline")" || baseline_kind=unavailable
+		case "$baseline_kind" in
+		normalized | legacy | invalid) ;;
+		*)
+			printf 'running %s\n' 'baseline classification unavailable'; exit 0
+			;;
+		esac
+		if [ "$baseline_kind" != normalized ]; then
+			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != legacy ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+				printf 'alerted %s\n' unknown
+				exit 0
+			fi
+			if [ "$baseline_kind" = legacy ] && normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
+				baseline="$normalized"
+				if [ "$DRY_RUN" = 0 ]; then
+					persist_baseline
+				fi
+			elif [ "$DRY_RUN" = 0 ]; then
+				if [ "$baseline_kind" = legacy ]; then
+					# Valid legacy evidence survives an unavailable observation.
+					# Retain it and retry later without permanently alerting.
+					printf 'running %s\n' 'baseline observation unavailable'
+					exit 0
+				fi
+				# Permanent: a corrupt baseline fails every tick, so tell a person once.
+				printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
+				printf '%s\n' 'incident publication baseline unavailable; no repair started' >&2
+				exit 2
+			else
+				baseline=missing
+			fi
+		fi
+	elif [ -f "$STATE_DIR/repair-$CLASS" ]; then
+		# A legacy incident may already have been repaired. Today's checkpoint
+		# is not evidence of its original saved history.
+		if [ "$DRY_RUN" = 0 ]; then
+			# Permanent: the original checkpoint is gone, so tell a person once.
+			if grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+				printf 'alerted %s\n' unknown
+				exit 0
+			fi
+			printf 'alerted=1\n' >>"$STATE_DIR/repair-$CLASS"
+			printf '%s\n' 'incident publication baseline missing; no repair started' >&2
+			exit 2
+		fi
+		baseline=missing
 	else
 		if baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot)"; then
 			if [ "$DRY_RUN" = 0 ]; then
 				mkdir -p "$STATE_DIR"
-				printf '%s\n' "$baseline" >"$baseline_file"
+				persist_baseline
 			fi
 		else
 			# Never start a worker without a pre-repair preservation snapshot.
