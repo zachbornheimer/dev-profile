@@ -347,6 +347,10 @@ publication_read() {
 		elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
 			evidence_kind=invalid
 		fi
+		# A baseline the verifier proved can never match is as lost as a corrupt one.
+		if python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("permanent") is True else 1)' <<<"$publication_out" 2>/dev/null; then
+			evidence_kind=invalid
+		fi
 		if [ "$evidence_kind" = invalid ] && ! grep -qx 'alerted=1' "$STATE_DIR/repair-publishing-blocked" 2>/dev/null; then
 			mkdir -p "$STATE_DIR"
 			printf 'alerted=1\n' >>"$STATE_DIR/repair-publishing-blocked"

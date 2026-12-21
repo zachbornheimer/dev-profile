@@ -310,6 +310,20 @@ exit 1''')
     assert rotation.stdout.strip() == persisted.strip()
     status_path.write_text(json.dumps(dict(history=dict(document['history'], sync=dict(document['history']['sync'], origin='https://fixture:rotated@example.invalid/other')))))
     check('changed destination remains inconclusive', run([str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-snapshot', '--baseline-stdin'], input=persisted), 2)
+    # A legacy baseline that can never match the live destination alerts once.
+    reset_status()
+    ledger.unlink(missing_ok=True)
+    control.write_text('{}')
+    mismatched = dict(repo=str(repo), origin=credential_origin, branch='moved', tip=oldest)
+    (state / 'repair-publication-baseline').write_text(base64.urlsafe_b64encode(json.dumps(mismatched).encode()).decode())
+    repair_cmd = ['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture']
+    check('permanent legacy mismatch alerts', run(repair_cmd), 2)
+    assert 'alerted=1' in ledger.read_text()
+    check('permanent legacy mismatch deduplicated', run(repair_cmd), 0)
+    assert ledger.read_text().count('alerted=1') == 1
+    local_path = observe(command=[str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-snapshot'],
+                         changed=lambda h: h['sync'].update(origin='/srv/a:b@c/repo'))
+    assert 'non-URL spelling' not in local_path.stdout, 'a local path was mistaken for an scp credential'
     (state / 'repair-publication-baseline').unlink()
     reset_status()
     original_baseline = dict(repo=str(repo), origin=str(remote), branch='fixture', tip=middle)
@@ -456,6 +470,7 @@ exit 1''')
     check('inconclusive watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
     assert not calls_path.read_text(), 'unknown publication spawned or cleared repair'
     assert ledger.exists() and rescue.read_text() == 'preserved'
+    assert 'alerted=1' not in ledger.read_text(), 'inconclusive read with valid evidence must not alert'
     assert 'publication check unknown' in (work / 'logs/mise-history-watchdog.log').read_text()
     # Retry succeeds but its subsequent status read fails: no recovery or clear.
     reset_status()
