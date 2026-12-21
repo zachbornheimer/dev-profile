@@ -17,6 +17,13 @@ include = [
   "../languages/ruby/tools.toml",
   "../languages/rust/tools.toml",
   "../languages/terraform/tools.toml",
+  "../languages/cue/tools.toml",
+  "../languages/java/tools.toml",
+  "../languages/nix/tools.toml",
+  "../languages/php/tools.toml",
+  "../languages/templ/tools.toml",
+  "../languages/vbscript/tools.toml",
+  "../languages/batch/tools.toml",
 ]
 
 [settings]

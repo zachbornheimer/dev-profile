@@ -1,0 +1,6 @@
+# PHP formatting: WordPress repositories use PHPCBF; repositories using the
+# profile's PHP-CS-Fixer style use the pinned fixer. Blade templates use
+# blade-formatter before PHP formatting.
+[tools]
+"github:PHP-CS-Fixer/PHP-CS-Fixer" = "3.95.33"
+"npm:blade-formatter" = "1.44.6"

@@ -30,11 +30,11 @@ fixture_rustfmt_follows_crate_edition() {
 	printf 'use std::collections::{HashMap, hash_map};\n\nfn main() {}\n' >"${repo}/src/main.rs"
 	cp "${repo}/src/main.rs" "${work}/main.before"
 
-	(cd "$work" && dev-profile-rustfmt --stdin-path "${repo}/src/main.rs" <"${work}/main.before") >"${work}/main.stdin" 2>"$output" ||
+	dprint-rustfmt --stdin-path
 		fail "rustfmt: stdin mode failed"
 	cmp -s "${work}/main.before" "${work}/main.stdin" || fail "rustfmt: stdin mode reformatted a 2024-formatted file"
 
-	(cd "$work" && dev-profile-rustfmt "${repo}/src/main.rs") >"$output" 2>&1 || fail "rustfmt: file mode failed"
+	dprint-rustfmt "${repo}/src/main.rs"
 	cmp -s "${work}/main.before" "${repo}/src/main.rs" || fail "rustfmt: file mode reformatted a 2024-formatted file"
 }
 

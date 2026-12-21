@@ -127,10 +127,13 @@ commit "${dir}" || fail "fork: a tab-indented TypeScript file must commit"
 if command -v csharpier >/dev/null 2>&1 && csharpier --version >/dev/null 2>&1; then
 	profile="${scratch}/csharp-profile"
 	dir="${profile}/repo"
-	mkdir -p "${dir}/src" "${profile}/languages/common" "${profile}/languages/dotnet"
+	mkdir -p "${dir}/src" "${profile}/languages/common"
 	cp "${repo}/config/dprint.jsonc" "${dir}/dprint.jsonc"
 	printf '[tools]\n' >"${profile}/languages/common/tools.toml"
-	printf '[tools]\n' >"${profile}/languages/dotnet/tools.toml"
+	for lang in dotnet cue java nix php templ vbscript batch; do
+		mkdir -p "${profile}/languages/${lang}"
+		cp "${repo}/languages/${lang}/tools.toml" "${profile}/languages/${lang}/tools.toml"
+	done
 	"${git_bin}" init -q -b main "${dir}"
 	printf 'base\n' >"${dir}/README.txt"
 	"${git_bin}" -C "${dir}" add -A

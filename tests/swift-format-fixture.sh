@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dprint formats Swift by piping the file to dev-profile-swift-format.
+# dprint formats Swift by piping the file to dprint-swift-format.
 # Apple swift-format 6 reads stdin from `-`, not `--stdin`. A parent
 # `.swift-format` is not found from the file's directory, so the wrapper
 # must pass it. Usage: swift-format-fixture.sh <generated-dir>
@@ -8,7 +8,7 @@ set -euo pipefail
 out="${1:?usage: swift-format-fixture.sh <generated-dir>}"
 work="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "${work}"' EXIT
-fmt="${out}/bin/dev-profile-swift-format"
+fmt="${out}/bin/dprint-swift-format"
 
 fail() {
 	echo "FAIL swift-format fixture: $*" >&2

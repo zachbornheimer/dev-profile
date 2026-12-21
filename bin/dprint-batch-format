@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Batch has no packaged formatter CLI. Keep the conservative rules from
+# tomorinao-www/bat-formatter: trim boundaries, collapse runs of spaces
+# outside quotes to two, collapse extra blank lines, and indent parenthesized
+# if/for/else/do blocks by two spaces. This works on stdin for dprint and
+# on files in place for hk.
+tmp="$(mktemp)"
+trap 'rm -f "${tmp}"' EXIT
+cat >"${tmp}" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+mode = sys.argv[1] if len(sys.argv) > 1 else ""
+placeholders = []
+
+def protect(match):
+    placeholders.append(match.group(0))
+    return f"__DPRINT_BATCH_QUOTE_{len(placeholders) - 1}__"
+
+def format_batch(text):
+    placeholders.clear()
+    text = text.strip()
+    text = re.sub(r'"[^"\n]*"', protect, text)
+    text = re.sub(r' {3,}', '  ', text)
+    for i, quoted in enumerate(placeholders):
+        text = text.replace(f"__DPRINT_BATCH_QUOTE_{i}__", quoted)
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    out = []
+    indent = 0
+    block_open = re.compile(r'^\s*(?:for|if|else|do)\b.*?\(\s*$', re.IGNORECASE)
+    block_close = re.compile(r'^\s*\)\s*$')
+    for raw in text.split('\n'):
+        line = raw.strip()
+        current = indent
+        if block_close.match(line):
+            indent = max(0, indent - 2)
+            current = indent
+        elif block_open.match(line):
+            indent += 2
+        out.append(' ' * current + line)
+    return '\n'.join(out) + '\n'
+
+if mode == "--stdin-path" or len(sys.argv) <= 1:
+    sys.stdout.write(format_batch(sys.stdin.read()))
+else:
+    for name in sys.argv[1:]:
+        path = Path(name)
+        path.write_text(format_batch(path.read_text()), encoding='utf-8')
+PY
+python3 "${tmp}" "${@:-}"

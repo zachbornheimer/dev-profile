@@ -4,6 +4,8 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Format PHP. WordPress → PHPCBF only. Never mago / php-cs-fixer after PHPCBF.
+# Otherwise use the repository's PHP-CS-Fixer config or the profile's style.
+# Blade templates use blade-formatter.
 
 phpcbf_ok() {
 	local code=0
@@ -28,9 +30,22 @@ phpcbf_fmt() {
 	phpcbf_ok phpcbf --basepath= "$@"
 }
 
+# Format a Blade template in place. Missing blade-formatter leaves it untouched,
+# matching the PHP fallback when no PHP formatter is installed.
+blade_fmt_file() {
+	local file="$1"
+	if command -v blade-formatter >/dev/null 2>&1; then
+		blade-formatter --no-php-syntax-check --write "${file}" >&2
+	fi
+}
+
 # $1 = file to rewrite; $2 = path whose repo decides the context (defaults to $1).
 format_file() {
 	local file="$1"
+	if [[ "${file}" == *.blade.php ]]; then
+		blade_fmt_file "${file}"
+		return 0
+	fi
 	local ctx root
 	ctx="$("${here}/dev-profile-php-context" "${2:-$1}")"
 	root="${ctx#* }"
@@ -90,6 +105,15 @@ format_file() {
 }
 
 format_stdin() {
+	# Blade templates are not PHP files even though they end in .php.
+	if [[ "${1:-}" == *.blade.php ]]; then
+		if command -v blade-formatter >/dev/null 2>&1; then
+			blade-formatter --no-php-syntax-check --stdin
+		else
+			cat
+		fi
+		return 0
+	fi
 	# Global, not local: the EXIT trap runs after this function returns.
 	# A real .php name in a temp dir: phpcbf skips files without the extension.
 	tmpdir="$(mktemp -d)"

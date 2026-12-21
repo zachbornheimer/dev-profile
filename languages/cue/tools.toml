@@ -1,0 +1,3 @@
+# CUE formatting: dprint runs `cue fmt -` on stdin.
+[tools]
+cue = "0.18.1"
