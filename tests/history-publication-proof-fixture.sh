@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,10 +35,10 @@ with tempfile.TemporaryDirectory() as directory:
     def run(args, **kwargs):
         return subprocess.run(args, env=env, text=True, capture_output=True, timeout=15, **kwargs)
     def proof_of(plan):
-        proof = next((line.removeprefix('proof=run: ').removesuffix(' size=medium')
-                      for line in plan.stdout.splitlines() if line.startswith('proof=run: ')), None)
-        assert proof, f'repair script produced no proof=run line: {plan.stdout!r}'
-        return proof
+        line = next((l for l in plan.stdout.splitlines() if l.startswith('proof=run: ')), None)
+        assert line, f'repair script produced no proof=run line: {plan.stdout!r}'
+        assert line.endswith(' size=medium'), f'unexpected proof size token: {line!r}'
+        return line.removeprefix('proof=run: ').removesuffix(' size=medium')
     def baseline_of(plan):
         proof = proof_of(plan)
         tokens = shlex.split(proof)
@@ -210,7 +211,7 @@ sys.exit(control.get('exit', 0))
     corrupt_tokens = shlex.split(proof_of(corrupt_plan))
     if corrupt_tokens[corrupt_tokens.index('--baseline') + 1] != 'missing':
         failures.append('corrupt baseline preview did not degrade to a missing baseline')
-    (state / 'repair-publication-baseline').unlink()
+    (state / 'repair-publication-baseline').unlink(missing_ok=True)
     ledger.unlink(missing_ok=True)
     # Synthetic URL credentials must not be copied into the proof or state.
     credential_plan = observe(changed=lambda h: h['sync'].update(origin='https://fixture:synthetic-password@example.invalid/history'),
@@ -222,7 +223,8 @@ sys.exit(control.get('exit', 0))
     if 'synthetic-password' in json.dumps(credential_baseline) or 'origin' in credential_baseline or 'synthetic-password' in credential_proof:
         failures.append('emitted proof baseline retains reversible URL credentials')
     # A transport exception must not copy a credential-bearing argv to JSON.
-    real_git = subprocess.run(['which', 'git'], env=env, text=True, capture_output=True, check=True).stdout.strip()
+    real_git = shutil.which('git', path=env.get('PATH'))
+    assert real_git, 'git executable not found on PATH'
     fake_git = tools / 'git'
     fake_git.write_text('''#!/usr/bin/env python3
 import os, sys, time
@@ -237,6 +239,10 @@ else:
     check('credential-bearing remote timeout stays inconclusive', timeout_result, 2)
     assert 'synthetic' not in timeout_result.stdout and 'password' not in timeout_result.stdout
     fake_git.unlink()
+    # A credential in a non-URL (scp-style) spelling is rejected, not hashed.
+    scp_result = observe(changed=lambda h: h['sync'].update(origin='fixture:synthetic-secret@example.invalid:history'))
+    check('scp-style credential origin stays inconclusive', scp_result, 2)
+    assert 'synthetic-secret' not in scp_result.stdout + scp_result.stderr
     # Closed stdin is inconclusive rather than a conclusive fault or traceback.
     closed_stdin = run([str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-stdin'],
                        preexec_fn=lambda: os.close(0))
@@ -316,7 +322,9 @@ exit 1''')
     poisoned = dict(GIT_OBJECT_DIRECTORY=str(foreign), GIT_DIR=str(repo),
                     GIT_WORK_TREE=str(home), GIT_INDEX_FILE=str(poisoned_index),
                     GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign',
-                    GIT_ALTERNATE_OBJECT_DIRECTORIES=str(foreign))
+                    GIT_ALTERNATE_OBJECT_DIRECTORIES=str(foreign),
+                    GIT_CONFIG_GLOBAL=str(work / 'foreign-global-config'),
+                    GIT_CONFIG_SYSTEM=str(work / 'foreign-system-config'))
     env.update(poisoned)
     check('repository environment isolation', observe(options={'require_clean_git': list(poisoned)}, command=proof_cmd), 0)
     if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
@@ -374,7 +382,7 @@ exit 1''')
                        ('consecutive_failures', 1), ('declarations_changed', True)]:
         result = observe(changed=lambda h, k=key, v=value: h['sync'].update({k: v}), command=proof_cmd)
         check('sync fault ' + key, result, 1)
-        assert json.loads(result.stdout)['classification'] == ('blocked' if key == 'last_error' else 'unresolved')
+        assert json.loads(result.stdout)['classification'] == ('blocked' if key == 'last_error' else 'unresolved'), f'{key}: {result.stdout!r}'
     for key in ('not_applied', 'omitted'):
         result = observe(changed=lambda h, k=key: h.update({k: ['path']}), command=proof_cmd)
         check('capture fault ' + key, result, 1)

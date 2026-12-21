@@ -217,11 +217,11 @@ try:
  valid=isinstance(d,dict) and all(isinstance(d.get(k),str) and d[k] for k in ("repo","branch","tip")) and re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})",d["tip"])
  normalized=valid and isinstance(d.get("origin_digest"),str) and re.fullmatch(r"[0-9a-f]{64}",d["origin_digest"]) and "origin" not in d
  legacy=valid and isinstance(d.get("origin"),str) and bool(d["origin"])
-except (ValueError,TypeError):
+except Exception:
  normalized=legacy=False
 sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null || baseline_kind=$?
 		if [ "$baseline_kind" != 0 ]; then
-			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" = 2 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != 1 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
 				printf 'alerted %s\n' unknown
 				exit 0
 			fi

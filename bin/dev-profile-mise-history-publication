@@ -23,7 +23,7 @@ class Unknown(Exception):
 
 
 def diagnostic(text):
-    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]*@", r"\1[redacted]@", text)[:300]
+    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]*@", r"\1[redacted]@", text)
 
 
 def command(args, limit, env=None, allowed=(0,)):
@@ -267,6 +267,8 @@ def validate_baseline(basis, baseline):
         origin_digest = baseline.get("origin_digest")
         if origin_digest is None and isinstance(baseline.get("origin"), str):
             origin_digest = destination_digest(baseline["origin"])
+        if origin_digest is None:
+            raise Unknown("incident destination baseline missing or invalid")
         if any(
             baseline.get(key) != basis[key] for key in ("repo", "branch")
         ) or origin_digest != destination_digest(basis["origin"]):
@@ -390,7 +392,11 @@ def main():
     try:
         if args.baseline_stdin:
             try:
-                args.baseline = sys.stdin.read().strip()
+                # A baseline is a short token; refuse unbounded input.
+                args.baseline = sys.stdin.read(65537)
+                if len(args.baseline) > 65536:
+                    raise Unknown("baseline stdin too large")
+                args.baseline = args.baseline.strip()
             except (AttributeError, OSError, UnicodeError, ValueError) as error:
                 raise Unknown(f"baseline stdin read failed: {error}") from error
         try:
