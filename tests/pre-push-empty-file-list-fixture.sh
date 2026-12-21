@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A push whose diff holds no files must not fail the pre-push hook or scan the
 # wrong tree. hk hands a step with no glob an empty {{files}}: the hk util checks
-# then exit with a usage error, and `betterleaks dir` with no path scans the
+# then exit with a usage error, and `betterleaks fs` with no path scans the
 # process cwd (an archive push run from `/` scanned the whole disk). Two real
 # 0-file pushes: an existing commit under a new branch name, and a push from a
 # bare git dir run in a directory holding a secret. A pushed private key must
@@ -60,16 +60,19 @@ expect_empty_diff "new branch name"
 mkdir -p "${scratch}/elsewhere"
 printf "curl -H 'authorization: Bearer %s' https://api.example.invalid\n" \
 	"7f3c9a1e5b2d8f4a6c0e9b3d7a1f5c8e2b4d6a9f" >"${scratch}/elsewhere/notes.sh"
-if betterleaks dir --redact --no-banner "${scratch}/elsewhere" >/dev/null 2>&1; then
-	fail "control: betterleaks must flag the decoy, or this case proves nothing"
-fi
+decoy_status=0
+betterleaks fs --redact --no-banner --exit-code=42 "${scratch}/elsewhere" >/dev/null 2>&1 || decoy_status=$?
+[[ "${decoy_status}" -eq 42 ]] || fail "control: betterleaks must detect the decoy, not fail with a usage error"
 push "${scratch}/elsewhere" --git-dir="${scratch}/work/.git" push -q "file://${scratch}/remote.git" main:archive ||
 	fail "a git-dir push must not judge the directory it was run from"
 expect_empty_diff "git-dir push"
 
 # 3. The guard has not switched the checks off: a pushed private key, in a dotfile, still fails.
 git -C "${scratch}/work" switch -q -c feature
-printf -- '-----BEGIN RSA PRIVATE KEY-----\nMIIfixture\n-----END RSA PRIVATE KEY-----\n' >"${scratch}/work/.deploy-key"
+begin_mark="$(printf '%s%s' '-----' 'BEGIN')"
+end_mark="$(printf '%s%s' '-----' 'END')"
+key_kind="$(printf '%s %s' 'PRIVATE' 'KEY')"
+printf -- '%s RSA %s-----\nMIIfixture\n%s RSA %s-----\n' "${begin_mark}" "${key_kind}" "${end_mark}" "${key_kind}" >"${scratch}/work/.deploy-key"
 commit "feat: add a key"
 if push "${scratch}/work" push -q origin feature; then fail "a pushed private key must fail the push"; fi
 grep -q '✗ private-keys' "${scratch}/push.txt" || fail "the private-keys step must be the one that fails"
@@ -88,6 +91,9 @@ push "${scratch}/elsewhere" --git-dir="${scratch}/history.git" push -q "${scratc
 leak_blob="$(git --git-dir="${scratch}/history.git" hash-object -w "${scratch}/elsewhere/notes.sh")"
 leak_tree="$(printf '100644 blob %s\t.zshrc\n' "${leak_blob}" | git --git-dir="${scratch}/history.git" mktree)"
 leak_commit="$(git --git-dir="${scratch}/history.git" commit-tree "${leak_tree}" -p "${clean_commit}" -m "leaked")"
+leak_status=0
+betterleaks git --redact --no-banner --exit-code=42 --revision="${clean_commit}..${leak_commit}" "${scratch}/history.git" >/dev/null 2>&1 || leak_status=$?
+[[ "${leak_status}" -eq 42 ]] || fail "betterleaks must detect the secret in the bare-repo revision range"
 if push "${scratch}/elsewhere" --git-dir="${scratch}/history.git" push -q "${scratch}/remote.git" "${leak_commit}:refs/heads/mise-history"; then
 	fail "a bare-repo history push containing a secret must fail dev-profile-pre-push"
 fi

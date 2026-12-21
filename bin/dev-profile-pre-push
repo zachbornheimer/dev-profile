@@ -49,10 +49,10 @@ if [[ "$(git rev-parse --is-bare-repository 2>/dev/null)" == "true" ]]; then
 			gitleaks git --redact --no-banner --log-opts="${range}" "${git_dir}"
 		fi
 		if command -v betterleaks >/dev/null 2>&1; then
-			betterleaks git --redact --no-banner --log-opts="${range}" "${git_dir}"
+			betterleaks git --redact --no-banner --revision="${range}" "${git_dir}"
 		fi
 		if git --git-dir="${git_dir}" log -p "${range}" |
-			grep -Eq '^\+.*-----BEGIN (RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY( BLOCK)?-----'; then
+			grep -E '^\+.*-----BEGIN (RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY( BLOCK)?-----' >/dev/null; then
 			echo "pre-push: private key block detected in bare repository commit range ${range}" >&2
 			exit 1
 		fi
