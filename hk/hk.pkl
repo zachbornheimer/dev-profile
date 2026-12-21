@@ -324,7 +324,7 @@ local gates = new Mapping<String, Step> {
   // ninth being the committed key). The builtin's command runs verbatim without that
   // filter, and keeps this profile's --confidence medium.
   ["betterleaks"] {
-    check = "betterleaks dir --redact --verbose --no-banner --confidence medium -- {{files}}"
+    check = "betterleaks fs --redact --no-banner --confidence medium -- {{files}}"
     glob = List("**/*")
   }
   ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
