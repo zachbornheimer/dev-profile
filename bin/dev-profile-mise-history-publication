@@ -264,6 +264,26 @@ def remote_tip(basis, limit):
     return tip
 
 
+def baseline_kind(baseline):
+    if not isinstance(baseline, dict) or not all(
+        isinstance(baseline.get(key), str) and baseline[key]
+        for key in ("repo", "branch", "tip")
+    ):
+        return "invalid"
+    if not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", baseline["tip"]):
+        return "invalid"
+    digest = baseline.get("origin_digest")
+    if (
+        isinstance(digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", digest)
+        and "origin" not in baseline
+    ):
+        return "normalized"
+    if isinstance(baseline.get("origin"), str) and baseline["origin"]:
+        return "legacy"
+    return "invalid"
+
+
 def validate_baseline(basis, baseline):
     if baseline is not None:
         # Old incidents retain their original checkpoint. Accept their legacy
@@ -392,6 +412,11 @@ def main():
     baseline_input.add_argument("--baseline")
     baseline_input.add_argument("--baseline-stdin", action="store_true")
     parser.add_argument("--baseline-snapshot", action="store_true")
+    parser.add_argument(
+        "--baseline-kind",
+        action="store_true",
+        help="classify stored evidence without observing live status",
+    )
     parser.add_argument("--proof", action="store_true")
     args = parser.parse_args()
     mise = os.environ.get("MISE_HISTORY_WATCHDOG_MISE", "mise")
@@ -405,6 +430,13 @@ def main():
                 args.baseline = args.baseline.strip()
             except (AttributeError, OSError, UnicodeError, ValueError) as error:
                 raise Unknown(f"baseline stdin read failed: {error}") from error
+        if args.baseline_kind:
+            try:
+                baseline = json.loads(base64.urlsafe_b64decode(args.baseline or ""))
+            except (ValueError, TypeError, RecursionError):
+                baseline = None
+            print(baseline_kind(baseline))
+            return 0
         try:
             limit = float(os.environ.get("MISE_HISTORY_WATCHDOG_READ_LIMIT_S", "60"))
         except ValueError as error:

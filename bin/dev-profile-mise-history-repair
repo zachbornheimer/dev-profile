@@ -205,37 +205,39 @@ publishing-blocked)
 		"Run every command through run_command; commit with wt step commit as signed conventional commits, with no attribution trailers."
 	)
 	baseline_file="$STATE_DIR/repair-publication-baseline"
+	persist_baseline() {
+		local temporary
+		temporary="$(mktemp "$baseline_file.XXXXXX")" || return 1
+		if printf '%s\n' "$baseline" >"$temporary" && mv -f "$temporary" "$baseline_file"; then
+			return 0
+		fi
+		rm -f "$temporary"
+		return 1
+	}
 	if [ -f "$baseline_file" ]; then
 		baseline="$(cat "$baseline_file")"
 		# Only legacy evidence (still carrying a reversible origin) is rewritten;
 		# normalized evidence is verified by the emitted proof itself, so a steady
 		# tick costs no status read.
-		baseline_kind=0
-		python3 -c 'import base64,json,re,sys
-try:
- d=json.loads(base64.urlsafe_b64decode(sys.stdin.read()))
- valid=isinstance(d,dict) and all(isinstance(d.get(k),str) and d[k] for k in ("repo","branch","tip")) and re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})",d["tip"])
- normalized=valid and isinstance(d.get("origin_digest"),str) and re.fullmatch(r"[0-9a-f]{64}",d["origin_digest"]) and "origin" not in d
- legacy=valid and isinstance(d.get("origin"),str) and bool(d["origin"])
-except Exception:
- normalized=legacy=False
-sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null || baseline_kind=$?
+		baseline_kind="$("$script_dir/dev-profile-mise-history-publication" --baseline-kind --baseline-stdin <<<"$baseline")" || baseline_kind=unavailable
 		case "$baseline_kind" in
-		0 | 1 | 2) ;;
-		*) baseline_kind=1 ;; # classifier could not run: retry, never a permanent alert
+		normalized | legacy | invalid) ;;
+		*)
+			printf 'running %s\n' 'baseline classification unavailable'; exit 0
+			;;
 		esac
-		if [ "$baseline_kind" != 0 ]; then
-			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != 1 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+		if [ "$baseline_kind" != normalized ]; then
+			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" != legacy ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
 				printf 'alerted %s\n' unknown
 				exit 0
 			fi
-			if [ "$baseline_kind" = 1 ] && normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
+			if [ "$baseline_kind" = legacy ] && normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
 				baseline="$normalized"
 				if [ "$DRY_RUN" = 0 ]; then
-					printf '%s\n' "$baseline" >"$baseline_file"
+					persist_baseline
 				fi
 			elif [ "$DRY_RUN" = 0 ]; then
-				if [ "$baseline_kind" = 1 ]; then
+				if [ "$baseline_kind" = legacy ]; then
 					# Valid legacy evidence survives an unavailable observation.
 					# Retain it and retry later without permanently alerting.
 					printf 'running %s\n' 'baseline observation unavailable'
@@ -267,7 +269,7 @@ sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null ||
 		if baseline="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot)"; then
 			if [ "$DRY_RUN" = 0 ]; then
 				mkdir -p "$STATE_DIR"
-				printf '%s\n' "$baseline" >"$baseline_file"
+				persist_baseline
 			fi
 		else
 			# Never start a worker without a pre-repair preservation snapshot.

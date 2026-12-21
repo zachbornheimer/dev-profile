@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as directory:
     env["MISE_HISTORY_WATCHDOG_HEAL"] = stub("heal", "exit 0")
     env["MISE_HISTORY_WATCHDOG_REPAIR"] = stub("repair", f'printf "%s\\n" "$*" >>"{work}/calls"')
     stub("systemctl", "echo 12345")
-    stub("notify-send", "exit 0")
+    stub("notify-send", f'printf "%s\\n" "$*" >>"{work}/notifications"')
     state = work / "state"
     state.mkdir()
     ledger = state / "repair-publishing-blocked"
@@ -289,6 +289,14 @@ exit 1''')
     check('legacy normalization transient stays quiet', transient, 0)
     assert (state / 'repair-publication-baseline').read_text() == legacy_before
     assert not ledger.exists(), 'transient read must not persist a permanent alert'
+    # An interrupted atomic replace must leave the original checkpoint intact.
+    control.write_text('{}')
+    stub('mv', 'exit 19')
+    interrupted = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    assert interrupted.returncode != 0, interrupted.stdout
+    assert (state / 'repair-publication-baseline').read_text() == legacy_before
+    assert not list(state.glob('repair-publication-baseline.*'))
+    (tools / 'mv').unlink()
     control.write_text('{}')
     legacy_normalized = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
     assert legacy_normalized.returncode == 1, legacy_normalized.stderr
@@ -460,11 +468,24 @@ exit 1''')
     assert 'cleared publish stall' not in (work / 'logs/mise-history-watchdog.log').read_text()
     reset_status()
     (state / 'repair-publication-baseline').unlink()
-    check('legacy missing baseline watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
-    assert not calls_path.read_text() and ledger.exists()
-    (state / 'repair-publication-baseline').write_text('')
-    check('empty baseline watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
-    assert not calls_path.read_text() and ledger.exists()
+    notifications = work / 'notifications'
+    notifications.write_text('')
+    for label, token in [('legacy missing baseline', None), ('empty baseline', ''), ('corrupt baseline', 'not-a-baseline')]:
+        ledger.write_text('attempts=1\n')
+        if token is None:
+            (state / 'repair-publication-baseline').unlink(missing_ok=True)
+        else:
+            (state / 'repair-publication-baseline').write_text(token)
+        before_notifications = notifications.read_text()
+        check(label + ' watchdog', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+        after_notifications = notifications.read_text()
+        assert after_notifications == before_notifications + 'Mise history evidence unavailable Original incident baseline missing or corrupt; no repair started.\n'
+        check(label + ' watchdog deduplicated', run(['bash', str(root / 'bin/dev-profile-mise-history-watchdog')]), 0)
+        assert notifications.read_text() == after_notifications
+        assert not calls_path.read_text() and ledger.read_text() == 'attempts=1\nalerted=1\n'
+        if token is not None:
+            assert (state / 'repair-publication-baseline').read_text() == token
+        assert rescue.read_text() == 'preserved'
     (state / 'repair-publication-baseline').write_text(baseline_result.stdout.strip())
     refs(local=newest)
     reset_status()

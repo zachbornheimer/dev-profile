@@ -340,6 +340,18 @@ publication_read() {
 	*)
 		check_incomplete=1
 		log "publication check $publication_class: $publication_reason; retaining repair state"
+		# Lost incident evidence needs a person, not a sync retry or worker.
+		local evidence_kind=unavailable
+		if [ -f "$baseline_file" ]; then
+			evidence_kind="$("$PUBLICATION" --baseline-kind --baseline-stdin <"$baseline_file")" || evidence_kind=unavailable
+		elif [ -f "$STATE_DIR/repair-publishing-blocked" ]; then
+			evidence_kind=invalid
+		fi
+		if [ "$evidence_kind" = invalid ] && ! grep -qx 'alerted=1' "$STATE_DIR/repair-publishing-blocked" 2>/dev/null; then
+			mkdir -p "$STATE_DIR"
+			printf 'alerted=1\n' >>"$STATE_DIR/repair-publishing-blocked"
+			notify_user "Mise history evidence unavailable" "Original incident baseline missing or corrupt; no repair started."
+		fi
 		;;
 	esac
 }
