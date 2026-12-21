@@ -47,7 +47,7 @@ format_file() {
 		return 0
 	fi
 	local ctx root
-	ctx="$("${here}/dev-profile-php-context" "${2:-$1}")"
+	ctx="$("${here}/dprint-php-context" "${2:-$1}")"
 	root="${ctx#* }"
 	case "${ctx%% *}" in
 	wordpress)
