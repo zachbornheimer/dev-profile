@@ -120,12 +120,17 @@ with tempfile.TemporaryDirectory() as directory:
     control.write_text('{}')
     producer = tools / "mise"
     producer.write_text('''#!/usr/bin/env python3
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 base = Path(__file__).parent.parent
 control = json.loads((base / 'control.json').read_text())
 if sys.argv[1:4] != ['dot', 'status', '--json']:
     sys.exit(0)
+if control.get('require_clean_git'):
+    for key in control['require_clean_git']:
+        if key in os.environ:
+            if key == 'GIT_INDEX_FILE': Path(os.environ[key]).write_text('redirected index')
+            sys.exit(23)
 count = base / 'reads'
 n = int(count.read_text()) + 1 if count.exists() else 1
 count.write_text(str(n))
@@ -202,7 +207,8 @@ sys.exit(control.get('exit', 0))
     corrupt_plan = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                         '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     check('corrupt baseline still previews under dry-run', corrupt_plan, 0)
-    if '--baseline missing' not in corrupt_plan.stdout:
+    corrupt_tokens = shlex.split(proof_of(corrupt_plan))
+    if corrupt_tokens[corrupt_tokens.index('--baseline') + 1] != 'missing':
         failures.append('corrupt baseline preview did not degrade to a missing baseline')
     (state / 'repair-publication-baseline').unlink()
     ledger.unlink(missing_ok=True)
@@ -211,9 +217,31 @@ sys.exit(control.get('exit', 0))
                               command=['bash', str(root / 'bin/dev-profile-mise-history-repair'),
                                        '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     credential_proof = proof_of(credential_plan)
-    credential_token = shlex.split(credential_proof)[-1]
-    if b'synthetic-password' in base64.urlsafe_b64decode(credential_token) or 'synthetic-password' in credential_proof:
+    credential_baseline = baseline_of(credential_plan)
+    assert credential_baseline is not None, 'credential proof baseline is not decodable'
+    if 'synthetic-password' in json.dumps(credential_baseline) or 'origin' in credential_baseline or 'synthetic-password' in credential_proof:
         failures.append('emitted proof baseline retains reversible URL credentials')
+    # A transport exception must not copy a credential-bearing argv to JSON.
+    real_git = subprocess.run(['which', 'git'], env=env, text=True, capture_output=True, check=True).stdout.strip()
+    fake_git = tools / 'git'
+    fake_git.write_text('''#!/usr/bin/env python3
+import os, sys, time
+if 'ls-remote' in sys.argv:
+    time.sleep(3)
+else:
+    os.execv(''' + repr(real_git) + ''', ['git', *sys.argv[1:]])
+''')
+    fake_git.chmod(0o755)
+    timeout_origin = 'https://fixture:synthetic@password@example.invalid/history'
+    timeout_result = observe(changed=lambda h: h['sync'].update(origin=timeout_origin))
+    check('credential-bearing remote timeout stays inconclusive', timeout_result, 2)
+    assert 'synthetic' not in timeout_result.stdout and 'password' not in timeout_result.stdout
+    fake_git.unlink()
+    # Closed stdin is inconclusive rather than a conclusive fault or traceback.
+    closed_stdin = run([str(root / 'bin/dev-profile-mise-history-publication'), '--baseline-stdin'],
+                       preexec_fn=lambda: os.close(0))
+    check('closed baseline stdin stays inconclusive', closed_stdin, 2)
+    assert 'Traceback' not in closed_stdin.stderr
     reset_status()
     # Existing evidence is normalized without replacing its incident checkpoint.
     # Normal execution persists safe evidence before any task or worker starts.
@@ -242,6 +270,13 @@ exit 1''')
     legacy = dict(repo=str(repo), origin=credential_origin, branch='fixture', tip=oldest)
     (state / 'repair-publication-baseline').write_text(base64.urlsafe_b64encode(json.dumps(legacy).encode()).decode())
     ledger.unlink(missing_ok=True)
+    control.write_text(json.dumps({'exit': 9, 'raw': ''}))
+    legacy_before = (state / 'repair-publication-baseline').read_text()
+    transient = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
+    check('legacy normalization transient stays quiet', transient, 0)
+    assert (state / 'repair-publication-baseline').read_text() == legacy_before
+    assert not ledger.exists(), 'transient read must not persist a permanent alert'
+    control.write_text('{}')
     legacy_attempt = run(['bash', str(root / 'bin/dev-profile-mise-history-repair'), '--class', 'publishing-blocked', '--detail', 'fixture'])
     assert legacy_attempt.returncode == 1, legacy_attempt.stderr
     normalized_legacy = json.loads(base64.urlsafe_b64decode((state / 'repair-publication-baseline').read_text()))
@@ -265,6 +300,7 @@ exit 1''')
                           '--class', 'publishing-blocked', '--detail', 'fixture', '--dry-run'])
     preserved_proof = proof_of(preserved_plan)
     normalized = baseline_of(preserved_plan)
+    assert normalized is not None, 'preserved proof baseline is not decodable'
     assert normalized['tip'] == middle, 'normalization replaced original checkpoint with current tip'
     assert 'origin' not in normalized and 'origin_digest' in normalized
     check('normalized existing baseline proof', run(['bash', '-c', preserved_proof]), 0)
@@ -282,7 +318,7 @@ exit 1''')
                     GIT_SHALLOW_FILE=str(work / 'missing-shallow'), GIT_NAMESPACE='foreign',
                     GIT_ALTERNATE_OBJECT_DIRECTORIES=str(foreign))
     env.update(poisoned)
-    check('repository environment isolation', observe(command=proof_cmd), 0)
+    check('repository environment isolation', observe(options={'require_clean_git': list(poisoned)}, command=proof_cmd), 0)
     if any(p.is_file() for p in foreign.rglob('*')) or poisoned_index.exists():
         failures.append('verifier wrote outside its scratch object store')
     for key in poisoned:

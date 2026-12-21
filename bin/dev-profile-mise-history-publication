@@ -23,7 +23,7 @@ class Unknown(Exception):
 
 
 def diagnostic(text):
-    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@", r"\1[redacted]@", text)
+    return re.sub(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]*@", r"\1[redacted]@", text)[:300]
 
 
 def command(args, limit, env=None, allowed=(0,)):
@@ -32,11 +32,14 @@ def command(args, limit, env=None, allowed=(0,)):
             args, capture_output=True, text=True, timeout=limit, env=env
         )
     except (OSError, subprocess.TimeoutExpired) as error:
-        # The exception text embeds argv, so a credential-bearing origin must
-        # be redacted before it reaches the watchdog state or an escalation.
-        raise Unknown(
-            f"{args[0]} observation failed: {diagnostic(str(error))}"
-        ) from error
+        # Exceptions embed argv, which may contain credentials. Report only
+        # the failure kind; never copy the transport address into durable state.
+        reason = (
+            "timed out"
+            if isinstance(error, subprocess.TimeoutExpired)
+            else "could not start"
+        )
+        raise Unknown(f"{args[0]} observation {reason}") from error
     if result.returncode not in allowed:
         raise Unknown(
             f"{args[0]} exited {result.returncode}: {diagnostic(result.stderr.strip())[:300]}"
@@ -221,7 +224,10 @@ def encode(baseline):
         origin_digest=baseline.get("origin_digest"),
     )
     if evidence["origin_digest"] is None:
-        evidence["origin_digest"] = destination_digest(baseline["origin"])
+        origin = baseline.get("origin")
+        if not isinstance(origin, str):
+            raise Unknown("baseline missing origin")
+        evidence["origin_digest"] = destination_digest(origin)
     return base64.urlsafe_b64encode(
         json.dumps(evidence, sort_keys=True).encode()
     ).decode()

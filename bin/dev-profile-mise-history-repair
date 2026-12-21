@@ -210,15 +210,31 @@ publishing-blocked)
 		# Only legacy evidence (still carrying a reversible origin) is rewritten;
 		# normalized evidence is verified by the emitted proof itself, so a steady
 		# tick costs no status read.
-		if ! python3 -c 'import base64,json,sys; d=json.loads(base64.urlsafe_b64decode(sys.stdin.read())); sys.exit(0 if "origin_digest" in d and "origin" not in d else 1)' <<<"$baseline" 2>/dev/null; then
-			if normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
+		baseline_kind=0
+		python3 -c 'import base64,json,re,sys
+try:
+ d=json.loads(base64.urlsafe_b64decode(sys.stdin.read()))
+ valid=isinstance(d,dict) and all(isinstance(d.get(k),str) and d[k] for k in ("repo","branch","tip")) and re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})",d["tip"])
+ normalized=valid and isinstance(d.get("origin_digest"),str) and re.fullmatch(r"[0-9a-f]{64}",d["origin_digest"]) and "origin" not in d
+ legacy=valid and isinstance(d.get("origin"),str) and bool(d["origin"])
+except (ValueError,TypeError):
+ normalized=legacy=False
+sys.exit(0 if normalized else 1 if legacy else 2)' <<<"$baseline" 2>/dev/null || baseline_kind=$?
+		if [ "$baseline_kind" != 0 ]; then
+			if [ "$DRY_RUN" = 0 ] && [ "$baseline_kind" = 2 ] && grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
+				printf 'alerted %s\n' unknown
+				exit 0
+			fi
+			if [ "$baseline_kind" = 1 ] && normalized="$("$script_dir/dev-profile-mise-history-publication" --baseline-snapshot --baseline-stdin <<<"$baseline")" && [ -n "$normalized" ]; then
 				baseline="$normalized"
 				if [ "$DRY_RUN" = 0 ]; then
 					printf '%s\n' "$baseline" >"$baseline_file"
 				fi
 			elif [ "$DRY_RUN" = 0 ]; then
-				if grep -qx 'alerted=1' "$STATE_DIR/repair-$CLASS" 2>/dev/null; then
-					printf 'alerted %s\n' unknown
+				if [ "$baseline_kind" = 1 ]; then
+					# Valid legacy evidence survives an unavailable observation.
+					# Retain it and retry later without permanently alerting.
+					printf 'running %s\n' 'baseline observation unavailable'
 					exit 0
 				fi
 				# Permanent: a corrupt baseline fails every tick, so tell a person once.
