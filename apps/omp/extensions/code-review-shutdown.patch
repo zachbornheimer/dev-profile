@@ -1,0 +1,89 @@
+--- a/review-store.ts
++++ b/review-store.ts
+@@ -4,9 +4,9 @@ import { enroll, handOverSubagentWrites, liveAgents, type LiveAgent } from "./ag
+ import { correctRejectedSources, hideRepairTool, type RepairExecute } from "./correct.ts";
+ import type { Log, ReviewDeps, ReviewHost } from "./deps.ts";
+ import { REPAIR_ACTION } from "./gate.ts";
+-import { ABSENT_HASH, snapshotOf, sourceReader } from "./open.ts";
++import { ABSENT_HASH, snapshotOf, sourceReader, sourcesOwingClearance } from "./open.ts";
+ import { isCode, namedPaths, touchedPaths, watchedPaths, type ToolResult } from "./paths.ts";
+-import { reviewWatchEnabled, settleStop, writtenBySubagents, type StopRegistration } from "./stop.ts";
++import { finishedNotice, reviewWatchEnabled, settleStop, writtenBySubagents, type StopRegistration } from "./stop.ts";
+ import { loadObligations, resetTurn as clearTurnState, saveObligations, stateDirectory, statePath, watch, type Obligations } from "./store.ts";
+ 
+ export type ReviewPi = Pick<ExtensionAPI, "on"> & {
+@@ -45,7 +45,7 @@ export function createReviewStore(pi: ReviewPi, deps: ReviewDeps): ReviewStore {
+   };
+   const persist = (sessionId: string): Promise<void> => saveObligations(fileOf(sessionId), sessions.get(sessionId)!);
+   const host: ReviewHost = { deps, log, readSnapshot: deps.readSnapshot ?? sourceReader(log), isCode, state: stateOf, persist };
+-  const registration: StopRegistration = { host, cached: (sessionId) => sessions.get(sessionId), inFlight: new Map() };
++  const registration: StopRegistration = { host, cached: (sessionId) => sessions.get(sessionId), inFlight: new Map(), deliver: (content, corrected) => deliver(content, corrected) };
+   const enrolled = (ctx: ExtensionContext): LiveAgent | undefined => (ctx.agent ? enroll(ctx.agent, sessionOf(ctx), host, registration.cached, registration) : undefined);
+   const deliver = (content: string, corrected?: boolean): void => {
+     pi.sendMessage?.({ customType: "code-review", content, display: corrected === true }, corrected ? { triggerTurn: false } : { deliverAs: "nextTurn", triggerTurn: true });
+@@ -56,8 +56,16 @@ export function createReviewStore(pi: ReviewPi, deps: ReviewDeps): ReviewStore {
+     const spawner = liveAgents().get(agent.parentId);
+     if (!spawner || spawner.parentId || spawner.sessionId === agent.sessionId || !spawner.registration) return;
+     const ctx = { cwd: "", sessionManager: { getSessionId: () => spawner.sessionId }, agent: { id: spawner.id } } as ExtensionContext;
+-    if (writtenBySubagents(ctx, spawner.registration.cached(spawner.sessionId)?.watched ?? []).length) return;
+-    await settleStop(spawner.registration, { session_id: spawner.sessionId }, ctx, deliver);
++    const registration = spawner.registration;
++    const watched = [...(registration.cached(spawner.sessionId)?.watched ?? [])];
++    if (writtenBySubagents(ctx, watched).length) return;
++    const result = await settleStop(registration, { session_id: spawner.sessionId }, ctx, registration.deliver);
++    if (result && "decision" in result) return;
++    // The parent never stopped for this review, so its verdict has no other carrier: report it here, once nothing blocks.
++    const state = await registration.host.state(spawner.sessionId);
++    if ((await sourcesOwingClearance(state, registration.host.readSnapshot, spawner.sessionId)).length) return;
++    const notice = await finishedNotice(state, watched);
++    if (notice) registration.deliver?.(notice);
+   };
+ 
+   const recordBaseline = async (event: { toolName?: string; input?: Record<string, unknown> }, ctx: ExtensionContext): Promise<undefined> => {
+@@ -125,16 +133,21 @@ export function createReviewStore(pi: ReviewPi, deps: ReviewDeps): ReviewStore {
+ 
+   const sessionShutdown = async (_event: unknown, ctx: ExtensionContext): Promise<undefined> => {
+     const agent = enrolled(ctx);
+-    await settleSubagent(agent);
+-    if (agent) liveAgents().delete(agent.id);
++    if (!agent) return undefined;
++    // Shutdown has a 2s host deadline: handover I/O and the parent's review run detached and report on its next turn.
++    // The agent stays discoverable until handover finishes, so a descendant handover still finds its spawner.
++    void settleSubagent(agent).catch((error: unknown) => {
++      const parent = agent.parentId ? liveAgents().get(agent.parentId) : undefined;
++      (parent?.registration?.deliver ?? deliver)(`Background design review from a finished subagent failed: ${String(error)}. The obligation remains pending.`);
++    }).finally(() => {
++      if (liveAgents().get(agent.id) === agent) liveAgents().delete(agent.id);
++    });
+     return undefined;
+   };
+ 
+   const settleStopHandler = (event: Parameters<typeof settleStop>[1], ctx: ExtensionContext) => {
+     enrolled(ctx);
+-    return settleStop(registration, event, ctx, (content, corrected) => {
+-      pi.sendMessage?.({ customType: "code-review", content, display: corrected === true }, corrected ? { triggerTurn: false } : { deliverAs: "nextTurn", triggerTurn: true });
+-    });
++    return settleStop(registration, event, ctx, registration.deliver);
+   };
+ 
+   const registerRepair = (): void => {
+--- a/stop.ts
++++ b/stop.ts
+@@ -17,6 +17,8 @@ export type StopRegistration = {
+   host: ReviewHost;
+   cached: (sessionId: string) => Obligations | undefined;
+   inFlight: Map<string, Promise<void>>;
++  /** The owning session's next-turn channel, used when a child's end starts that session's review. */
++  deliver?: (content: string, corrected?: boolean) => void;
+ };
+ 
+ export type StopResult =
+@@ -152,6 +154,8 @@ async function finishDeferred(registration: StopRegistration, sessionId: string,
+     if (!open.length) {
+       operation.correcting = false;
+       if (corrected) deliver?.(`Host design-review correction finished and verified: ${operation.pending.map(({ path }) => path).join(", ")}. No correction remains owed.`, true);
++      // A review that cleared every path owes no correction; its verdicts still have to reach the writer's next turn.
++      else if (findings) deliver?.(findings);
+       return;
+     }
+     const rejected = open.filter((source) => source.standing === "rejected");
