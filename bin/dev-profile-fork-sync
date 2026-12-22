@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Daily: update managed forks through the tool's delegated conflict recovery;
-# contribution-only forks just sync. This entrypoint never implements assembly
-# or dispatches a managed build around the tool's verification.
+# Daily: `fork sync` fast-forwards every mirror; only managed forks then update through
+# the tool's delegated conflict recovery. Contribution-only forks run nothing else.
+# This entrypoint never implements assembly or dispatches a managed build around the tool's verification.
 # Exit: 0 updates dispatched and layout clean; 1 sync/update/dispatch refused;
 # 2 tool or roster error; 3 layout findings. Other repos continue after a failure.
 set -euo pipefail
@@ -106,11 +106,9 @@ while IFS="$(printf '\t')" read -r repo managed; do
 			echo "fork sync: ${repo} update failed; resolution evidence is preserved" >&2
 			failed=1
 		fi
-	elif gh workflow run fork-sync.yml -R "zachbornheimer/${repo}" --ref fork >/dev/null 2>&1; then
-		echo "fork sync: dispatched fork-sync.yml for ${repo}"
 	else
-		echo "fork sync: could not dispatch fork-sync.yml for ${repo}" >&2
-		failed=1
+		# The initial `fork sync` already fast-forwarded every mirror; a contribution-only fork has nothing more to run.
+		echo "fork sync: ${repo} is a synced contribution fork"
 	fi
 done <<<"${rows}"
 
