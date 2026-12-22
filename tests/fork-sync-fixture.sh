@@ -45,7 +45,7 @@ chmod +x "${work}/bin/fork" "${work}/bin/gh"
 unset PI_SESSION_ID # launchd has no omp session; the job must supply its own
 export FORK_SYNC_PATH="${work}/bin" HOME="${work}/home" CALL_LOG="${work}/calls"
 export SYNC_OUT='[{"repo":"hexyl","action":"none"}]'
-export STATUS_OUT='[{"repo":"hexyl","managed":true},{"repo":"hk","managed":false}]'
+export STATUS_OUT='[{"repo":"hexyl","managed":true},{"repo":"hk","managed":false},{"repo":"cli","managed":false},{"repo":"worktrunk","managed":false}]'
 export DOCTOR_OUT='[{"repo":"hexyl","findings":[]}]'
 export UPDATE_OUT='{"repo":"hexyl","dispatched":true}'
 run() {
@@ -60,7 +60,8 @@ run clean
 grep -Fxq 'update hexyl' "$CALL_LOG" || fail 'managed fork must use delegated update'
 grep -Fxq 'session fork-daily-sync' "$CALL_LOG" || fail 'scheduled update has no session, so legacy resolution recovery cannot start'
 if grep -Fq 'workflow run fork.yml' "$CALL_LOG"; then fail 'managed fork bypassed recovery'; fi
-grep -Fq 'workflow run fork-sync.yml -R zachbornheimer/hk --ref fork' "$CALL_LOG" || fail 'contribution fork must sync'
+if grep -Fq 'workflow run' "$CALL_LOG"; then fail 'contribution-only fork dispatched a workflow'; fi
+grep -Fq 'fork sync: cli is a synced contribution fork' "${work}/clean.out" || fail 'contribution fork not reported as synced'
 
 export SYNC_OUT='[{"repo":"hexyl","action":"fast_forward","base":"abc","detail":"72h upstream quarantine: eligible base abc; mirror def (fast_forward); never rewound"}]'
 run quarantined-fast-forward
@@ -75,7 +76,7 @@ export SYNC_OUT='[{"repo":"hexyl","action":"none"}]'
 export UPDATE_EXIT=1 UPDATE_OUT='{"error":"worker failed; resolution preserved"}'
 run failed
 [[ $rc == 1 ]] || fail "failed update exited $rc"
-grep -Fq 'workflow run fork-sync.yml' "$CALL_LOG" || fail 'failed managed fork prevented remaining syncs'
+if grep -Fq 'workflow run' "$CALL_LOG"; then fail 'failed update caused a workflow dispatch'; fi
 grep -Fq 'hexyl' "${work}/failed.err" || fail 'failed repository not reported'
 
 export UPDATE_EXIT=0 UPDATE_OUT='{"repo":"hexyl","dispatched":false}'
@@ -84,7 +85,9 @@ run refused
 
 export UPDATE_OUT='{"repo":"hexyl","dispatched":true}' DISPATCH_EXIT=1
 run dispatch-failed
-[[ $rc == 1 ]] || fail "contribution dispatch failure exited $rc"
+[[ $rc == 0 ]] || fail "unmanaged forks must not depend on dispatch; exited $rc"
+if grep -Fq 'workflow run' "$CALL_LOG"; then fail 'contribution-only fork dispatched a workflow'; fi
+grep -Fxq 'update hexyl' "$CALL_LOG" || fail 'managed update skipped'
 
 export DISPATCH_EXIT=0 DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"hook","detail":"missing mirror hook"}]}]'
 run finding
