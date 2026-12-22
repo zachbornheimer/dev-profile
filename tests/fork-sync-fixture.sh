@@ -14,7 +14,7 @@ cat >"${work}/bin/fork" <<'SHIM'
 case "$1" in
  sync) printf '%s\n' "$SYNC_OUT" ;;
  status) printf '%s\n' "$STATUS_OUT" ;;
- doctor) printf '%s\n' "$DOCTOR_OUT" ;;
+ doctor) printf '%s\n' "$DOCTOR_OUT"; [[ -z ${DOCTOR_FAIL:-} ]] || exit 4 ;;
  update)
   echo "update $2" >>"$CALL_LOG"
   echo "session ${PI_SESSION_ID:-none}" >>"$CALL_LOG"
@@ -90,6 +90,44 @@ export DISPATCH_EXIT=0 DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"hook",
 run finding
 [[ $rc == 3 ]] || fail "doctor finding exited $rc"
 grep -Fq 'missing mirror hook' "${work}/finding.err" || fail 'doctor evidence lost'
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"hook","severity":"blocking","detail":"explicit blocker"}]}]'
+run blocking-finding
+[[ $rc == 3 ]] || fail "explicit blocking finding exited $rc"
+grep -Fq 'explicit blocker' "${work}/blocking-finding.err" || fail 'blocking evidence lost'
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"toolchain","severity":"advisory","detail":"upstream drift advice"}]}]'
+run advisory-finding
+[[ $rc == 0 ]] || fail "advisory-only finding exited $rc"
+grep -Fq 'upstream drift advice' "${work}/advisory-finding.err" || fail 'advisory warning not visible'
+grep -Fq 'upstream drift advice' "${work}/advisory-finding.out" || fail 'advisory finding missing from doctor output'
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"toolchain","severity":"advisory","detail":"advice"},{"check":"hook","detail":"unclassified blocker"}]},{"repo":"hk","findings":[]}]'
+run mixed-finding
+[[ $rc == 3 ]] || fail "advisory plus omitted-severity finding exited $rc"
+grep -Fq 'advice' "${work}/mixed-finding.err" || fail 'mixed advisory warning lost'
+grep -Fq 'unclassified blocker' "${work}/mixed-finding.err" || fail 'mixed blocker lost'
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"toolchain","severity":"advisory","detail":"advice"},{"check":"hook","severity":"blocking","detail":"real blocker"}]}]'
+run mixed-explicit-finding
+[[ $rc == 3 ]] || fail "advisory plus explicit blocking finding exited $rc"
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"toolchain","severity":"surprise","detail":"unknown severity"}]}]'
+run unknown-severity-finding
+[[ $rc == 3 ]] || fail "unknown severity finding exited $rc"
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[{"check":"toolchain","severity":"advisory","detail":"advice"}]}]' UPDATE_EXIT=1 UPDATE_OUT='{"error":"worker failed; resolution preserved"}'
+run advisory-update-failed
+[[ $rc == 1 ]] || fail "advisory finding masked failed update with exit $rc"
+export UPDATE_EXIT=0 UPDATE_OUT='{"repo":"hexyl","dispatched":false}'
+run advisory-undispatched
+[[ $rc == 1 ]] || fail "advisory finding masked undispatched assembly with exit $rc"
+export UPDATE_OUT='{"repo":"hexyl","dispatched":true}'
+
+DOCTOR_FAIL=1 run doctor-failed
+[[ $rc == 2 ]] || fail "doctor execution failure exited $rc"
+
+export DOCTOR_OUT='[{"repo":"hexyl","findings":[]}]'
 
 unset SESSIONS_DB_URL AUTH_GATEWAY_TOKEN OMP_BACKGROUND
 mkdir -p "$HOME/.config/agent-state"
