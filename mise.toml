@@ -17,6 +17,10 @@ run = "bun test apps/omp/extensions/code-review-stop-background.test.ts"
 description = "Stop budget stays under omp's handler kill and the handler answers inside it"
 run = "bun test apps/omp/extensions/code-review-stop-budget.test.ts"
 
+[tasks."test:code-review-shutdown-budget"]
+description = "session_shutdown returns before a review slower than omp's 2000ms kill"
+run = "bun test apps/omp/extensions/code-review-shutdown-budget.test.ts"
+
 [tasks."test:fallback-shake"]
 description = "Check fallback shake never blocks retry handlers and reports detached results"
 run = "bun test apps/omp/fallback-shake"

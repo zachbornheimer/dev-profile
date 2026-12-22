@@ -1,0 +1,50 @@
+--- a/review-store.ts
++++ b/review-store.ts
+@@ -50,14 +50,22 @@ export function createReviewStore(pi: ReviewPi, deps: ReviewDeps): ReviewStore {
+     pi.sendMessage?.({ customType: "code-review", content, display: corrected === true }, corrected ? { triggerTurn: false } : { deliverAs: "nextTurn", triggerTurn: true });
+   };
+-  const settleSubagent = async (agent: LiveAgent | undefined): Promise<void> => {
+-    if (!agent?.parentId) return;
+-    await handOverSubagentWrites(agent);
+-    const spawner = liveAgents().get(agent.parentId);
++  /**
++   * Starts the spawner's review of writes already handed over, and returns before it finishes when `awaitReview` is false.
++   * `session_shutdown` is killed at 2000ms and its signal is not aborted, so awaiting the review there orphans it and
++   * loses the verdict. `settleStop` already defers a review past its own budget and delivers the verdict on the next stop.
++   */
++  const reviewHandedOver = (agent: LiveAgent, awaitReview: boolean): Promise<void> => {
++    const spawner = agent.parentId ? liveAgents().get(agent.parentId) : undefined;
+     if (!spawner || spawner.parentId || spawner.sessionId === agent.sessionId || !spawner.registration) return Promise.resolve();
+     const ctx = { cwd: "", sessionManager: { getSessionId: () => spawner.sessionId }, agent: { id: spawner.id } } as ExtensionContext;
+     if (writtenBySubagents(ctx, spawner.registration.cached(spawner.sessionId)?.watched ?? []).length) return Promise.resolve();
+-    await settleStop(spawner.registration, { session_id: spawner.sessionId }, ctx, deliver);
++    const review = settleStop(spawner.registration, { session_id: spawner.sessionId }, ctx, deliver);
++    if (awaitReview) return review.then(() => undefined);
++    void review.catch((error: unknown) => { void log({ event: "subagent-review-failed", agent: agent.id, error: String(error) }, agent.sessionId); });
++    return Promise.resolve();
+   };
+ 
+   const recordBaseline = async (event: { toolName?: string; input?: Record<string, unknown> }, ctx: ExtensionContext): Promise<undefined> => {
+@@ -119,14 +127,21 @@ export function createReviewStore(pi: ReviewPi, deps: ReviewDeps): ReviewStore {
+ 
+   const agentEnded = async (event: { willContinue?: boolean; awaitingAsyncWork?: boolean }, ctx: ExtensionContext): Promise<undefined> => {
+     const agent = enrolled(ctx);
+-    if (!event.willContinue && !event.awaitingAsyncWork) await settleSubagent(agent);
++    if (!event.willContinue && !event.awaitingAsyncWork && agent?.parentId) {
++      await handOverSubagentWrites(agent);
++      await reviewHandedOver(agent, true);
++    }
+     return undefined;
+   };
+ 
+   const sessionShutdown = async (_event: unknown, ctx: ExtensionContext): Promise<undefined> => {
+     const agent = enrolled(ctx);
+-    await settleSubagent(agent);
++    // The handover is a state move and stays inside the handler, while the agent is still registered so a grandchild
++    // can walk up to its spawner. The review it starts does not: the host kills this handler at 2000ms, and a review
++    // still running then is orphaned. It keeps running and a later stop delivers it.
++    if (agent?.parentId) await handOverSubagentWrites(agent);
+     if (agent) liveAgents().delete(agent.id);
++    if (agent) void reviewHandedOver(agent, false);
+     return undefined;
+   };
