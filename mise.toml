@@ -9,6 +9,16 @@ DEV_PROFILE_BACKUPS = "{{env.HOME}}/.local/state/dev-profile/backups"
 [bootstrap.packages]
 "brew:git" = "latest"
 
+[tasks."test:code-review-shutdown"]
+description = "Shutdown returns while handover and review are held; parent receives deferred results"
+run = "bun test apps/omp/extensions/code-review-shutdown.test.ts"
+
+[tasks."test:code-review-subagents"]
+description = "Installed review lifecycle and deferred delivery regressions"
+run = [
+  'OMP_CODE_REVIEW_BUDGET_MS=10 bun test "$HOME/.omp/agent/extensions/code-review/notice-channel.test.ts"',
+  'OMP_CODE_REVIEW_BUDGET_MS=1000 bun test "$HOME/.omp/agent/extensions/code-review/subagent-sources.test.ts" "$HOME/.omp/agent/extensions/code-review/code-review.test.ts"',
+]
 [tasks."test:code-review-stop-background"]
 description = "Stop deadline covers held inventory, state, persistence and audit I/O"
 run = "bun test apps/omp/extensions/code-review-stop-background.test.ts"
