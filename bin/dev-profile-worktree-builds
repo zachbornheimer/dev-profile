@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# dev-profile-worktree-builds — delete regenerable build output in idle linked worktrees.
+#
+# ext4 cannot reflink, so `wt step copy-ignored` byte-copies node_modules, target,
+# and the other trees below into every worktree. The twice-daily prune:worktrees
+# task runs this first. A worktree younger than --min-age, or one whose cwd a
+# live process holds, is left alone. Darwin is a no-op unless --root is set:
+# those worktrees sit on APFS, which already reflinks.
+set -euo pipefail
+
+min_age=86400
+dry=0
+explicit_root=0
+roots=()
+
+usage() {
+	printf 'usage: dev-profile-worktree-builds [--dry-run] [--min-age=24h|1d|SECONDS] [--root DIR]...\n' >&2
+	exit 2
+}
+
+parse_age() {
+	local s=$1
+	if [[ $s =~ ^[0-9]+$ ]]; then
+		printf '%s\n' "$s"
+	elif [[ $s =~ ^([0-9]+)h$ ]]; then
+		printf '%s\n' "$((BASH_REMATCH[1] * 3600))"
+	elif [[ $s =~ ^([0-9]+)d$ ]]; then
+		printf '%s\n' "$((BASH_REMATCH[1] * 86400))"
+	elif [[ $s =~ ^([0-9]+)m$ ]]; then
+		printf '%s\n' "$((BASH_REMATCH[1] * 60))"
+	else
+		printf 'dev-profile-worktree-builds: bad --min-age %s\n' "$s" >&2
+		exit 2
+	fi
+}
+
+while [[ $# -gt 0 ]]; do
+	case $1 in
+	--dry-run)
+		dry=1; shift
+		;;
+	--min-age=*)
+		min_age=$(parse_age "${1#*=}"); shift
+		;;
+	--min-age)
+		[[ $# -ge 2 ]] || usage
+		min_age=$(parse_age "$2")
+		shift 2
+		;;
+	--root=*)
+		roots+=("${1#*=}")
+		explicit_root=1; shift
+		;;
+	--root)
+		[[ $# -ge 2 ]] || usage
+		roots+=("$2")
+		explicit_root=1
+		shift 2
+		;;
+	-h | --help) usage ;;
+	*)
+		printf 'dev-profile-worktree-builds: unknown arg %s\n' "$1" >&2
+		usage
+		;;
+	esac
+done
+
+if [[ $explicit_root -eq 0 ]]; then
+	case "$(uname -s)" in
+	Linux) ;;
+	*)
+		printf 'dev-profile-worktree-builds: skip (not Linux)\n'
+		exit 0
+		;;
+	esac
+	shopt -s nullglob
+	for org in "$HOME"/Developer/*/.worktrees; do
+		[[ -d $org ]] && roots+=("$org")
+	done
+	shopt -u nullglob
+fi
+
+worktree_age() {
+	local wt=$1 gitdir birth now
+	gitdir=$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+	now=$(date +%s)
+	birth=$(stat -c %W -- "$gitdir" 2>/dev/null || printf '0\n')
+	if [[ ! $birth =~ ^[0-9]+$ || $birth -eq 0 ]]; then
+		if [[ -e $gitdir/commondir ]]; then
+			birth=$(stat -c %Y -- "$gitdir/commondir" 2>/dev/null || printf '0\n')
+		else
+			birth=$(stat -c %Y -- "$gitdir" 2>/dev/null || printf '0\n')
+		fi
+	fi
+	[[ $birth =~ ^[0-9]+$ && $birth -gt 0 ]] || return 1
+	printf '%s\n' "$((now - birth))"
+}
+
+worktree_busy() {
+	local wt=$1 p c
+	[[ -d /proc ]] || return 1
+	for p in /proc/[0-9]*/cwd; do
+		c=$(readlink "$p" 2>/dev/null || true)
+		[[ $c == "$wt" || $c == "$wt"/* ]] && return 0
+	done
+	return 1
+}
+
+# Ignored, and holding no tracked file. A force-added file inside an ignored
+# tree must survive; check-ignore alone would delete it.
+reclaimable() {
+	local wt=$1 rel=$2
+	git -C "$wt" check-ignore -q -- "$rel" || return 1
+	[[ -z $(git -C "$wt" ls-files -- "$rel") ]]
+}
+
+removed=0
+freed=0
+young=0
+busy=0
+
+for root in "${roots[@]}"; do
+	[[ -d $root ]] || continue
+	for wt in "$root"/*; do
+		[[ -d $wt && -e $wt/.git ]] || continue
+		age=$(worktree_age "$wt") || {
+			printf 'dev-profile-worktree-builds: skip %s (no git dir age)\n' "$wt" >&2
+			continue
+		}
+		if [[ $age -lt $min_age ]]; then
+			young=$((young + 1))
+			continue
+		fi
+		if worktree_busy "$wt"; then
+			printf 'dev-profile-worktree-builds: skip busy %s\n' "$wt"
+			busy=$((busy + 1))
+			continue
+		fi
+		while IFS= read -r -d '' dir; do
+			[[ -d $dir && ! -L $dir ]] || continue
+			rel=${dir#"$wt"/}
+			reclaimable "$wt" "$rel" || continue
+			# A build can start between the scan and the delete.
+			worktree_busy "$wt" && continue
+			bytes=$(du -s --block-size=1 -- "$dir" 2>/dev/null | awk '{print $1}')
+			bytes=${bytes:-0}
+			if [[ $dry -eq 1 ]]; then
+				printf 'WOULD rm %s (%s)\n' "$dir" "$bytes"
+			else
+				rm -rf -- "$dir" || {
+					printf 'dev-profile-worktree-builds: rm failed %s\n' "$dir" >&2
+					continue
+				}
+				printf 'rm %s (%s)\n' "$dir" "$bytes"
+			fi
+			removed=$((removed + 1))
+			freed=$((freed + bytes))
+		done < <(find "$wt" -xdev \
+			\( -name .git -prune \) -o \
+			\( \( -name node_modules -o -name target -o -name .next -o -name .venv -o -name vendor \) \
+			-prune -type d -print0 \))
+	done
+done
+
+printf 'dev-profile-worktree-builds: %sremoved=%s freed=%s young=%s busy=%s\n' \
+	"$([[ $dry -eq 1 ]] && printf 'dry-run ')" "$removed" "$freed" "$young" "$busy"
