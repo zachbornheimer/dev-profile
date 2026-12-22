@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import install, {
@@ -7,6 +7,7 @@ import install, {
   failureMessage,
   type HandlerSettled,
   LEARN_COOLDOWN_MS,
+  logTiming,
   mayLearn,
   spawnLearner,
   timingRecord,
@@ -100,5 +101,15 @@ describe("handler-timing", () => {
       ["agent_end", "ok", 12],
       ["agent_end", "timeout", 30_002],
     ]);
+  });
+
+  it("starts the timing log over when it reaches its size limit", () => {
+    const dir = mkdtempSync(join(tmpdir(), "handler-timing-cap-"));
+    const path = join(dir, "handler-timings.jsonl");
+    writeFileSync(path, "x".repeat(128));
+    logTiming({ event: "agent_end" }, path, 64);
+    const text = readFileSync(path, "utf8");
+    expect(text).not.toContain("x");
+    expect(Bun.JSONL.parse(text)).toEqual([{ event: "agent_end" }]);
   });
 });

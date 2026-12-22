@@ -12,7 +12,7 @@
 //   One learner per extension+event per LEARN_COOLDOWN_MS, and never from inside a learner run, so a
 //   handler that always times out cannot start a chain of learners.
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -36,6 +36,7 @@ interface Pi {
 }
 
 export const SLOW_MS = 1_000;
+export const MAX_TIMING_LOG_BYTES = 64 * 1024 * 1024;
 export const LEARN_COOLDOWN_MS = 10 * 60_000;
 
 /** `omp -p` bare completion flags (auto-goal/assess/omp_model.ts) plus the one tool the learner may call. */
@@ -99,9 +100,20 @@ export function timingRecord(
 }
 
 /** Appends one line; a log that cannot be written never breaks the turn. */
-export function logTiming(record: Record<string, unknown>, path = timingLogPath()): void {
+export function logTiming(
+  record: Record<string, unknown>,
+  path = timingLogPath(),
+  maxBytes = MAX_TIMING_LOG_BYTES,
+): void {
   try {
     mkdirSync(logDir(), { recursive: true });
+    let size = 0;
+    try {
+      size = statSync(path).size;
+    } catch {
+      /* missing: the append creates it */
+    }
+    if (size >= maxBytes) writeFileSync(path, "");
     appendFileSync(path, `${JSON.stringify(record)}\n`);
   } catch {
     /* observability only */
