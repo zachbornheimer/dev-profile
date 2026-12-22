@@ -134,15 +134,17 @@ if echo "${out}" | jq -e 'any(.[]; .action == "refuse")' >/dev/null; then
 fi
 
 # doctor changes nothing. A finding names the one thing wrong and the command that
-# fixes it; exiting here is what makes the daily job notice.
+# fixes it. Every finding is printed; only a non-advisory one fails the daily job.
+# A finding without a severity (an older binary) is blocking, never advisory.
 doctor="$(fork doctor)" || {
 	echo "${doctor}" >&2
 	exit 2
 }
 echo "${doctor}"
 if echo "${doctor}" | jq -e 'any(.[]; .findings | length > 0)' >/dev/null; then
-	echo "${doctor}" | jq -r '.[] | select(.findings | length > 0) | .repo as $repo | .findings[] | "fork sync: \($repo) \(.check): \(.detail)"' >&2
-	exit 3
+	echo "${doctor}" | jq -r '.[] | select(.findings | length > 0) | .repo as $repo | .findings[] | "fork sync: \($repo) \(.check) [\(.severity // "blocking")]: \(.detail)"' >&2
+	if echo "${doctor}" | jq -e 'any(.[]; .findings[]? | (.severity // "blocking") != "advisory")' >/dev/null; then
+		exit 3
+	fi
 fi
-
 exit "${failed}"
