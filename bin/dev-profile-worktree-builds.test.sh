@@ -20,6 +20,10 @@ case $path in
 */old/.git | */old/.git/* | */busy/.git | */busy/.git/* | */dry/.git | */dry/.git/*)
 	printf '1000\n'
 	;;
+*/mid/.git | */mid/.git/*)
+	# Six hours old: past the pressure gate (4h), inside the normal gate (24h).
+	printf '%s\n' "$(($(date +%s) - 21600))"
+	;;
 *) exec /usr/bin/stat "$@" ;;
 esac
 EOF
@@ -82,12 +86,15 @@ write_worktree old
 write_worktree young
 write_worktree busy
 write_worktree dry
+write_worktree mid
 mkdir -p "$root/not-a-worktree/node_modules"
 printf 'leave\n' >"$root/not-a-worktree/node_modules/x"
 hold_cwd "$root/busy"
 export PATH="$fake_bin:$PATH"
 
-dry=$("$bin" --root "$root" --min-age=24h --dry-run)
+# Pressure mode is pinned off here so the host's real free space cannot change
+# these assertions.
+dry=$("$bin" --root "$root" --min-age=24h --pressure-free-pct=0 --dry-run)
 printf '%s\n' "$dry"
 report_has "$dry" "WOULD rm $root/old/node_modules"
 report_has "$dry" "WOULD rm $root/dry/node_modules"
@@ -96,7 +103,10 @@ report_lacks "$dry" "WOULD rm $root/young" "young worktree was selected"
 report_lacks "$dry" "WOULD rm $root/old/target" "tracked target was selected"
 [[ -f $root/old/node_modules/pkg/index.js ]]
 
-live=$("$bin" --root "$root" --min-age=24h)
+report_lacks "$dry" "WOULD rm $root/mid" "six-hour-old worktree was selected without pressure"
+report_has "$dry" "pressure=0"
+
+live=$("$bin" --root "$root" --min-age=24h --pressure-free-pct=0)
 printf '%s\n' "$live"
 [[ ! -e $root/old/node_modules ]]
 [[ ! -e $root/old/apps/web/node_modules ]]
@@ -109,8 +119,32 @@ printf '%s\n' "$live"
 [[ -f $root/dry/keep.txt ]]
 [[ -f $root/dry/target/keep.o ]]
 [[ -f $root/not-a-worktree/node_modules/x ]]
-report_has "$live" "young=1"
+[[ -f $root/mid/node_modules/pkg/index.js ]]
+report_has "$live" "young=2"
 report_has "$live" "busy=1"
+report_has "$live" "failed=0"
+
+# Under pressure (free space below the threshold; 101 always qualifies) the age
+# gate drops to --pressure-min-age: the six-hour-old tree is swept, the fresh
+# one and the one a process holds are not.
+pressured=$("$bin" --root "$root" --min-age=24h --pressure-min-age=4h --pressure-free-pct=101)
+printf '%s\n' "$pressured"
+report_has "$pressured" "disk pressure"
+report_has "$pressured" "pressure=1"
+[[ ! -e $root/mid/node_modules ]]
+[[ -f $root/mid/keep.txt ]]
+[[ -f $root/young/node_modules/pkg/index.js ]]
+[[ -f $root/busy/node_modules/pkg/index.js ]]
+report_has "$pressured" "young=1"
+[[ $(usage_status --pressure-free-pct=abc) -eq 2 ]]
+
+# --if-pressure with ample free space must exit before touching any worktree.
+write_worktree calm
+idle=$("$bin" --root "$root" --min-age=1 --pressure-free-pct=0 --if-pressure)
+printf '%s\n' "$idle"
+report_has "$idle" "no disk pressure"
+[[ -f $root/calm/node_modules/pkg/index.js ]]
+[[ -f $root/young/node_modules/pkg/index.js ]]
 [[ $(usage_status --min-age=nope) -eq 2 ]]
 
 printf 'dev-profile-worktree-builds.test.sh: ok\n'

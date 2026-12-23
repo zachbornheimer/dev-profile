@@ -6,15 +6,25 @@
 # task runs this first. A worktree younger than --min-age, or one whose cwd a
 # live process holds, is left alone. Darwin is a no-op unless --root is set:
 # those worktrees sit on APFS, which already reflinks.
+#
+# Disk pressure: bulk-created worktrees (renovate waves, batch fan-outs) can add
+# tens of GB inside one 24h window. When free space on the swept filesystem is
+# below --pressure-free-pct (default 10), the age gate drops to
+# --pressure-min-age (default 4h). The busy-cwd and tracked-file guards stay.
+# --if-pressure exits at once when there is no pressure, so an hourly timer can
+# call it without paying for a scan of every worktree.
 set -euo pipefail
 
 min_age=86400
+pressure_min_age=14400
+pressure_free_pct=10
+only_if_pressure=0
 dry=0
 explicit_root=0
 roots=()
 
 usage() {
-	printf 'usage: dev-profile-worktree-builds [--dry-run] [--min-age=24h|1d|SECONDS] [--root DIR]...\n' >&2
+	printf 'usage: dev-profile-worktree-builds [--dry-run] [--if-pressure] [--min-age=24h|1d|SECONDS] [--pressure-min-age=4h] [--pressure-free-pct=N] [--root DIR]...\n' >&2
 	exit 2
 }
 
@@ -46,6 +56,19 @@ while [[ $# -gt 0 ]]; do
 		[[ $# -ge 2 ]] || usage
 		min_age=$(parse_age "$2")
 		shift 2
+		;;
+	--if-pressure)
+		only_if_pressure=1
+		shift
+		;;
+	--pressure-min-age=*)
+		pressure_min_age=$(parse_age "${1#*=}")
+		shift
+		;;
+	--pressure-free-pct=*)
+		pressure_free_pct=${1#*=}
+		[[ $pressure_free_pct =~ ^[0-9]+$ ]] || usage
+		shift
 		;;
 	--root=*)
 		roots+=("${1#*=}")
@@ -80,6 +103,44 @@ if [[ $explicit_root -eq 0 ]]; then
 	shopt -u nullglob
 fi
 
+# Percent of the filesystem holding $1 that is still free, and its free bytes.
+# POSIX df -Pk so the same call works on Linux and Darwin (--root).
+free_percent() {
+	local used
+	used=$(df -Pk -- "$1" 2>/dev/null | awk 'NR == 2 {gsub(/%/, "", $5); print $5}')
+	[[ $used =~ ^[0-9]+$ ]] || return 1
+	printf '%s\n' "$((100 - used))"
+}
+
+free_bytes() {
+	local kb
+	kb=$(df -Pk -- "$1" 2>/dev/null | awk 'NR == 2 {print $4}')
+	[[ $kb =~ ^[0-9]+$ ]] || return 1
+	printf '%s\n' "$((kb * 1024))"
+}
+
+pressure=0
+probe=
+for root in "${roots[@]}"; do
+	if [[ -d $root ]]; then
+		probe=$root
+		break
+	fi
+done
+free_before=0
+if [[ -n $probe ]]; then
+	free_before=$(free_bytes "$probe") || free_before=0
+	if pct=$(free_percent "$probe") && [[ $pct -lt $pressure_free_pct && $pressure_min_age -lt $min_age ]]; then
+		pressure=1
+		min_age=$pressure_min_age
+		printf 'dev-profile-worktree-builds: disk pressure (%s%% free < %s%%), min-age lowered to %ss\n' \
+			"$pct" "$pressure_free_pct" "$min_age"
+	fi
+fi
+if [[ $only_if_pressure -eq 1 && $pressure -eq 0 ]]; then
+	printf 'dev-profile-worktree-builds: no disk pressure; nothing to do\n'
+	exit 0
+fi
 worktree_age() {
 	local wt=$1 gitdir birth now
 	gitdir=$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null) || return 1
@@ -115,7 +176,7 @@ reclaimable() {
 }
 
 removed=0
-freed=0
+failed=0
 young=0
 busy=0
 
@@ -142,19 +203,18 @@ for root in "${roots[@]}"; do
 			reclaimable "$wt" "$rel" || continue
 			# A build can start between the scan and the delete.
 			worktree_busy "$wt" && continue
-			bytes=$(du -s --block-size=1 -- "$dir" 2>/dev/null | awk '{print $1}')
-			bytes=${bytes:-0}
 			if [[ $dry -eq 1 ]]; then
-				printf 'WOULD rm %s (%s)\n' "$dir" "$bytes"
+				bytes=$(du -s --block-size=1 -- "$dir" 2>/dev/null | awk '{print $1}')
+				printf 'WOULD rm %s (%s)\n' "$dir" "${bytes:-0}"
 			else
 				rm -rf -- "$dir" || {
 					printf 'dev-profile-worktree-builds: rm failed %s\n' "$dir" >&2
+					failed=$((failed + 1))
 					continue
 				}
-				printf 'rm %s (%s)\n' "$dir" "$bytes"
+				printf 'rm %s\n' "$dir"
 			fi
 			removed=$((removed + 1))
-			freed=$((freed + bytes))
 		done < <(find "$wt" -xdev \
 			\( -name .git -prune \) -o \
 			\( \( -name node_modules -o -name target -o -name .next -o -name .venv -o -name vendor \) \
@@ -162,5 +222,8 @@ for root in "${roots[@]}"; do
 	done
 done
 
-printf 'dev-profile-worktree-builds: %sremoved=%s freed=%s young=%s busy=%s\n' \
-	"$([[ $dry -eq 1 ]] && printf 'dry-run ')" "$removed" "$freed" "$young" "$busy"
+free_after=$free_before
+[[ -z $probe ]] || free_after=$(free_bytes "$probe") || free_after=$free_before
+printf 'dev-profile-worktree-builds: %sremoved=%s failed=%s young=%s busy=%s pressure=%s free_before=%s free_after=%s\n' \
+	"$([[ $dry -eq 1 ]] && printf 'dry-run ')" "$removed" "$failed" "$young" "$busy" "$pressure" "$free_before" "$free_after"
+[[ $failed -eq 0 ]] || exit 1
