@@ -121,13 +121,15 @@ pr-auto = "wt pr --pr-mode=auto {% if create is defined %}--create={{ create }}{
 # One lifecycle: plain done keeps the clone; retirement is always explicit.
 done = '''
 set -eu
-export DONE_COMMIT=1 DONE_PUSH=1 DONE_PR=1 DONE_PRUNE=1 DONE_DROP=0 DONE_DRY=0
+export DONE_COMMIT=1 DONE_PUSH=1 DONE_PR=1 DONE_PRUNE=1 DONE_DROP=0 DONE_DRY=0 DONE_MIN_AGE=1d
 repo=
 owners=
 owner_next=0
+min_age_next=0
 for arg in {{ args }}; do
   if [ "$owner_next" = 1 ]; then owners="$owners$arg
 "; owner_next=0; continue; fi
+  if [ "$min_age_next" = 1 ]; then DONE_MIN_AGE=$arg; min_age_next=0; continue; fi
   case "$arg" in
     --commit) DONE_COMMIT=1 ;; --no-commit) DONE_COMMIT=0 ;;
     --push) DONE_PUSH=1 ;; --no-push) DONE_PUSH=0 ;;
@@ -136,7 +138,8 @@ for arg in {{ args }}; do
     --drop) DONE_DROP=1 ;; --dry-run) DONE_DRY=1 ;;
     --owner) owner_next=1 ;; --owner=*) owners="$owners${arg#--owner=}
 " ;;
-    -h|--help) echo 'usage: wt done [--drop --owner <github-owner>...] [--dry-run] [--no-commit] [--no-push] [--no-pr] [--no-prune] [repo]'; exit 0 ;;
+    --min-age) min_age_next=1 ;; --min-age=*) DONE_MIN_AGE=${arg#--min-age=} ;;
+    -h|--help) echo 'usage: wt done [--min-age <dur>] [--drop --owner <github-owner>...] [--dry-run] [--no-commit] [--no-push] [--no-pr] [--no-prune] [repo]'; exit 0 ;;
     -*) echo "wt done: unknown option $arg" >&2; exit 2 ;;
     *) [ -z "$repo" ] || exit 2; repo=$arg ;;
   esac
@@ -147,6 +150,8 @@ if [ -n "$repo" ]; then
   else cd "../$repo"; fi
 fi
 if [ "$owner_next" = 1 ]; then echo 'wt done: --owner needs a value; nothing was changed' >&2; exit 2; fi
+if [ "$min_age_next" = 1 ]; then echo 'wt done: --min-age needs a value; nothing was changed' >&2; exit 2; fi
+[ -n "$DONE_MIN_AGE" ] || { echo 'wt done: --min-age needs a value; nothing was changed' >&2; exit 2; }
 # Destructive verb: the clone's origin owner must be named by an explicit --owner.
 # Runs before dry-run, fetch, commit, push, PR and removal; nothing infers the list.
 if [ "$DONE_DROP" = 1 ]; then
@@ -589,7 +594,11 @@ for raw in paths.split(b'\0'):
     if stat.S_ISREG(info.st_mode) and info.st_size > limit:
         sys.exit(f'wt done: {path} over {maximum} MB')
 common = os.fsdecode(subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])).strip()
-if os.path.isdir(os.path.join(common, 'modules')):
+# A populated submodule object store blocks only retirement (--drop trashes the clone and
+# its only copy of those objects). Git creates an empty modules/ dir itself; a plain
+# `wt done` keeps the clone, so it must not fail every worktree over it.
+modules = os.path.join(common, 'modules')
+if os.environ.get('DONE_DROP') == '1' and os.path.isdir(modules) and os.listdir(modules):
     sys.exit(f'wt done: nested repository in {common}/modules')
 PY
 '''
@@ -597,7 +606,7 @@ PY
 [aliases.done-prune]
 prune = '''
 set -eu
-wt step prune --dry-run --min-age=0s --format=json >"$DONE_STATE/prune-plan"
+wt step prune --dry-run --min-age="${DONE_MIN_AGE:-1d}" --format=json >"$DONE_STATE/prune-plan"
 jq -c '.[]' "$DONE_STATE/prune-plan" | while IFS= read -r item; do
   path=$(printf '%s' "$item" | jq -r '.path // empty')
   branch=$(printf '%s' "$item" | jq -r '.branch // empty')
@@ -633,7 +642,7 @@ wt done-check-preserved
 [ "$(git rev-parse HEAD)" = "$DONE_REMOVAL_TIP" ] || { echo 'wt done: hook moved HEAD; worktree retained' >&2; exit 1; }
 [ -z "$(git ls-files --others --ignored --exclude-standard)" ] || { echo 'wt done: hook created ignored files; worktree retained' >&2; exit 1; }
 if [ "${DONE_PRUNING:-0}" = 1 ]; then
-  wt step prune --dry-run --min-age=0s --format=json | jq -e --arg path "$PWD" 'any(.[]; .path == $path)' >/dev/null
+  wt step prune --dry-run --min-age="${DONE_MIN_AGE:-1d}" --format=json | jq -e --arg path "$PWD" 'any(.[]; .path == $path)' >/dev/null
 fi
 '''
 
