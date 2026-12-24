@@ -136,4 +136,28 @@ grep -q 'no push refs' "${scratch}/push.txt" ||
 grep -q 'non-fast-forward' "${scratch}/push.txt" ||
 	fail "the push must still fail on git's own rejection"
 
+# 7. `wt save` recovery refs under refs/wt/ hold unfinished work by design, so the
+# gates skip them. Fed straight to the hook with the default-branch opt-out unset,
+# a list of only recovery refs passes with the notice and runs no step, while a
+# list that also names refs/heads/main is still refused: the exemption covers the
+# recovery refs and nothing else in the push.
+tip="$(git -C "${scratch}/work" rev-parse HEAD)"
+zeros="0000000000000000000000000000000000000000"
+printf 'refs/heads/snap %s refs/wt/save/w/k1 %s\n' "${tip}" "${zeros}" >"${scratch}/recovery-only.txt"
+printf 'refs/heads/snap %s refs/wt/save/w/k1 %s\nrefs/heads/snap %s refs/heads/main %s\n' \
+	"${tip}" "${zeros}" "${tip}" "${tip}" >"${scratch}/recovery-and-main.txt"
+strict_hook() { # <stdin-file>
+	(cd "${scratch}/work" && env -u DEV_PROFILE_ALLOW_DEFAULT_BRANCH_PUSH PATH="${scratch}/bin:${PATH}" \
+		dev-profile-pre-push) <"$1" >"${scratch}/push.txt" 2>&1
+}
+strict_hook "${scratch}/recovery-only.txt" ||
+	fail "a push of only refs/wt/ recovery refs must pass"
+grep -q 'only refs/wt/ recovery refs pushed' "${scratch}/push.txt" ||
+	fail "the hook must say it skipped the recovery refs"
+if strict_hook "${scratch}/recovery-and-main.txt"; then
+	fail "a push naming refs/heads/main beside a recovery ref must still be refused"
+fi
+grep -q 'refusing to push refs/heads/main' "${scratch}/push.txt" ||
+	fail "the refusal must name the default branch"
+
 echo "ok pre-push-refs"
