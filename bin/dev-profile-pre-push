@@ -28,6 +28,23 @@ if [[ ! -s "${refs}" ]]; then
 	exit 0
 fi
 
+# `wt save` publishes recovery snapshots under refs/wt/. They hold unfinished work
+# by design (dirty trees, stashes, mid-merge state), so the content gates that
+# judge a branch tip do not apply to them. Those refs leave the list here; a push
+# that carries only recovery refs publishes nothing this hook gates. Every other
+# ref in the same push is gated as before, including refs/heads/main|master.
+non_recovery="$(mktemp)"
+grep -Ev '^[^[:space:]]+ [0-9a-f]{40,64} refs/wt/[^[:space:]]* [0-9a-f]{40,64}$' "${refs}" >"${non_recovery}" || true
+if ! cmp -s "${refs}" "${non_recovery}"; then
+	cat "${non_recovery}" >"${refs}"
+	if [[ ! -s "${refs}" ]]; then
+		rm -f "${non_recovery}"
+		printf 'pre-push: only refs/wt/ recovery refs pushed, so no step ran\n' >&2
+		exit 0
+	fi
+fi
+rm -f "${non_recovery}"
+
 # A bare repository (such as ~/.local/state/mise/history/repo.git pushed by
 # `mise dot origin set`, `mise dot sync`, or `history-watch`) has no working
 # tree: `hk run pre-push` runs `git status --porcelain=v2`, which exits 128 in

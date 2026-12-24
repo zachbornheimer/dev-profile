@@ -315,7 +315,6 @@ exclude = ["**"]
 "~/.config/languages" = { source = "languages", mode = "symlink" }
 "~/.config/hk/config.pkl" = { source = "hk/hk.pkl", mode = "symlink" }
 "~/.config/mise/conf.d/dev-profile" = { source = "profile", mode = "symlink" }
-"~/.config/worktrunk/config.toml/dev-profile" = { source = "config/worktrunk.toml", merge = true }
 "~/.config/yamllint/config" = { source = "config/yamllint.yaml", mode = "symlink" }
 "~/.local/share/dev-profile/bin" = { source = "bin", mode = "symlink" }
 "~/.local/share/dev-profile/mise.zsh" = { source = "shell/mise.zsh", mode = "symlink" }

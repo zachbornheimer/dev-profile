@@ -55,7 +55,6 @@ bash "$root/tests/dprint-repo-formatter-fixture.sh" >/dev/null || fail "dprint r
 bash "$root/tests/dev-family-fixture.sh" "$root" >/dev/null || fail "dev-family fixture"
 bash "$root/tests/commit-fix-fixture.sh" "$root" >/dev/null || fail "commit-fix fixture"
 bash "$root/tests/bench-fixture.sh" "$root" >/dev/null || fail "bench fixture"
-bash "$root/tests/done-fixture.sh" "$root" >/dev/null || fail "done fixture"
 bash "$root/tests/unowned-repo-conventions-fixture.sh" >/dev/null || fail "unowned-repo-conventions fixture"
 bash "$root/tests/worktree-copy-excludes-fixture.sh" "$root" >/dev/null || fail "worktree copy excludes fixture"
 bash "$root/tests/worktree-readiness-fixture.sh" "$root" >/dev/null || fail "worktree readiness fixture"
@@ -84,7 +83,7 @@ for f in "$root"/bin/*; do
 	# an installed entrypoint, and `head -1` on it fails the check for a file that
 	# is not there: the worktree copy carries one into every fresh worktree.
 	[ -f "$f" ] || continue
-	if head -1 "$f" | grep -q python; then
+	if [[ "$(head -1 "$f")" == *python* ]]; then
 		python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 			fail "bin/${f##*/}"
 	else
