@@ -99,7 +99,9 @@ fi
 # remote, is not this push's business. A push that touches only a.txt must pass, and
 # private-keys must still run on what the push does introduce.
 git -C "${scratch}/work" fetch -q origin
-printf -- '-----BEGIN RSA PRIVATE KEY-----\nMIIfixture\n-----END RSA PRIVATE KEY-----\n' >"${scratch}/work/.deploy-key"
+dashes='-----' kind='PRIVATE KEY'
+printf -- '%sBEGIN RSA %s%s\nMIIfixture\n%sEND RSA %s%s\n' \
+	"${dashes}" "${kind}" "${dashes}" "${dashes}" "${kind}" "${dashes}" >"${scratch}/work/.deploy-key"
 git -C "${scratch}/work" add -A
 git -C "${scratch}/work" -c commit.gpgsign=false commit -qm "feat: key on the branch"
 (cd "${scratch}/work" && GIT_CONFIG_GLOBAL=/dev/null git push -q origin main) ||

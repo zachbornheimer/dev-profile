@@ -83,7 +83,7 @@ for f in "$root"/bin/*; do
 	# an installed entrypoint, and `head -1` on it fails the check for a file that
 	# is not there: the worktree copy carries one into every fresh worktree.
 	[ -f "$f" ] || continue
-	if head -1 "$f" | grep -q python; then
+	if [[ "$(head -1 "$f")" == *python* ]]; then
 		python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" ||
 			fail "bin/${f##*/}"
 	else

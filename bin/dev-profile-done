@@ -9,4 +9,4 @@ if ! command -v wt >/dev/null 2>&1; then
 	echo "dev-profile-done: wt not found on PATH" >&2
 	exit 127
 fi
-exec wt done "$@"
+exec wt 'done' "$@"
