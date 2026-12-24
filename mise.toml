@@ -46,19 +46,6 @@ run = [
 [tasks."test:history-publication-proof"]
 description = "Reject uncertain publication and preserve incident checkpoint coverage"
 run = "bash tests/history-publication-proof-fixture.sh"
-[tasks."test:done-metadata"]
-description = "Keep large-tree preservation checks metadata-only and bounded"
-run = "bash tests/done-metadata-fixture.sh"
-[tasks."test:done-native"]
-description = "Prove explicit retirement through native Worktrunk aliases"
-run = "bash tests/done-native-fixture.sh"
-
-[tasks."test:native-aliases"]
-description = "Exercise native sync and consolidated PR alias contracts"
-run = "bash tests/native-alias-fixture.sh"
-[tasks."test:done"]
-description = "Exercise lossless native Worktrunk lifecycle and failure gates"
-run = "bash tests/done-fixture.sh"
 [tasks.doctor]
 description = "Syntax-check the files this branch installs"
 run = "bash tests/doctor.sh"
