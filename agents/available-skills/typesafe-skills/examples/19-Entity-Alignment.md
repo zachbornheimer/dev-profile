@@ -45,11 +45,11 @@ Cheap deterministic blocking produces candidate pairs first; TypeSafe judges onl
 
 On 450 candidate pairs:
 
-| Outcome | Count | Share |
-|---|---|---|
-| assert sameAs | 40 | 8.9% |
-| curator queue | 50 | 11.1% |
-| leave unlinked | 360 | 80.0% |
+| Outcome        | Count | Share |
+| -------------- | ----- | ----- |
+| assert sameAs  | 40    | 8.9%  |
+| curator queue  | 50    | 11.1% |
+| leave unlinked | 360   | 80.0% |
 
 ## Pitfalls
 
@@ -63,4 +63,4 @@ On 450 candidate pairs:
 - `08-Composite-Scoring.md` — another use of ordered Score levels to encode asymmetric-cost decisions.
 - `19-Entity-Alignment.md` companion pattern `20-Classify-RAG-Passages.md` — narrow per-item Noul batteries used as explanatory signals alongside a primary routing decision.
 - `36-Manual-Review-to-Confidence-Gated-Automation.md` — the general pattern of routing ambiguous cases to human review instead of forcing a binary automated decision.
-</content>
+  </content>

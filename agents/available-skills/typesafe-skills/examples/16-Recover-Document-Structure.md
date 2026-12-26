@@ -44,4 +44,4 @@ lines -> Noul per adjacent pair (stitch) -> merged blocks -> Choice per block (c
 - `15-Line-by-Line-Semantic-Search.md` — the same use of line IDs as anchor text the model reads directly rather than rewrites.
 - `13-Question-Parallel-Set.md` — the batching technique each pass here relies on (one call per pass, not one call per line).
 - `23-Structured-Extraction-Cascade.md` — another two-stage pipeline where the second stage depends on the first stage's output.
-</content>
+  </content>

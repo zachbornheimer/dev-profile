@@ -20,16 +20,16 @@ An automated action has real consequences if the model's interpretation is wrong
 ```python
 intent = response.answers["intent"]
 
-if intent.confidence < MIN_CLASSIFICATION_CONFIDENCE:      # 0.6 floor
+if intent.confidence < MIN_CLASSIFICATION_CONFIDENCE:  # 0.6 floor
     return human_review()
 
 if intent.choice == "read_balance":
     return show_balance()
 
 if intent.choice == "approve_transfer":
-    if intent.confidence >= TRANSFER_AUTO_THRESHOLD:        # 0.85+
+    if intent.confidence >= TRANSFER_AUTO_THRESHOLD:  # 0.85+
         return confirm_and_execute()
-    return ask_for_confirmation()                            # 0.6-0.85
+    return ask_for_confirmation()  # 0.6-0.85
 ```
 
 ## Results / numbers

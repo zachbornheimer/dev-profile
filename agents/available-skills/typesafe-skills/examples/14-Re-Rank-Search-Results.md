@@ -24,16 +24,22 @@ query -> BM25/vector search -> top 30 candidates -> TypeSafe Noul per candidate 
 ```python
 from typesafe_sdk import Noul, TypeSafeClient
 
+
 def rerank_question(query: str, candidate: str) -> Noul:
     return Noul(
         instructions=f'Could this candidate passage be from the cited precedent for: "{query}"?',
     )
 
+
 with TypeSafeClient() as client:
     # One call per candidate in the shortlist (1,200 calls total: 40 queries x 30 candidates)
-    scores = {c: client.system_one(state={"query": query, "candidate": c},
-                                    questions={"match": rerank_question(query, c)})
-              for c in shortlist}
+    scores = {
+        c: client.system_one(
+            state={"query": query, "candidate": c},
+            questions={"match": rerank_question(query, c)},
+        )
+        for c in shortlist
+    }
     ranked = sorted(shortlist, key=lambda c: scores[c]["match"], reverse=True)
 ```
 
@@ -43,11 +49,11 @@ Install: `pip install bm25s datasets matplotlib 'cooksafe>=0.2.0,<0.3.0'`. Model
 
 Measured on the CLERC dataset (3,565 passages, 40 queries, 1,200 total re-rank calls, $0.0645 total):
 
-| Metric | Before re-rank | After re-rank |
-|---|---|---|
-| Top-1 accuracy | 5% | 18% |
-| Top-5 accuracy | 15% | 35% |
-| Top-10 accuracy | 38% | 62% |
+| Metric          | Before re-rank | After re-rank |
+| --------------- | -------------- | ------------- |
+| Top-1 accuracy  | 5%             | 18%           |
+| Top-5 accuracy  | 15%            | 35%           |
+| Top-10 accuracy | 38%            | 62%           |
 
 ## Pitfalls
 
@@ -62,4 +68,4 @@ Measured on the CLERC dataset (3,565 passages, 40 queries, 1,200 total re-rank c
 - `15-Line-by-Line-Semantic-Search.md` — searching within a single document once retrieval has narrowed scope, using Choice plus an existence Noul instead of one Noul per candidate.
 - `06-Speculative-Fan-Out.md` — batching questions whose branch isn't known yet.
 - `13-Question-Parallel-Set.md` — batching independent questions into one call, relevant if companion questions accompany each re-rank candidate.
-</content>
+  </content>

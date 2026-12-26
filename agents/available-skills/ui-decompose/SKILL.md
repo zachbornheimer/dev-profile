@@ -1,8 +1,8 @@
 ---
 name: ui-decompose
 description: Exhaustively decomposes a UI design source into an implementation-neutral, schema-validated specification, then requires fresh independent adversarial audits before emitting the final Markdown. Use before UI-kit mapping or implementation when omissions are unacceptable.
-compatibility: 'Claude Code v2.1.196+; Python 3 with jsonschema; source-specific MCP/browser tools as required'
-argument-hint: '<design implementation prompt, path, URL, or attachment>'
+compatibility: "Claude Code v2.1.196+; Python 3 with jsonschema; source-specific MCP/browser tools as required"
+argument-hint: "<design implementation prompt, path, URL, or attachment>"
 disable-model-invocation: true
 ---
 

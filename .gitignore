@@ -1,4 +1,5 @@
-# Sources only. `mise run generate` writes outputs to ~/.local/share/dev-profile.
+# Sources, and the xdg render of them the gate reads. `mise dot apply` installs
+# them; `mise run generate` is refused.
 *
 !/.gitignore
 !/README.md
@@ -26,6 +27,7 @@
 !/tests/*.sh
 !/tests/*.pkl
 !/tests/*.pcf
+!/tests/kitty_tabs.py
 !/tests/contract/
 !/tests/contract/*.sh
 !/tests/guards/
@@ -37,6 +39,10 @@
 !/hk/*
 !/config/
 !/config/*
+!/languages/
+!/languages/**
+!/profile/
+!/profile/*
 !/shell/
 !/shell/**
 !/nvim/
@@ -55,10 +61,30 @@
 !/more/**
 !/vim/
 !/vim/**
+!/xdg/
+!/xdg/**
 __pycache__/
 *.pyc
 .DS_Store
+.build/
 agents/hooks/state/
+agents/bin.tmp/
+agents/skills.pre-unified-link-*/
+agents/AGENTS.md.bak
+agents/AGENTS.md.orig
+config/tools.toml
+agents/learnings/launch.log
+agents/learnings/handoffs/*.prompt.md
 apps/opencode/service.json
 home/ssh/known_hosts
 home/ssh/config
+apps/herdr/.plugins.lock
+apps/herdr/herdr-server.log
+apps/herdr/herdr.sock*
+apps/herdr/oneshot/
+apps/herdr/session-snapshots/
+apps/herdr/session.json
+apps/herdr/sessions/
+
+# Hook claim state: per-machine runtime state, never merged (see quota-burn-watch.py)
+agents/learnings/quota-reviews.jsonl

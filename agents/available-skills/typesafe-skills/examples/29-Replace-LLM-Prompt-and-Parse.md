@@ -36,6 +36,7 @@ def plot_price(
     include_volume: bool = False,
 ): ...
 
+
 # "show me apple daily with volume"
 # -> plot_price(symbol='AAPL', resolution='1d', include_volume=True)
 ```

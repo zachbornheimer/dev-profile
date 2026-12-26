@@ -27,14 +27,14 @@ Code resolves the typed parts into a concrete `date` object — the model never 
 
 From four test documents:
 
-| Case | Confidence | Outcome |
-|---|---|---|
-| Contract date, year stated | 0.97 | resolved |
-| Contract date, year stated | 0.91 | resolved |
-| Form deadline, year inferred | 0.95 | resolved |
-| Relative date ("today") | 0.94 | resolved |
-| Relative date ("next Thursday") | 0.92 | resolved |
-| Non-existent date | 0.46 | flagged for review |
+| Case                            | Confidence | Outcome            |
+| ------------------------------- | ---------- | ------------------ |
+| Contract date, year stated      | 0.97       | resolved           |
+| Contract date, year stated      | 0.91       | resolved           |
+| Form deadline, year inferred    | 0.95       | resolved           |
+| Relative date ("today")         | 0.94       | resolved           |
+| Relative date ("next Thursday") | 0.92       | resolved           |
+| Non-existent date               | 0.46       | flagged for review |
 
 ## Pitfalls
 
@@ -49,4 +49,4 @@ From four test documents:
 - `25-Pre-Parsed-Value-Extraction.md` — the general pattern of typed-part extraction plus deterministic resolution that this cookbook specializes for dates.
 - `23-Structured-Extraction-Cascade.md` — verifying extracted structured fields, applicable if date extraction feeds a larger record.
 - `26-Hierarchical-Classification.md` — another pattern that decomposes one judgment into several typed sub-questions resolved together.
-</content>
+  </content>

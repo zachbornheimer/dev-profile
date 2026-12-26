@@ -25,8 +25,12 @@ leadership = quality["leadership"].score / 4
 architecture = quality["architecture"].score / 4
 generalist = quality["generalist"].score / 4
 
-senior_ic = 0.40 * technical + 0.10 * leadership + 0.40 * architecture + 0.10 * generalist
-eng_manager = 0.15 * technical + 0.40 * leadership + 0.20 * architecture + 0.25 * generalist
+senior_ic = (
+    0.40 * technical + 0.10 * leadership + 0.40 * architecture + 0.10 * generalist
+)
+eng_manager = (
+    0.15 * technical + 0.40 * leadership + 0.20 * architecture + 0.25 * generalist
+)
 ```
 
 ## Results / numbers
