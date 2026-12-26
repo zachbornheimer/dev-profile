@@ -471,8 +471,8 @@ spawn() {
 		DEV_PROFILE_DEV_BIN="${self}" DEV_PROFILE_DEV_PATH="${PATH}"
 	if tether_available; then
 		DEV_PROFILE_DEV_CMD="$(in_root "${cmd}")" DEV_PROFILE_DEV_ROUTE="${route}" \
-		DEV_PROFILE_DEV_STACK="${checkout}" DEV_PROFILE_DEV_CACHE="${cache}" \
-		DEV_PROFILE_DEV_PIDFILE="${pidfile}" DEV_PROFILE_DEV_RELAY="${relay}" \
+			DEV_PROFILE_DEV_STACK="${checkout}" DEV_PROFILE_DEV_CACHE="${cache}" \
+			DEV_PROFILE_DEV_PIDFILE="${pidfile}" DEV_PROFILE_DEV_RELAY="${relay}" \
 			nohup wt step tether -- sh -c "${tether_child}" >>"${logfile}" 2>&1 </dev/null 9>&- &
 		pid=$!
 		disown

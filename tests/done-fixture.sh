@@ -288,7 +288,9 @@ expect_refused() { # <label> <expected-substring>... -- <wt args>
 	local label=$1 out="$work/refused-$1.out" status=0
 	shift
 	local needles=()
-	while [[ $1 != -- ]]; do needles+=("$1"); shift; done
+	while [[ $1 != -- ]]; do
+		needles+=("$1"); shift
+	done
 	shift
 	local before
 	before=$(guard_state)
