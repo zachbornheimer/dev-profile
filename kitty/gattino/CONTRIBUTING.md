@@ -19,7 +19,7 @@ Thank you for your interest in contributing to Gattino!
 git clone https://github.com/YOUR_USERNAME/gattino.git
 
 # Add symlink to the repository in your kitty config
-ln -s ~/path/to/gattino ~/.config/kitty/gattino 
+ln -s ~/path/to/gattino ~/.config/kitty/gattino
 
 # Run tests
 python -m unittest discover tests

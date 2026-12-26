@@ -17,9 +17,9 @@ mkdir -p "${scratch}/Downloads"
 out="$(printf '%s' "${src}" | env -i HOME="${scratch}" PATH="${bare}" \
 	"${repo}/bin/dprint-php-fmt" --stdin-path "${scratch}/Downloads/test.php")" || {
 
-	echo "FAIL: dprint-php-fmt exited $? with PATH=${bare}" >&2
-	exit 1
-}
+		echo "FAIL: dprint-php-fmt exited $? with PATH=${bare}" >&2
+		exit 1
+	}
 if [[ "${out}"$'\n' != "${src}" ]]; then
 	echo "FAIL: dprint-php-fmt changed or lost the input" >&2
 	exit 1
@@ -29,9 +29,9 @@ fi
 ln -s "${repo}/bin" "${scratch}/bin"
 printf '%s' "${src}" | env -i HOME="${scratch}" PATH="${bare}" \
 	"${scratch}/bin/dprint-php-fmt" --stdin-path "${scratch}/Downloads/test.php" >/dev/null || {
-	echo "FAIL: dprint-php-fmt via a linked bin dir" >&2
-	exit 1
-}
+		echo "FAIL: dprint-php-fmt via a linked bin dir" >&2
+		exit 1
+	}
 
 # A builtin records whichever mise bootstrapped the service, which may be the
 # older Homebrew binary. Resolve the configured mise tool at every service start.

@@ -31,7 +31,7 @@ fixture_rustfmt_follows_crate_edition() {
 	cp "${repo}/src/main.rs" "${work}/main.before"
 
 	dprint-rustfmt --stdin-path
-		fail "rustfmt: stdin mode failed"
+	fail "rustfmt: stdin mode failed"
 	cmp -s "${work}/main.before" "${work}/main.stdin" || fail "rustfmt: stdin mode reformatted a 2024-formatted file"
 
 	dprint-rustfmt "${repo}/src/main.rs"
