@@ -36,4 +36,3 @@ return $config
             ->in(__DIR__)
             ->exclude('vendor')
     );
-

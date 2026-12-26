@@ -20,7 +20,7 @@ def format_value(word, toggleWord):
 
 def toggle_bool_value(word):
     toggleWord = word
-    for key in values.keys():
+    for key in values:
         if key == word.lower():
             toggleWord = values[key]
             toggleWord = format_value(word, toggleWord)

@@ -1,4 +1,5 @@
 # ctrlp.vim
+
 Full path fuzzy __file__, __buffer__, __mru__, __tag__, __...__ finder for Vim.
 
 * Written in pure Vimscript for MacVim, gVim and Vim 7.0+.
@@ -12,13 +13,15 @@ Full path fuzzy __file__, __buffer__, __mru__, __tag__, __...__ finder for Vim.
 ![ctrlp][1]
 
 ## Basic Usage
+
 * Run `:CtrlP` or `:CtrlP [starting-directory]` to invoke CtrlP in find file mode.
 * Run `:CtrlPBuffer` or `:CtrlPMRU` to invoke CtrlP in find buffer or find MRU file mode.
 * Run `:CtrlPMixed` to search in Files, Buffers and MRU files at the same time.
 
 Check `:help ctrlp-commands` and `:help ctrlp-extensions` for other commands.
 
-##### Once CtrlP is open:
+##### Once CtrlP is open
+
 * Press `<F5>` to purge the cache for the current directory to get new files, remove deleted files and apply new ignore options.
 * Press `<c-f>` and `<c-b>` to cycle between modes.
 * Press `<c-d>` to switch to filename only search instead of full path.
@@ -37,6 +40,7 @@ Use `:25` to jump to line 25.
 Use `:diffthis` when opening multiple files to run `:diffthis` on the first 4 files.
 
 ## Basic Options
+
 * Change the default mapping and the default command to invoke CtrlP:
 
     ```vim
@@ -90,7 +94,7 @@ Use `:diffthis` when opening multiple files to run `:diffthis` on the first 4 fi
     ```
 
 * Ignore files in `.gitignore`
-    
+
     ```vim
       let g:ctrlp_user_command = ['.git', 'cd %s && git ls-files -co --exclude-standard']
     ```
@@ -98,6 +102,7 @@ Use `:diffthis` when opening multiple files to run `:diffthis` on the first 4 fi
 Check `:help ctrlp-options` for other options.
 
 ## Installation
+
 Use your favorite method or check the homepage for a [quick installation guide][3].
 
 [1]: http://i.imgur.com/aOcwHwt.png

@@ -54,6 +54,7 @@ It also works for multiline lists. Try experimenting with this example:
 
 It's highly recommended to map the two main commands to convenient keys. For
 example, mapping them to `<c-h>` and `<c-l>` would look like this:
+
 ``` vim
 nnoremap <c-h> :SidewaysLeft<cr>
 nnoremap <c-l> :SidewaysRight<cr>
@@ -65,26 +66,31 @@ The plugin also provides the commands `:SidewaysJumpLeft` and
 Other things that sideways works for:
 
 **CSS declarations**:
+
 ``` css
 a { color: #fff; background: blue; text-decoration: underline; }
 ```
 
 **Lists within CSS declarations**:
+
 ``` css
 border-radius: 20px 0 0 20px;
 ```
 
 **HTML attributes**:
+
 ``` html
 <input name="one" id="two" class="three" />
 ```
 
 **Handlebars components**:
+
 ``` handlebars
 {{parent/some-component one=two three="four" five=(action 'six')}}
 ```
 
 **Cucumber tables**:
+
 ``` cucumber
 Examples:
   | input_1 | input_2 | button | output |
@@ -106,6 +112,7 @@ fn example() -> Result<String, String> {
 ```
 
 **Go lists**:
+
 ``` go
 []string{"One", "Two", "Three"}
 ```
@@ -121,6 +128,7 @@ std::unordered_map<k, v>()
 ```
 
 **Javascript-like objects**:
+
 ``` python
 dict = {one: 1, two: 2, three: 3}
 ```
