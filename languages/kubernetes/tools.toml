@@ -1,3 +1,0 @@
-[tools]
-kube-linter = "0.8.3"
-kubeconform = "0.8.0"
