@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Show what mise dot apply would change"
-set -euo pipefail
-mise dot apply --dry-run
