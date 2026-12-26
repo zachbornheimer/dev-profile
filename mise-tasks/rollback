@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Refused: do not delete live files. Use mise dot undo."
-echo "rollback no longer deletes live files. Run mise dot undo." >&2
-exit 1
