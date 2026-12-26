@@ -186,9 +186,9 @@ lock_wait=""
 if MISE_QUIET=1 mise dot sync --help 2>&1 | grep -q -- '--wait'; then lock_wait="--wait 2m"; fi
 publish_mise() {
 	if command -v timeout >/dev/null 2>&1; then
-		timeout "$publish_timeout" mise "$@"
+		timeout "$publish_timeout" nice -n 19 mise "$@"
 	else
-		mise "$@"
+		nice -n 19 mise "$@"
 	fi
 }
 # A conflict is the one refusal this wrapper never works around: report every

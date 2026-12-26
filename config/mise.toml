@@ -138,7 +138,7 @@ process_type = "Background"
 scope = "user"
 # A builtin freezes bootstrap's binary. The mise shim also dispatches mise
 # itself to that binary; explicit exec selects the installed fork on each start.
-command = "~/.local/share/mise/shims/mise exec github:zachbornheimer/mise -- mise dot watch"
+command = "/usr/bin/nice -n 19 ~/.local/share/mise/shims/mise exec github:zachbornheimer/mise -- mise dot watch"
 restart = "on-failure"
 requires_tools = true
 
