@@ -39,7 +39,9 @@ class Observation(Boundary):
         "contradiction",
     ]
     claim: str = Field(min_length=1, max_length=1000)
-    rating: Literal["unknown", "satisfied", "dissatisfied", "mixed", "verified", "failed"]
+    rating: Literal[
+        "unknown", "satisfied", "dissatisfied", "mixed", "verified", "failed"
+    ]
     scope: Literal["task-specific", "reusable"]
     evidence: list[Citation] = Field(min_length=1, max_length=4)
     uncertainty: str

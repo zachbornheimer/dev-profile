@@ -12,24 +12,35 @@ GUARD="$BIN/aubx"
 AUBE="$BIN/aube"
 BARE_PATH=/usr/bin:/bin
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
-[ -x "$GUARD" ] || { echo "FAIL - guard missing at $GUARD"; exit 1; }
+[ -x "$GUARD" ] || {
+	echo "FAIL - guard missing at $GUARD"
+	exit 1
+}
 
 run_bare() { env -i HOME="$HOME" PATH="$BARE_PATH" TERM=dumb /bin/bash -c "$1" 2>&1; }
 
-out="$(run_bare "$GUARD --version")"; rc=$?
+out="$(run_bare "$GUARD --version")"
+rc=$?
 assert "bare shell: aubx --version exits 0" '[ "$rc" -eq 0 ]'
 assert "bare shell: aubx --version prints a version" 'case "$out" in *[0-9].[0-9]*.[0-9]*) true ;; *) false ;; esac'
 assert "bare shell: no 'no real aubx' failure" 'case "$out" in *"no real aubx"*) false ;; *) true ;; esac'
 
 # Routing stays intact where the installer was unreachable before: the refused
 # verb must still name the roster and never run the installer.
-out="$(run_bare "$GUARD skills sync")"; rc=$?
+out="$(run_bare "$GUARD skills sync")"
+rc=$?
 assert "bare shell: skills sync refuses with exit 2" '[ "$rc" -eq 2 ]'
 assert "bare shell: refusal names available-skills" 'case "$out" in *available-skills*) true ;; *) false ;; esac'
 
-out="$(run_bare "$AUBE --version")"; rc=$?
+out="$(run_bare "$AUBE --version")"
+rc=$?
 assert "bare shell: aube --version exits 0" '[ "$rc" -eq 0 ]'
 assert "bare shell: aube --version prints a version" 'case "$out" in *[0-9].[0-9]*.[0-9]*) true ;; *) false ;; esac'
 

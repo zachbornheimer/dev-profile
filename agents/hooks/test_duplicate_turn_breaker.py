@@ -44,11 +44,19 @@ def _compact(obj: object) -> str:
 
 
 def _user(text: str) -> str:
-    return _compact({"type": "user", "message": {"content": text}, "timestamp": "2026-10-23T01:00:00Z"})
+    return _compact(
+        {
+            "type": "user",
+            "message": {"content": text},
+            "timestamp": "2026-10-23T01:00:00Z",
+        }
+    )
 
 
 def _reply(text: str) -> str:
-    return _compact({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})
+    return _compact(
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
+    )
 
 
 def _tool_pair(id: str) -> list[str]:
@@ -56,19 +64,34 @@ def _tool_pair(id: str) -> list[str]:
         _compact(
             {
                 "type": "assistant",
-                "message": {"content": [{"type": "tool_use", "id": id, "name": "Read", "input": {"file_path": "/x"}}]},
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_use",
+                            "id": id,
+                            "name": "Read",
+                            "input": {"file_path": "/x"},
+                        }
+                    ]
+                },
             }
         ),
         _compact(
             {
                 "type": "user",
-                "message": {"content": [{"type": "tool_result", "tool_use_id": id, "content": "ok"}]},
+                "message": {
+                    "content": [
+                        {"type": "tool_result", "tool_use_id": id, "content": "ok"}
+                    ]
+                },
             }
         ),
     ]
 
 
-def write_transcript(path: Path, *, final_reply: str, final_tools: bool = False) -> Path:
+def write_transcript(
+    path: Path, *, final_reply: str, final_tools: bool = False
+) -> Path:
     """Two exchanges; the second answers with final_reply and optionally runs a tool."""
     lines = [
         _user("Please set up the skills tool globally"),
@@ -82,9 +105,19 @@ def write_transcript(path: Path, *, final_reply: str, final_tools: bool = False)
     return path
 
 
-def run_hook(transcript: Path, message: str, state_dir: Path, session: str = "s1", off: bool = False) -> dict | None:
+def run_hook(
+    transcript: Path,
+    message: str,
+    state_dir: Path,
+    session: str = "s1",
+    off: bool = False,
+) -> dict | None:
     payload = json.dumps(
-        {"session_id": session, "transcript_path": str(transcript), "last_assistant_message": message}
+        {
+            "session_id": session,
+            "transcript_path": str(transcript),
+            "last_assistant_message": message,
+        }
     )
     env = dict(os.environ, HC_STATE_DIR_OVERRIDE=str(state_dir))
     if off:
@@ -112,7 +145,9 @@ def main() -> int:
     def check(name: str, got: dict | None, want_block: bool) -> None:
         blocked = bool(got and got.get("decision") == "block")
         if blocked != want_block:
-            failures.append(f"{name}: blocked={blocked}, want {want_block}: {json.dumps(got)[:200]}")
+            failures.append(
+                f"{name}: blocked={blocked}, want {want_block}: {json.dumps(got)[:200]}"
+            )
         else:
             print(f"ok {name}")
 
@@ -126,11 +161,23 @@ def main() -> int:
 
         if allow_repeat:
             got = run_hook(dup, REPORT_A, state, off=True)
-            check("allow-repeat: identical repeat passes with the breaker off", got, want_block=False)
+            check(
+                "allow-repeat: identical repeat passes with the breaker off",
+                got,
+                want_block=False,
+            )
             return finish(failures)
 
-        check("identical repeat with no tools blocks", run_hook(dup, REPORT_A, state), want_block=True)
-        check("second identical repeat does not block again", run_hook(dup, REPORT_A, state), want_block=False)
+        check(
+            "identical repeat with no tools blocks",
+            run_hook(dup, REPORT_A, state),
+            want_block=True,
+        )
+        check(
+            "second identical repeat does not block again",
+            run_hook(dup, REPORT_A, state),
+            want_block=False,
+        )
 
         ledger = state / "duplicate-turn-s1.tsv"
         if ledger.is_file():
@@ -139,10 +186,20 @@ def main() -> int:
             failures.append("ledger file missing after block")
 
         diff = write_transcript(root / "d2.jsonl", final_reply=REPORT_B)
-        check("different reply passes", run_hook(diff, REPORT_B, state, session="s2"), want_block=False)
+        check(
+            "different reply passes",
+            run_hook(diff, REPORT_B, state, session="s2"),
+            want_block=False,
+        )
 
-        tools = write_transcript(root / "d3.jsonl", final_reply=REPORT_A, final_tools=True)
-        check("identical reply after tool runs passes", run_hook(tools, REPORT_A, state, session="s3"), want_block=False)
+        tools = write_transcript(
+            root / "d3.jsonl", final_reply=REPORT_A, final_tools=True
+        )
+        check(
+            "identical reply after tool runs passes",
+            run_hook(tools, REPORT_A, state, session="s3"),
+            want_block=False,
+        )
 
         short_lines = [
             _user("hi"),
@@ -152,7 +209,11 @@ def main() -> int:
         ]
         short = root / "d4.jsonl"
         short.write_text("\n".join(short_lines) + "\n")
-        check("short identical status passes", run_hook(short, "ok, done", state, session="s4"), want_block=False)
+        check(
+            "short identical status passes",
+            run_hook(short, "ok, done", state, session="s4"),
+            want_block=False,
+        )
 
         check(
             "kill switch disables the breaker",

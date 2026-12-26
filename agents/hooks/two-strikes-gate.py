@@ -62,7 +62,9 @@ DENY_REASON = (
 
 def _deny(signature: str, extra: str) -> Decision:
     """Logs just the signature, as the .sh's deny_two_strikes does."""
-    return Decision.deny(DENY_REASON.format(sig=signature, extra=extra), log_detail=signature)
+    return Decision.deny(
+        DENY_REASON.format(sig=signature, extra=extra), log_detail=signature
+    )
 
 
 def _edit_file_path(event: HookEvent) -> str:
@@ -93,13 +95,17 @@ def _decide_edit(event: HookEvent, state_dir: Path, session_id: str) -> Decision
     if not signature:
         return None
     history = state_dir / f"edit-deny-history-{session_id}.tsv"
-    if not session_has_edits(state_dir, session_id) and history_two_fails(history, signature):
+    if not session_has_edits(state_dir, session_id) and history_two_fails(
+        history, signature
+    ):
         return _deny(signature, NO_WORK_EXTRA)
     record_fail(history, signature, int(time.time()))
     return Decision.no_objection(signature)
 
 
-def _decide_agent(event: HookEvent, state_dir: Path, session_id: str) -> Decision | None:
+def _decide_agent(
+    event: HookEvent, state_dir: Path, session_id: str
+) -> Decision | None:
     agent_id = event.field("agent_id", "agentId")
     if not agent_id:
         return None
@@ -110,7 +116,9 @@ def _decide_agent(event: HookEvent, state_dir: Path, session_id: str) -> Decisio
     if not signature:
         return None
     history = state_dir / f"work-order-deny-history-{session_id}.tsv"
-    if not session_has_edits(state_dir, session_id) and history_two_fails(history, signature):
+    if not session_has_edits(state_dir, session_id) and history_two_fails(
+        history, signature
+    ):
         return _deny(signature, NO_WORK_EXTRA)
     record_fail(history, signature, int(time.time()))
     return Decision.no_objection(signature)

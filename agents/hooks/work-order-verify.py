@@ -102,7 +102,9 @@ def decide(event: HookEvent) -> Decision | None:
 
     undeclared_count = len(result.get("undeclared_writes") or [])
     failed_count = sum(
-        1 for item in result.get("acceptance_results", []) if item.get("passed") is False
+        1
+        for item in result.get("acceptance_results", [])
+        if item.get("passed") is False
     )
     already = "true" if result.get("already_verified", False) else "false"
     detail = f"order_id={order_id} undeclared={undeclared_count} acceptance_failed={failed_count} already_verified={already}"

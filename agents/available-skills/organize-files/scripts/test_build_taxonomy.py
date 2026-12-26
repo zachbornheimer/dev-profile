@@ -15,7 +15,10 @@ from taxonomy_rules import BuildInputs, build_nodes
 
 OVERRIDES = {
     "org_areas": {
-        "Software-Automation-Holdings-LLC": {"area": "area:insurance-software", "why": "t"},
+        "Software-Automation-Holdings-LLC": {
+            "area": "area:insurance-software",
+            "why": "t",
+        },
     },
     "area_labels": {
         "area:insurance-software": "Insurance Software",
@@ -29,7 +32,15 @@ OVERRIDES = {
 }
 
 
-def _repo(full_name, keywords, *, archived=False, pushed_at="2026-01-01T00:00:00Z", local_path="/x", language="Go"):
+def _repo(
+    full_name,
+    keywords,
+    *,
+    archived=False,
+    pushed_at="2026-01-01T00:00:00Z",
+    local_path="/x",
+    language="Go",
+):
     return {
         "full_name": full_name,
         "description_proposed": f"{full_name} test fixture repo.",
@@ -56,32 +67,61 @@ class ProductFamilyTests(unittest.TestCase):
 
     def test_groups_rapidsign_family(self):
         repos = [
-            _repo("Software-Automation-Holdings-LLC/rapidsign", ["rapidsign", "signing", "go", "api"]),
-            _repo("Software-Automation-Holdings-LLC/rapidsign-sdk-go", ["rapidsign", "sdk", "go", "generated"]),
-            _repo("Software-Automation-Holdings-LLC/rapidsign-sdk-php", ["rapidsign", "sdk", "php", "generated"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/rapidsign",
+                ["rapidsign", "signing", "go", "api"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/rapidsign-sdk-go",
+                ["rapidsign", "sdk", "go", "generated"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/rapidsign-sdk-php",
+                ["rapidsign", "sdk", "php", "generated"],
+            ),
             # Noise repos sharing "generated" with the two SDKs but not
             # "rapidsign" — without them, "generated" would accidentally
             # out-rank "rapidsign" by having a lower *local* DF than a
             # keyword shared by all three real members; a realistic catalog
             # has enough breadth that a throwaway descriptor like
             # "generated" is common elsewhere too.
-            _repo("Software-Automation-Holdings-LLC/noise-tool-a", ["noise-tool-a", "generated", "misc-a", "x"]),
-            _repo("Software-Automation-Holdings-LLC/noise-tool-b", ["noise-tool-b", "generated", "misc-b", "y"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/noise-tool-a",
+                ["noise-tool-a", "generated", "misc-a", "x"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/noise-tool-b",
+                ["noise-tool-b", "generated", "misc-b", "y"],
+            ),
         ]
         nodes = build_nodes(_inputs(repos))
         by_id = {n["id"]: n for n in nodes}
-        leaves = [n for n in nodes if n["type"] == "leaf" and n["parent"] == "product:rapidsign"]
+        leaves = [
+            n
+            for n in nodes
+            if n["type"] == "leaf" and n["parent"] == "product:rapidsign"
+        ]
         self.assertIn("product:rapidsign", by_id)
-        rapidsign_repos = {r["full_name"] for r in repos if "rapidsign" in r["full_name"]}
+        rapidsign_repos = {
+            r["full_name"] for r in repos if "rapidsign" in r["full_name"]
+        }
         self.assertEqual({leaf["project_key"] for leaf in leaves}, rapidsign_repos)
 
     def test_groups_zyins_family(self):
         repos = [
-            _repo("Software-Automation-Holdings-LLC/zyins", ["zyins", "insurance", "platform-core", "go"]),
-            _repo("Software-Automation-Holdings-LLC/zyins-plan-generator", ["zyins", "plan-generator", "go", "pdf"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/zyins",
+                ["zyins", "insurance", "platform-core", "go"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/zyins-plan-generator",
+                ["zyins", "plan-generator", "go", "pdf"],
+            ),
         ]
         nodes = build_nodes(_inputs(repos))
-        leaves = [n for n in nodes if n["type"] == "leaf" and n["parent"] == "product:zyins"]
+        leaves = [
+            n for n in nodes if n["type"] == "leaf" and n["parent"] == "product:zyins"
+        ]
         self.assertEqual(
             {leaf["project_key"] for leaf in leaves},
             {r["full_name"] for r in repos},
@@ -93,8 +133,14 @@ class ProductFamilyTests(unittest.TestCase):
         their parent product by basename prefix, not split three ways on
         whichever tag has the lowest catalog-wide document frequency."""
         repos = [
-            _repo("Software-Automation-Holdings-LLC/isa-platform", ["isa", "analytics", "eapp", "bpp"]),
-            _repo("Software-Automation-Holdings-LLC/isa-dashboard", ["isa-dashboard", "isa", "bpp", "subscriber"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/isa-platform",
+                ["isa", "analytics", "eapp", "bpp"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/isa-dashboard",
+                ["isa-dashboard", "isa", "bpp", "subscriber"],
+            ),
             _repo(
                 "Software-Automation-Holdings-LLC/isa-sdk-csharp",
                 ["isa-sdk-csharp", "sdk", "csharp", "nuget", "generated", "mirror"],
@@ -116,7 +162,9 @@ class ProductFamilyTests(unittest.TestCase):
         self.assertIn("product:isa", by_id)
         self.assertNotIn("product:generated", by_id)
         self.assertNotIn("product:packagist", by_id)
-        leaves = [n for n in nodes if n["type"] == "leaf" and n["parent"] == "product:isa"]
+        leaves = [
+            n for n in nodes if n["type"] == "leaf" and n["parent"] == "product:isa"
+        ]
         self.assertEqual(
             {leaf["project_key"] for leaf in leaves},
             {r["full_name"] for r in repos},
@@ -127,8 +175,14 @@ class ProductFamilyTests(unittest.TestCase):
         forming a product even when a repo's own basename prefix does not
         already rescue the grouping."""
         repos = [
-            _repo("Software-Automation-Holdings-LLC/noise-a", ["noise-a", "generated", "packagist", "laravel"]),
-            _repo("Software-Automation-Holdings-LLC/noise-b", ["noise-b", "generated", "packagist", "laravel"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/noise-a",
+                ["noise-a", "generated", "packagist", "laravel"],
+            ),
+            _repo(
+                "Software-Automation-Holdings-LLC/noise-b",
+                ["noise-b", "generated", "packagist", "laravel"],
+            ),
         ]
         nodes = build_nodes(_inputs(repos))
         ids = {n["id"] for n in nodes}
@@ -140,7 +194,10 @@ class ProductFamilyTests(unittest.TestCase):
         """A keyword shared catalog-wide by more than FAMILY_MAX_DF repos
         (e.g. "wordpress") must not become a family key."""
         repos = [
-            _repo(f"Software-Automation-Holdings-LLC/wp-{i}", ["wordpress", f"wp-{i}", "php", "plugin"])
+            _repo(
+                f"Software-Automation-Holdings-LLC/wp-{i}",
+                ["wordpress", f"wp-{i}", "php", "plugin"],
+            )
             for i in range(14)
         ]
         nodes = build_nodes(_inputs(repos))
@@ -152,7 +209,10 @@ class ArchivedFoldTests(unittest.TestCase):
 
     def test_bpp_ui_archived_folds_as_alias_under_live_bpp_leaf(self):
         repos = [
-            _repo("Software-Automation-Holdings-LLC/bpp-online", ["bpp", "web-app", "react", "billing"]),
+            _repo(
+                "Software-Automation-Holdings-LLC/bpp-online",
+                ["bpp", "web-app", "react", "billing"],
+            ),
             _repo(
                 "Software-Automation-Holdings-LLC/bpp-ui",
                 ["bpp", "ui-kit", "react", "legacy"],
@@ -161,8 +221,10 @@ class ArchivedFoldTests(unittest.TestCase):
         ]
         nodes = build_nodes(_inputs(repos))
         live_leaf = next(
-            n for n in nodes
-            if n["type"] == "leaf" and n["project_key"] == "Software-Automation-Holdings-LLC/bpp-online"
+            n
+            for n in nodes
+            if n["type"] == "leaf"
+            and n["project_key"] == "Software-Automation-Holdings-LLC/bpp-online"
         )
         self.assertIn("Software-Automation-Holdings-LLC/bpp-ui", live_leaf["aliases"])
         archived_ids = {
@@ -174,12 +236,24 @@ class ArchivedFoldTests(unittest.TestCase):
         """No leaf is both `archived` and carries a `local_path` a mover
         could target — the two are mutually exclusive by construction."""
         repos = [
-            _repo("zachbornheimer/only-archived", ["only-archived", "tool"], archived=True),
+            _repo(
+                "zachbornheimer/only-archived", ["only-archived", "tool"], archived=True
+            ),
         ]
-        nodes = build_nodes(_inputs(repos, overrides={
-            **OVERRIDES,
-            "org_areas": {"zachbornheimer": {"area": "area:insurance-software", "why": "t"}},
-        }))
+        nodes = build_nodes(
+            _inputs(
+                repos,
+                overrides={
+                    **OVERRIDES,
+                    "org_areas": {
+                        "zachbornheimer": {
+                            "area": "area:insurance-software",
+                            "why": "t",
+                        }
+                    },
+                },
+            )
+        )
         leaf = next(n for n in nodes if n["type"] == "leaf")
         self.assertTrue(leaf["archived"])
         self.assertIsNone(leaf.get("local_path"))
@@ -190,8 +264,14 @@ class LinearAttachTests(unittest.TestCase):
 
     def _nodes(self, extra_repos=None):
         repos = [
-            _repo("ZAB-AI-LLC/book-bestie", ["book-bestie", "react-native", "expo", "book-tracking"]),
-            _repo("zachbornheimer/portal-builder", ["portal-builder", "dragongate", "wordpress", "forms"]),
+            _repo(
+                "ZAB-AI-LLC/book-bestie",
+                ["book-bestie", "react-native", "expo", "book-tracking"],
+            ),
+            _repo(
+                "zachbornheimer/portal-builder",
+                ["portal-builder", "dragongate", "wordpress", "forms"],
+            ),
         ] + (extra_repos or [])
         linear_projects = [
             {"name": "Book Bestie Launch", "id": "P-1"},
@@ -214,12 +294,16 @@ class LinearAttachTests(unittest.TestCase):
 
     def test_book_bestie_launch_attaches_to_book_bestie(self):
         nodes = self._nodes()
-        leaf = next(n for n in nodes if n.get("project_key") == "linear:Book Bestie Launch")
+        leaf = next(
+            n for n in nodes if n.get("project_key") == "linear:Book Bestie Launch"
+        )
         self.assertEqual(leaf["parent"], "product:book-bestie")
 
     def test_dragongate_portals_attaches_via_keyword_dragongate(self):
         nodes = self._nodes()
-        leaf = next(n for n in nodes if n.get("project_key") == "linear:DragonGate Portals")
+        leaf = next(
+            n for n in nodes if n.get("project_key") == "linear:DragonGate Portals"
+        )
         self.assertEqual(leaf["parent"], "product:portal-builder")
 
     def test_hypeddit_exit_goes_to_ventures_unattached(self):
@@ -227,7 +311,12 @@ class LinearAttachTests(unittest.TestCase):
         book-bestie's "book-tracking" keyword) must not falsely connect an
         unrelated Linear project — Hypeddit has no real product match."""
         nodes = self._nodes()
-        leaf = next(n for n in nodes if n.get("project_key") == "linear:Hypeddit Exit — Music Landing + Meta Tracking")
+        leaf = next(
+            n
+            for n in nodes
+            if n.get("project_key")
+            == "linear:Hypeddit Exit — Music Landing + Meta Tracking"
+        )
         product = next(n for n in nodes if n["id"] == leaf["parent"])
         self.assertEqual(product["parent"], "area:ventures")
 
@@ -269,11 +358,15 @@ class RealCatalogSnapshotTests(unittest.TestCase):
 
     def test_every_live_repo_placed_exactly_once(self):
         leaf_project_keys = [
-            n["project_key"] for n in self.nodes if n["type"] == "leaf" and n["leaf_kind"] == "repo"
+            n["project_key"]
+            for n in self.nodes
+            if n["type"] == "leaf" and n["leaf_kind"] == "repo"
         ]
         self.assertEqual(len(leaf_project_keys), len(set(leaf_project_keys)))
         placed = set(leaf_project_keys)
-        missing = [r["full_name"] for r in self.live_repos if r["full_name"] not in placed]
+        missing = [
+            r["full_name"] for r in self.live_repos if r["full_name"] not in placed
+        ]
         self.assertEqual(missing, [])
 
     def test_every_parent_exists_and_depth_is_consistent(self):

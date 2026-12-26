@@ -87,43 +87,50 @@ script_dir="$(dirname "$WRAPPER")"
 export PATH="$TMP/bin:$script_dir:/usr/bin:/bin:/usr/sbin:/sbin"
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 "$WRAPPER" add acme/repo --skill demo-skill >/dev/null || fail=1
-assert "installed into available-skills"      "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
-assert "nothing left in auto-scan dir"        "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ]"
-assert "no claude link created"               "[ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
-assert "no crush link created"                "[ ! -L \"$HOME/.config/crush/skills/demo-skill\" ]"
-assert "no codex dir created"                 "[ ! -e \"$HOME/.codex\" ]"
+assert "installed into available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
+assert "nothing left in auto-scan dir" "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ]"
+assert "no claude link created" "[ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
+assert "no crush link created" "[ ! -L \"$HOME/.config/crush/skills/demo-skill\" ]"
+assert "no codex dir created" "[ ! -e \"$HOME/.codex\" ]"
 assert "lock written inside available-skills" "grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
-assert "root lock not written"                "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
-assert "sandbox cleaned up"                   "[ -z \"\$(ls -A \"\$TMPDIR\" 2>/dev/null | grep '^aubx-skills\\.')\" ]"
+assert "root lock not written" "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
+assert "sandbox cleaned up" "[ -z \"\$(ls -A \"\$TMPDIR\" 2>/dev/null | grep '^aubx-skills\\.')\" ]"
 
 STUB_REVISION=2 "$WRAPPER" add acme/repo --skill demo-skill >/dev/null || fail=1
-assert "reinstall replaces roster copy"       "grep -q 'revision: 2' \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\""
-assert "reinstall leaves scan dir clear"      "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ]"
+assert "reinstall replaces roster copy" "grep -q 'revision: 2' \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\""
+assert "reinstall leaves scan dir clear" "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ]"
 
 "$WRAPPER" add acme/repo --skill other-skill >/dev/null || fail=1
 # shellcheck disable=SC2034 # read by the eval'd assert condition below
 out="$("$WRAPPER" list)"
-assert "list reports roster"                  "printf '%s' \"\$out\" | grep -qx demo-skill && printf '%s' \"\$out\" | grep -qx other-skill"
-assert "list excludes auto-scan skills"       "! printf '%s' \"\$out\" | grep -qx typesafe-ai"
+assert "list reports roster" "printf '%s' \"\$out\" | grep -qx demo-skill && printf '%s' \"\$out\" | grep -qx other-skill"
+assert "list excludes auto-scan skills" "! printf '%s' \"\$out\" | grep -qx typesafe-ai"
 
 "$WRAPPER" remove demo-skill >/dev/null || fail=1
-assert "remove deletes roster copy"           "[ ! -e \"$AGENTS_HOME/available-skills/demo-skill\" ]"
-assert "remove drops lock entry"              "! grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
-assert "remove keeps other skills"            "[ -f \"$AGENTS_HOME/available-skills/other-skill/SKILL.md\" ]"
+assert "remove deletes roster copy" "[ ! -e \"$AGENTS_HOME/available-skills/demo-skill\" ]"
+assert "remove drops lock entry" "! grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
+assert "remove keeps other skills" "[ -f \"$AGENTS_HOME/available-skills/other-skill/SKILL.md\" ]"
 
 # A copy already sitting in the legacy scan dir is not a refusal case any more.
 # Installing that name must still write only the roster copy and leave no
 # harness link behind.
-status=0; "$WRAPPER" add acme/repo --skill typesafe-ai >/dev/null 2>&1 || status=$?
+status=0
+"$WRAPPER" add acme/repo --skill typesafe-ai >/dev/null 2>&1 || status=$?
 assert "install beside legacy scan-dir name succeeds" "[ $status -eq 0 ]"
-assert "roster copy written"                  "[ -f \"$AGENTS_HOME/available-skills/typesafe-ai/SKILL.md\" ]"
-assert "legacy scan-dir copy untouched"       "[ -f \"$AGENTS_HOME/skills/typesafe-ai/SKILL.md\" ] && [ ! -L \"$AGENTS_HOME/skills/typesafe-ai\" ]"
-assert "no harness link for legacy name"      "[ ! -L \"$HOME/.claude/skills/typesafe-ai\" ]"
+assert "roster copy written" "[ -f \"$AGENTS_HOME/available-skills/typesafe-ai/SKILL.md\" ]"
+assert "legacy scan-dir copy untouched" "[ -f \"$AGENTS_HOME/skills/typesafe-ai/SKILL.md\" ] && [ ! -L \"$AGENTS_HOME/skills/typesafe-ai\" ]"
+assert "no harness link for legacy name" "[ ! -L \"$HOME/.claude/skills/typesafe-ai\" ]"
 
-status=0; "$WRAPPER" experimental_sync >/dev/null 2>&1 || status=$?
-assert "unknown subcommand rejected"          "[ $status -ne 0 ]"
+status=0
+"$WRAPPER" experimental_sync >/dev/null 2>&1 || status=$?
+assert "unknown subcommand rejected" "[ $status -ne 0 ]"
 
 exit "$fail"

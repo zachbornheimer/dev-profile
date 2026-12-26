@@ -71,7 +71,9 @@ def test_decide_timeout_uses_p95_of_run_logs() -> None:
     assert report.p95_seconds == pytest.approx(
         percentile(tuple(float(n) for n in range(1, 21)), 95)
     )
-    assert report.suggested_timeout_seconds == suggested_timeout_seconds(report.p95_seconds)
+    assert report.suggested_timeout_seconds == suggested_timeout_seconds(
+        report.p95_seconds
+    )
     assert len(report.to_json()["runs_log"]) == 20
     assert report.to_json()["runs_log"][0] == {"seconds": 1.0, "exit_code": 0}
 
@@ -86,7 +88,9 @@ def test_observation_from_hyperfine_keeps_every_sample() -> None:
         "times": [0.019, 0.02, 0.021],
         "exit_codes": [0, 0, 1],
     }
-    observed = observation_from_hyperfine("/bin/true", ("/bin/true",), None, 3, 1, payload)
+    observed = observation_from_hyperfine(
+        "/bin/true", ("/bin/true",), None, 3, 1, payload
+    )
     assert observed.samples == (
         RunLog(0.019, 0),
         RunLog(0.02, 0),
@@ -201,7 +205,9 @@ def test_cli_passes_hook_args_and_records_them(tmp_path: Path) -> None:
 
 def test_cli_feeds_payload_file_as_stdin(tmp_path: Path) -> None:
     hook = tmp_path / "read-stdin"
-    hook.write_text('#!/bin/sh\nread -r line\n[ "$line" = \'{"ok":true}\' ] || exit 4\n')
+    hook.write_text(
+        '#!/bin/sh\nread -r line\n[ "$line" = \'{"ok":true}\' ] || exit 4\n'
+    )
     hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
     payload = tmp_path / "event.json"
     payload.write_text('{"ok":true}\n')

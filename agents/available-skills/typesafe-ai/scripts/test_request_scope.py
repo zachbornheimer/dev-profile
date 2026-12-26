@@ -20,7 +20,9 @@ class RequestScopeTests(unittest.TestCase):
 
     def test_no_history_keeps_existing_instructions(self):
         request = pick.build_request("current", [Skill("demo", "demo")])
-        self.assertNotIn("CURRENT user request", request["questions"]["skill::0"]["instructions"])
+        self.assertNotIn(
+            "CURRENT user request", request["questions"]["skill::0"]["instructions"]
+        )
 
 
 if __name__ == "__main__":

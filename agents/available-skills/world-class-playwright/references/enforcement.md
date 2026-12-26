@@ -208,7 +208,7 @@ Standard syntax, one form everywhere:
 // playwright-standard-disable-next-line no-positional-locator
 // Reason: third-party date widget exposes no semantic identifiers.
 // Remove when: VENDOR-1842 is resolved.
-const month = calendarCells.nth(monthIndex)
+const month = calendarCells.nth(monthIndex);
 ```
 
 For waits, ship a function rather than a comment, so the justification is a
@@ -216,9 +216,9 @@ runtime-checked argument and cannot be an empty string:
 
 ```ts
 await unavoidableDelay(page, 500, {
-  why: 'Third-party payment iframe emits no readiness event',
-  ticket: 'PAY-4471',
-})
+  why: "Third-party payment iframe emits no readiness event",
+  ticket: "PAY-4471",
+});
 ```
 
 Requirements for every exception: local, documented, greppable, linked to a

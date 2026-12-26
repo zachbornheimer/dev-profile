@@ -45,7 +45,12 @@ def _candidate_score(
     repo_path: str, is_worktree: bool, org_folder: str, repo_name: str
 ) -> tuple[bool, bool, bool, str]:
     basename_mismatch = os.path.basename(repo_path).lower() != repo_name.lower()
-    return (is_worktree, org_folder in _LEGACY_ORG_FOLDERS, basename_mismatch, repo_path)
+    return (
+        is_worktree,
+        org_folder in _LEGACY_ORG_FOLDERS,
+        basename_mismatch,
+        repo_path,
+    )
 
 
 def discover_developer_clones(developer_root: str) -> dict[str, str]:
@@ -67,7 +72,9 @@ def discover_developer_clones(developer_root: str) -> dict[str, str]:
         for repo_path, is_worktree in _git_checkouts_in(org_path):
             origin = _normalize_origin(_read_origin(repo_path))
             if origin:
-                candidates.setdefault(origin, []).append((repo_path, is_worktree, org_folder))
+                candidates.setdefault(origin, []).append(
+                    (repo_path, is_worktree, org_folder)
+                )
         if os.path.exists(os.path.join(org_path, ".git")):
             is_worktree = os.path.isfile(os.path.join(org_path, ".git"))
             origin = _normalize_origin(_read_origin(org_path))

@@ -10,7 +10,12 @@ GUARD="$BIN/aubx"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 export HOME="$TMP/home"
 export AGENTS_HOME="$HOME/.agents"

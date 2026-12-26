@@ -38,21 +38,26 @@ PATH="$TMP/bin:$PATH" "$WRAPPER" example/repo --skill demo-skill -y >"$TMP/run.l
 rc=$?
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
-assert "exited 0"                    "[ $rc -eq 0 ]"
+assert "exited 0" "[ $rc -eq 0 ]"
 assert "real folder in available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
 assert "available-skills entry is a real dir" "[ -d \"$AGENTS_HOME/available-skills/demo-skill\" ] && [ ! -L \"$AGENTS_HOME/available-skills/demo-skill\" ]"
 assert "installer ran under scratch HOME" "grep -q 'isolated HOME=' '$TMP/run.log'"
 assert "nothing new in auto-scan dir" "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ] && [ ! -L \"$AGENTS_HOME/skills/demo-skill\" ]"
 assert "no ~/.agents/.skill-lock.json" "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
 assert "no harness link in ~/.claude/skills" "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
-assert "typesafe-ai untouched"       "[ -f \"$AGENTS_HOME/skills/typesafe-ai/SKILL.md\" ]"
+assert "typesafe-ai untouched" "[ -f \"$AGENTS_HOME/skills/typesafe-ai/SKILL.md\" ]"
 assert "record kept inside available-skills" "grep -q demo-skill '$AGENTS_HOME/available-skills/.skill-lock.json'"
 
 # Second run must stay green and stay out of the rest of the home.
 PATH="$TMP/bin:$PATH" "$WRAPPER" example/repo --skill demo-skill -y >"$TMP/run2.log" 2>&1
 rc2=$?
-assert "second run exits 0"          "[ $rc2 -eq 0 ]"
+assert "second run exits 0" "[ $rc2 -eq 0 ]"
 assert "second run still no lock outside" "grep -q 'no writes outside' '$TMP/run2.log' && [ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
 exit "$fail"

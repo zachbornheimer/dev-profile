@@ -13,11 +13,19 @@ set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 SKILLS_SHIM="${SKILLS_SHIM:-$HOME/.local/bin/skills}"
-[ -x "$SKILLS_SHIM" ] || { echo "FAIL - no skills shim at $SKILLS_SHIM"; exit 1; }
+[ -x "$SKILLS_SHIM" ] || {
+	echo "FAIL - no skills shim at $SKILLS_SHIM"
+	exit 1
+}
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 export HOME="$TMP/home"
 export AGENTS_HOME="$HOME/.agents"
@@ -33,7 +41,7 @@ chmod +x "$GUARD/aube" "$GUARD/skills"
 # Real-CLI stand-ins: record argv and mimic the installer's writes — a folder in
 # the auto-scan dir plus a harness link, exactly like a global install does.
 stub() {
-  cat >"$REAL/$1" <<STUB
+	cat >"$REAL/$1" <<STUB
 #!/usr/bin/env bash
 printf '%s\\n' "\$*" >>"\$HOME/argv-$1.log"
 case "\${1:-}" in skills) shift ;; esac
@@ -48,7 +56,7 @@ mkdir -p "\$AGENTS_HOME/skills/\$name"
 printf -- '---\\nname: %s\\n---\\n' "\$name" >"\$AGENTS_HOME/skills/\$name/SKILL.md"
 ln -sfn "\$AGENTS_HOME/skills/\$name" "\$HOME/.claude/skills/\$name"
 STUB
-  chmod +x "$REAL/$1"
+	chmod +x "$REAL/$1"
 }
 stub aube
 stub skills
@@ -160,5 +168,8 @@ mv "$TMP/aubx-skills.off" "$GUARD/aubx-skills"
 
 assert "no ~/.agents/.skill-lock.json" "[ ! -f \"\$AGENTS_HOME/.skill-lock.json\" ]"
 
-if [ "$fail" -ne 0 ]; then echo "FAILED"; exit 1; fi
+if [ "$fail" -ne 0 ]; then
+	echo "FAILED"
+	exit 1
+fi
 echo "all entry points confine global installs to available-skills"

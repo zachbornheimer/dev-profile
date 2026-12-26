@@ -14,9 +14,15 @@ set -uo pipefail
 
 BIN="$(cd "$(dirname "$0")/.." && pwd -P)"
 WRAPPER="$BIN/aubx-skills"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 FHOME="$TMP/home"
 mkdir -p "$FHOME/.agents/available-skills" "$TMP/bin"
@@ -41,20 +47,22 @@ printf '{"version":3,"skills":{}}\n' >"$RECORD"
 
 pids=()
 for i in $(seq 1 12); do
-  PATH="$TMP/bin:$PATH" "$WRAPPER" skills add example/repo --skill "s$i" -g -y >"$TMP/run.$i.log" 2>&1 &
-  pids+=("$!")
+	PATH="$TMP/bin:$PATH" "$WRAPPER" skills add example/repo --skill "s$i" -g -y >"$TMP/run.$i.log" 2>&1 &
+	pids+=("$!")
 done
 for p in "${pids[@]}"; do wait "$p"; done
 
 assert "record parses as one JSON document" "jq -e . '$RECORD' >/dev/null 2>&1"
 missing=0
 for i in $(seq 1 12); do
-  jq -e --arg n "s$i" '.skills[$n]' "$RECORD" >/dev/null 2>&1 || missing=$((missing + 1))
+	jq -e --arg n "s$i" '.skills[$n]' "$RECORD" >/dev/null 2>&1 || missing=$((missing + 1))
 done
 assert "every installed skill reached the record" "[ $missing -eq 0 ]"
 assert "no temp file left beside the record" "! ls -a '$FHOME/.agents/available-skills' | grep -q 'skill-lock.tmp'"
 [ "$fail" -eq 0 ] || {
-  echo "--- record head:"; head -3 "$RECORD"
-  echo "--- merge failures:"; grep -h 'kept existing' "$TMP"/run.*.log | head -3
+	echo "--- record head:"
+	head -3 "$RECORD"
+	echo "--- merge failures:"
+	grep -h 'kept existing' "$TMP"/run.*.log | head -3
 }
 exit "$fail"

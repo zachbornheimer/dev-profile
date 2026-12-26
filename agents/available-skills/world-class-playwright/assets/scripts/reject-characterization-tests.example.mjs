@@ -9,12 +9,12 @@
  * Usage:
  *   node scripts/reject-characterization-tests.mjs [testsDir]
  */
-import { readdir, readFile } from 'node:fs/promises';
-import { extname, join, relative, resolve } from 'node:path';
+import { readdir, readFile } from "node:fs/promises";
+import { extname, join, relative, resolve } from "node:path";
 
-const MARKER = '@characterization-only';
-const TEST_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts']);
-const root = resolve(process.argv[2] ?? 'tests');
+const MARKER = "@characterization-only";
+const TEST_EXTENSIONS = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
+const root = resolve(process.argv[2] ?? "tests");
 
 /** Return executable test-source files below `dir`, excluding generated artifacts. */
 async function collectTestFiles(dir) {
@@ -22,7 +22,7 @@ async function collectTestFiles(dir) {
   const files = [];
 
   for (const entry of entries) {
-    if (entry.name === 'node_modules' || entry.name === 'test-results' || entry.name === 'playwright-report') {
+    if (entry.name === "node_modules" || entry.name === "test-results" || entry.name === "playwright-report") {
       continue;
     }
 
@@ -47,7 +47,7 @@ try {
 
 const violations = [];
 for (const file of files) {
-  const source = await readFile(file, 'utf8');
+  const source = await readFile(file, "utf8");
   const lines = source.split(/\r?\n/u);
 
   lines.forEach((line, index) => {
@@ -59,8 +59,8 @@ for (const file of files) {
 
 if (violations.length > 0) {
   console.error(
-    `Temporary characterization tests cannot merge. Convert them to the desired contract and remove ${MARKER}:\n` +
-    violations.map((violation) => `  ${violation}`).join('\n'),
+    `Temporary characterization tests cannot merge. Convert them to the desired contract and remove ${MARKER}:\n`
+      + violations.map((violation) => `  ${violation}`).join("\n"),
   );
   process.exit(1);
 }

@@ -34,17 +34,25 @@ class HookSettings:
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> HookSettings:
         override = env.get("HC_STATE_DIR_OVERRIDE")
-        state_dir = Path(override) if override else Path.home() / ".claude" / "hooks" / "state"
+        state_dir = (
+            Path(override) if override else Path.home() / ".claude" / "hooks" / "state"
+        )
         return cls(
             state_dir=state_dir,
-            stdin_timeout_secs=env_number(env, "HC_STDIN_TIMEOUT_SECS", STDIN_TIMEOUT_SECS_DEFAULT),
+            stdin_timeout_secs=env_number(
+                env, "HC_STDIN_TIMEOUT_SECS", STDIN_TIMEOUT_SECS_DEFAULT
+            ),
             log_max_bytes=int(
                 env_number(env, "HC_HOOKS_LOG_MAX_BYTES", HOOKS_LOG_MAX_BYTES_DEFAULT)
             ),
             state_max_age_days=int(
-                env_number(env, "HC_STATE_FILE_MAX_AGE_DAYS", STATE_FILE_MAX_AGE_DAYS_DEFAULT)
+                env_number(
+                    env, "HC_STATE_FILE_MAX_AGE_DAYS", STATE_FILE_MAX_AGE_DAYS_DEFAULT
+                )
             ),
             reap_throttle_secs=int(
-                env_number(env, "HC_STATE_REAP_THROTTLE_SECS", STATE_REAP_THROTTLE_SECS_DEFAULT)
+                env_number(
+                    env, "HC_STATE_REAP_THROTTLE_SECS", STATE_REAP_THROTTLE_SECS_DEFAULT
+                )
             ),
         )

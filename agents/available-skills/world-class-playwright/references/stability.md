@@ -6,10 +6,10 @@ Web-first assertions and locator actions retry against the live page until the c
 
 ```ts
 // Races: isVisible() snapshots once, then the assertion checks a stale boolean.
-expect(await locator.isVisible()).toBe(true)
+expect(await locator.isVisible()).toBe(true);
 
 // Retries until the page actually reaches the state.
-await expect(locator).toBeVisible()
+await expect(locator).toBeVisible();
 ```
 
 Escalation ladder when a built-in matcher doesn't fit:
@@ -52,8 +52,8 @@ which layer can reproduce the defect without irrelevant setup.
 **`locator.all()` does not auto-wait.** It snapshots the DOM at that instant; if the list is still loading you iterate a partial result. Pin the count first:
 
 ```ts
-const items = page.getByRole('listitem')
-await expect(items).toHaveCount(5)
+const items = page.getByRole("listitem");
+await expect(items).toHaveCount(5);
 for (const item of await items.all()) {
   /* ... */
 }
@@ -68,14 +68,16 @@ for (const item of await items.all()) {
 Timers, session expiry, debounces, scheduled UI, and animations are the classic justification for sleeps. `page.clock` removes it — install a fake clock and control time deterministically:
 
 ```ts
-test('session expiry banner appears after 30 minutes idle', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-01-15T10:00:00') })
-  await page.goto('/dashboard')
+test("session expiry banner appears after 30 minutes idle", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T10:00:00") });
+  await page.goto("/dashboard");
 
-  await page.clock.fastForward('30:00') // 30 minutes, instantly
+  await page.clock.fastForward("30:00"); // 30 minutes, instantly
 
-  await expect(page.getByRole('alert')).toHaveText(/session is about to expire/i)
-})
+  await expect(page.getByRole("alert")).toHaveText(
+    /session is about to expire/i,
+  );
+});
 ```
 
 - `clock.install({ time })` — start faked time.
@@ -96,10 +98,10 @@ The suite's value is realized at failure time. A CI failure should normally incl
 Use `test.step` for meaningful business operations — it makes the failure location legible in reports and traces:
 
 ```ts
-await test.step('Submit an expired payment card', async () => {
-  await checkout.payment.enterCard(expiredCard())
-  await checkout.submit()
-})
+await test.step("Submit an expired payment card", async () => {
+  await checkout.payment.enterCard(expiredCard());
+  await checkout.submit();
+});
 ```
 
 Do not wrap every locator call in a step; that produces noise, not signal.
@@ -108,9 +110,9 @@ When enriching an error, preserve the original as `cause` — the business conte
 
 ```ts
 try {
-  await this.submitButton.click()
+  await this.submitButton.click();
 } catch (error) {
-  throw new Error('Failed to submit checkout order', { cause: error })
+  throw new Error("Failed to submit checkout order", { cause: error });
 }
 ```
 
@@ -141,12 +143,12 @@ A force click (`{ force: true }`) is permitted only when the test specifically v
 For asserting a region's semantic structure (menus, tables, complex composites), `toMatchAriaSnapshot` sits at the right altitude: it verifies the accessibility tree in YAML, is deterministic across OS and font rendering (unlike pixel screenshots), ignores pure styling churn (unlike DOM snapshots), and produces human-readable diffs:
 
 ```ts
-await expect(page.getByRole('navigation')).toMatchAriaSnapshot(`
+await expect(page.getByRole("navigation")).toMatchAriaSnapshot(`
   - navigation:
     - link "Home"
     - link "Products"
     - link "Cart"
-`)
+`);
 ```
 
 Use pixel screenshots (`toHaveScreenshot`) only for genuinely visual risk (layout, color), pinned to one rendering environment (e.g., a fixed Docker image) and kept in a dedicated project with resource blocking disabled.

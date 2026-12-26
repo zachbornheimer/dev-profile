@@ -1,8 +1,8 @@
 # Go
 
-| Use case | Package | Install |
-|----------|---------|---------|
-| Local-first + sync | `tursogo` | `go get turso.tech/database/tursogo` |
+| Use case                      | Package            | Install                                            |
+| ----------------------------- | ------------------ | -------------------------------------------------- |
+| Local-first + sync            | `tursogo`          | `go get turso.tech/database/tursogo`               |
 | Remote-only (libsql protocol) | `libsql-client-go` | `go get github.com/tursodatabase/libsql-client-go` |
 
 For most applications, a local database with sync gives faster reads, offline support, and lower latency. Remote-only access is useful when you cannot store a local database file (e.g., stateless serverless environments).
@@ -99,7 +99,7 @@ func main() {
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
+| Topic             | URL                                            |
+| ----------------- | ---------------------------------------------- |
 | Go SDK quickstart | `https://docs.turso.tech/sdk/go/quickstart.md` |
-| Sync usage | `https://docs.turso.tech/sync/usage.md` |
+| Sync usage        | `https://docs.turso.tech/sync/usage.md`        |

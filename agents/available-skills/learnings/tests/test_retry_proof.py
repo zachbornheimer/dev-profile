@@ -27,7 +27,9 @@ class Artifacts(Files):
         self.data[path] = data
 
     def locate(self, root: Path, pattern: str) -> list[Path]:
-        return sorted(path for path in self.data if path.parent == root and path.match(pattern))
+        return sorted(
+            path for path in self.data if path.parent == root and path.match(pattern)
+        )
 
 
 def saved_retry() -> Artifacts:
@@ -37,7 +39,8 @@ def saved_retry() -> Artifacts:
     files.data[Path("fixture.json")] = [m.model_dump() for m in turns]
     scores = {
         "answers": {
-            key: {"type": "noul", "noul": 0.01} for key in ("supported", "useful", "explicit")
+            key: {"type": "noul", "noul": 0.01}
+            for key in ("supported", "useful", "explicit")
         }
     }
     calls = Calls(
@@ -46,7 +49,9 @@ def saved_retry() -> Artifacts:
         lambda: 0.0,
     )
     window = asyncio.run(run_window(turns, calls, Settings(baseline=True)))
-    window.update(window=0, source_messages=[m.model_dump(exclude={"text"}) for m in turns])
+    window.update(
+        window=0, source_messages=[m.model_dump(exclude={"text"}) for m in turns]
+    )
     files.data[root / "report.json"] = {
         "status": "completed",
         "accepted_rules": [],

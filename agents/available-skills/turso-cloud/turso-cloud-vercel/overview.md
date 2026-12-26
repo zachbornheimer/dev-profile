@@ -70,14 +70,14 @@ vercel integration add tursocloud --name my-db --metadata region=iad1 --plan sta
 
 The `region` metadata key takes a Vercel region code, mapped to a Turso location:
 
-| Vercel region code | Turso location | Region |
-| --- | --- | --- |
-| `iad1` | `aws-us-east-1` | US East (Virginia) |
-| `cle1` | `aws-us-east-2` | US East 2 (Ohio) |
-| `pdx1` | `aws-us-west-2` | US West (Oregon) |
-| `dub1` | `aws-eu-west-1` | EU West (Ireland) |
-| `bom1` | `aws-ap-south-1` | AP South (Mumbai) |
-| `hnd1` | `aws-ap-northeast-1` | AP NorthEast (Tokyo) |
+| Vercel region code | Turso location       | Region               |
+| ------------------ | -------------------- | -------------------- |
+| `iad1`             | `aws-us-east-1`      | US East (Virginia)   |
+| `cle1`             | `aws-us-east-2`      | US East 2 (Ohio)     |
+| `pdx1`             | `aws-us-west-2`      | US West (Oregon)     |
+| `dub1`             | `aws-eu-west-1`      | EU West (Ireland)    |
+| `bom1`             | `aws-ap-south-1`     | AP South (Mumbai)    |
+| `hnd1`             | `aws-ap-northeast-1` | AP NorthEast (Tokyo) |
 
 Pick the region where the project's **Vercel Functions** run — the database's client is the deployed function, not the developer's machine, so never choose a region based on the local environment. To determine the function region:
 
@@ -96,7 +96,7 @@ Pick the region where the project's **Vercel Functions** run — the database's 
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
+| Topic                                                          | URL                                              |
+| -------------------------------------------------------------- | ------------------------------------------------ |
 | Turso + Vercel integration (SQL over HTTP, In-Function SQLite) | `https://docs.turso.tech/integrations/vercel.md` |
-| Vercel CLI `integration` command | `https://vercel.com/docs/cli/integration` |
+| Vercel CLI `integration` command                               | `https://vercel.com/docs/cli/integration`        |

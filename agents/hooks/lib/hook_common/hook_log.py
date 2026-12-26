@@ -63,7 +63,10 @@ class HookLog:
                 path = os.path.join(root, name)
                 with contextlib.suppress(OSError):
                     info = os.lstat(path)
-                    if stat.S_ISREG(info.st_mode) and now - info.st_mtime > max_age_secs:
+                    if (
+                        stat.S_ISREG(info.st_mode)
+                        and now - info.st_mtime > max_age_secs
+                    ):
                         os.unlink(path)
         with contextlib.suppress(OSError):
             marker.write_text(str(int(now)))

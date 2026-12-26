@@ -52,7 +52,9 @@ def _is_tunnel(command: str) -> bool:
     return any(marker in command for marker in TUNNEL_MARKERS)
 
 
-def _is_tagged(pid: str, session_id: str, entries: dict[str, ProcessEntry], max_walk: int) -> bool:
+def _is_tagged(
+    pid: str, session_id: str, entries: dict[str, ProcessEntry], max_walk: int
+) -> bool:
     seen: set[str] = set()
     current = pid
     for _ in range(max_walk):

@@ -106,5 +106,3 @@ include current-theme.conf
 
 # Browser-inspired tabs
 include browser-tabs.conf
-
-

@@ -18,7 +18,7 @@ An extension mirrors your todo list onto the board. Nothing else is required.
   - `doneWhen` when a phase starts: how someone could tell it is finished;
   - `step` + `result` when a task finishes: one sentence on what it produced, readable by someone who was not there;
   - optionally `sub` (a short line under the title) or `note` + `noteKind` (reasoning, action, result, decision, question).
-  Name the phase and task by the words the todo list uses. These survive later todo updates.
+    Name the phase and task by the words the todo list uses. These survive later todo updates.
 - A session that never uses the todo list never appears. Subagents have no board entry of their own.
 - A step left `in_progress` after you stop shows as stalled in 15 minutes. Finish it or block it with a reason before you end.
 - Do not mention the board to the user.

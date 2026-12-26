@@ -63,14 +63,18 @@ def main() -> None:
 
     delete_branch = branch.startswith(ADOPTED_BRANCH_PREFIX)
     if wt_remove_worktree(worktree_path, delete_branch=delete_branch):
-        log.record("remove", f"{worktree_path} via wt remove delete_branch={delete_branch}")
+        log.record(
+            "remove", f"{worktree_path} via wt remove delete_branch={delete_branch}"
+        )
         return
 
     if main_root and git.remove_worktree(main_root, worktree_path):
         log.record("remove", f"{worktree_path} via git worktree remove")
     else:
         git.remove_directory(worktree_path)
-        log.record("remove-fallback", f"{worktree_path} via rm -rf (main_root={main_root})")
+        log.record(
+            "remove-fallback", f"{worktree_path} via rm -rf (main_root={main_root})"
+        )
 
     if delete_branch and main_root:
         if git.delete_branch(main_root, branch):

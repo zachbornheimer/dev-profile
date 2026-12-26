@@ -106,11 +106,14 @@ def _tool_result(update: dict[str, Any]) -> ToolResult | None:
     raw_output = update.get("rawOutput")
     raw_output = raw_output if isinstance(raw_output, dict) else {}
     exit_code = raw_output.get("exit_code")
-    failed = (
-        status == FAILED_STATUS
-        or (isinstance(exit_code, int) and not isinstance(exit_code, bool) and exit_code != 0)
+    failed = status == FAILED_STATUS or (
+        isinstance(exit_code, int)
+        and not isinstance(exit_code, bool)
+        and exit_code != 0
     )
-    return ToolResult(str(update.get("toolCallId")), _output_text(update, raw_output), failed)
+    return ToolResult(
+        str(update.get("toolCallId")), _output_text(update, raw_output), failed
+    )
 
 
 def _output_text(update: dict[str, Any], raw_output: dict[str, Any]) -> str:

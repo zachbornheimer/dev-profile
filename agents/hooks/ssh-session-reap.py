@@ -61,7 +61,9 @@ def main() -> None:
     if event is None:
         return
 
-    session_id = event.field("session_id", "sessionId") or os.environ.get("GROK_SESSION_ID", "")
+    session_id = event.field("session_id", "sessionId") or os.environ.get(
+        "GROK_SESSION_ID", ""
+    )
     if not session_id:
         return
     if UNMATCHABLE_SESSION_ID.search(session_id):
@@ -75,7 +77,9 @@ def main() -> None:
     if not table:
         return
 
-    targets = select_reap_targets(table, session_id, _self_pids(), ANCESTOR_WALK_DEFAULT)
+    targets = select_reap_targets(
+        table, session_id, _self_pids(), ANCESTOR_WALK_DEFAULT
+    )
     killer = ProcessKiller(os.environ.get("SSH_REAP_KILL_FILE"))
     for pid in targets:
         killer.terminate(int(pid))

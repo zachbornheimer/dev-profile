@@ -175,7 +175,7 @@ outcome than a flat count with the outage visible.
 - Linear MCP `get_issue` for attachments and state history; a ticket that
   cycled Pull Request ↔ In Progress five times is a signal on its own.
 - No repo named? grep local checkouts under `~/Developer` and `gh search
-code`. If it cannot be found, say so; never fabricate a root cause.
+  code`. If it cannot be found, say so; never fabricate a root cause.
 - "Related issue" across different repos is not a duplicate; verify each
   repo independently.
 

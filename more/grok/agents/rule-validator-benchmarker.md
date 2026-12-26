@@ -34,7 +34,7 @@ You test quality-guard rules against sample code and benchmark detection backend
 
 6. **Recommend.** Based on accuracy + latency:
    - If regex achieves 100% accuracy: recommend `[regex]` only
-   - If AST achieves 100%: recommend `[ast]` only  
+   - If AST achieves 100%: recommend `[ast]` only
    - If regex is >90% but misses edge cases: recommend `[regex, llm]`
    - If only LLM works: recommend `[llm]`, note the rule needs regex/AST work later
    - Always prefer the cheapest backend when accuracy is equal
@@ -45,22 +45,26 @@ You test quality-guard rules against sample code and benchmark detection backend
 ## Rule: <id>
 
 ### Detection Validation
+
 | Backend | Good (expect pass) | Bad (expect fail) | Accuracy |
-|---------|-------------------|-------------------|----------|
-| regex   | 3/3 pass          | 3/3 fail          | 100%     |
-| llm     | 3/3 pass          | 2/3 fail          | 83%      |
+| ------- | ------------------ | ----------------- | -------- |
+| regex   | 3/3 pass           | 3/3 fail          | 100%     |
+| llm     | 3/3 pass           | 2/3 fail          | 83%      |
 
 ### Benchmark
-| Backend | p50    | max    | tokens/call |
-|---------|--------|--------|-------------|
-| regex   | 0.2ms  | 0.8ms  | 0           |
-| llm     | 2.1s   | 4.8s   | ~450        |
+
+| Backend | p50   | max   | tokens/call |
+| ------- | ----- | ----- | ----------- |
+| regex   | 0.2ms | 0.8ms | 0           |
+| llm     | 2.1s  | 4.8s  | ~450        |
 
 ### Recommendation
+
 prefer: [regex, llm]
 Rationale: regex catches 100% with <1ms. LLM fallback for edge cases.
 
 ### Issues
+
 - (any false positives/negatives with details)
 ```
 

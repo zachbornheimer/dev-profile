@@ -38,10 +38,10 @@ Don't create layers speculatively. A 20-test suite may need only specs + fixture
 For a batch of requirements, defects, or generated tests, decide the topology
 before writing selectors. Build a small scenario map with these fields:
 
-| Product claim | Owning surface | Layer | Setup | Observable | Traceability |
-| --- | --- | --- | --- | --- | --- |
-| unsupported state is rejected inline | quote form | browser/component | open quote directly | state error under field | SAH-… |
-| selected premium appears at payment | payment | browser/integration | API/deep state | premium value in payment summary | SAH-… |
+| Product claim                        | Owning surface | Layer               | Setup               | Observable                       | Traceability |
+| ------------------------------------ | -------------- | ------------------- | ------------------- | -------------------------------- | ------------ |
+| unsupported state is rejected inline | quote form     | browser/component   | open quote directly | state error under field          | SAH-…        |
+| selected premium appears at payment  | payment        | browser/integration | API/deep state      | premium value in payment summary | SAH-…        |
 
 The exact format is unimportant; the decisions are. Use the map to:
 
@@ -67,16 +67,16 @@ Specs do not own: repeated selector mechanics, authentication implementation, ge
 A good test reads like executable product behavior:
 
 ```ts
-test('declines an expired card without creating an order', async ({ checkout, orderApi }) => {
-  const draft = await orderApi.createDraft()
-  await checkout.open(draft.id)
+test("declines an expired card without creating an order", async ({ checkout, orderApi }) => {
+  const draft = await orderApi.createDraft();
+  await checkout.open(draft.id);
 
-  await checkout.payment.enterCard(expiredCard())
-  await checkout.submit()
+  await checkout.payment.enterCard(expiredCard());
+  await checkout.submit();
 
-  await expect(checkout.payment.error).toHaveText('Card has expired')
-  await expect.poll(() => orderApi.countSubmitted(draft.id)).toBe(0)
-})
+  await expect(checkout.payment.error).toHaveText("Card has expired");
+  await expect.poll(() => orderApi.countSubmitted(draft.id)).toBe(0);
+});
 ```
 
 Note what makes this readable: the fixture names (`checkout`, `orderApi`) inject exactly what the test needs; `expiredCard()` names the scenario-critical data; the final assertion verifies the server-side outcome (no order created), not just the UI message.
@@ -112,41 +112,41 @@ Fixtures own: authentication state, test-scoped pages and clients, worker-scoped
 Fixtures MUST NOT become hidden scenario scripts. A fixture may construct a `CheckoutPage`; it should not silently complete checkout before every test unless every consumer explicitly requires that exact state. When a fixture performs invisible navigation, every test that uses it inherits invisible assumptions.
 
 ```ts
-import { test as base } from '@playwright/test'
+import { test as base } from "@playwright/test";
 
 type TestFixtures = {
-  checkout: CheckoutPage
-  orderApi: OrderApi
-}
+  checkout: CheckoutPage;
+  orderApi: OrderApi;
+};
 
 type WorkerFixtures = {
-  workerAccount: Account
-}
+  workerAccount: Account;
+};
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   // One account per worker: parallel tests never collide on server state.
   workerAccount: [
     async ({}, use, workerInfo) => {
-      const account = await provisionWorkerAccount(workerInfo.workerIndex)
+      const account = await provisionWorkerAccount(workerInfo.workerIndex);
       try {
-        await use(account)
+        await use(account);
       } finally {
-        await deleteWorkerAccount(account.id)
+        await deleteWorkerAccount(account.id);
       }
     },
-    { scope: 'worker' },
+    { scope: "worker" },
   ],
 
   checkout: async ({ page }, use) => {
-    await use(new CheckoutPage(page))
+    await use(new CheckoutPage(page));
   },
 
   orderApi: async ({ request, workerAccount }, use) => {
-    await use(new OrderApi(request, workerAccount))
+    await use(new OrderApi(request, workerAccount));
   },
-})
+});
 
-export { expect } from '@playwright/test'
+export { expect } from "@playwright/test";
 ```
 
 Scope guidance:
@@ -162,26 +162,26 @@ Scope guidance:
 A page object represents one cohesive browser surface. It owns stable locators, page-specific interactions, page readiness, and small local invariants. It does not own end-to-end journeys, global test data, branching across unrelated pages, generic "fill every field" behavior, or reporting.
 
 ```ts
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export class CheckoutPage {
-  readonly payment: PaymentForm
-  readonly submitButton: Locator
+  readonly payment: PaymentForm;
+  readonly submitButton: Locator;
 
   constructor(private readonly page: Page) {
-    this.payment = new PaymentForm(page.getByTestId('payment-form'))
-    this.submitButton = page.getByRole('button', { name: 'Place order' })
+    this.payment = new PaymentForm(page.getByTestId("payment-form"));
+    this.submitButton = page.getByRole("button", { name: "Place order" });
   }
 
   /** Opens a checkout session and verifies the page contract. */
   async open(checkoutId: string): Promise<void> {
-    await this.page.goto(`/checkout/${encodeURIComponent(checkoutId)}`)
-    await expect(this.submitButton).toBeVisible()
+    await this.page.goto(`/checkout/${encodeURIComponent(checkoutId)}`);
+    await expect(this.submitButton).toBeVisible();
   }
 
   /** Submits the current order. Outcome assertions remain in the test. */
   async submit(): Promise<void> {
-    await this.submitButton.click()
+    await this.submitButton.click();
   }
 }
 ```
@@ -195,16 +195,16 @@ Use component objects for reusable UI regions with their own behavior: address f
 Scope every child locator to the component root — this is what makes the component reusable across pages and safe when the region repeats:
 
 ```ts
-import type { Locator } from '@playwright/test'
+import type { Locator } from "@playwright/test";
 
 export class AddressForm {
   constructor(private readonly root: Locator) {}
 
   async complete(address: Address): Promise<void> {
-    await this.root.getByLabel('Address line 1').fill(address.line1)
-    await this.root.getByLabel('City').fill(address.city)
-    await this.root.getByLabel('State').selectOption(address.stateCode)
-    await this.root.getByLabel('ZIP code').fill(address.postalCode)
+    await this.root.getByLabel("Address line 1").fill(address.line1);
+    await this.root.getByLabel("City").fill(address.city);
+    await this.root.getByLabel("State").selectOption(address.stateCode);
+    await this.root.getByLabel("ZIP code").fill(address.postalCode);
   }
 }
 ```
@@ -231,12 +231,12 @@ Builders provide valid defaults without hiding scenario-critical values:
 ```ts
 export function buildApplicant(overrides: Partial<Applicant> = {}): Applicant {
   return {
-    firstName: 'Avery',
+    firstName: "Avery",
     lastName: `Test-${crypto.randomUUID()}`,
     email: `e2e+${crypto.randomUUID()}@example.test`,
-    dateOfBirth: '1985-05-05',
+    dateOfBirth: "1985-05-05",
     ...overrides,
-  }
+  };
 }
 ```
 
@@ -251,8 +251,8 @@ The UUID suffixes are not decoration — they're what makes parallel execution s
 
 ```ts
 type SubmissionResult =
-  | { kind: 'confirmed'; orderId: string }
-  | { kind: 'declined'; reason: string }
+  | { kind: "confirmed"; orderId: string }
+  | { kind: "declined"; reason: string };
 ```
 
 Avoid `Promise<boolean>` / `Promise<string | null>` returns unless the two outcomes are self-evident and no diagnostic information is lost.

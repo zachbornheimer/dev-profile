@@ -6,9 +6,15 @@ set -uo pipefail
 
 BIN="$(cd "$(dirname "$0")/.." && pwd)"
 GUARD="$BIN/aubx"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 export HOME="$TMP/home"
 export AGENTS_HOME="$HOME/.agents"
@@ -24,18 +30,20 @@ chmod +x "$TMP/bin/aubx"
 PATH="$BIN:$TMP/bin:$PATH"
 
 for verb in sync experimental_sync experimental_install; do
-  out=""; rc=0
-  out="$("$GUARD" skills "$verb" 2>&1)" || rc=$?
-  assert "skills $verb exits 2" '[ "$rc" -eq 2 ]'
-  assert "skills $verb names available-skills" 'case "$out" in *available-skills*) true ;; *) false ;; esac'
-  assert "skills $verb never reached the installer" 'case "$out" in *stub:*) false ;; *) true ;; esac'
+	out=""
+	rc=0
+	out="$("$GUARD" skills "$verb" 2>&1)" || rc=$?
+	assert "skills $verb exits 2" '[ "$rc" -eq 2 ]'
+	assert "skills $verb names available-skills" 'case "$out" in *available-skills*) true ;; *) false ;; esac'
+	assert "skills $verb never reached the installer" 'case "$out" in *stub:*) false ;; *) true ;; esac'
 done
 
 assert "no harness skill root gained entries" \
-  '[ -z "$(ls -A "$HOME/.claude/skills")" ] && [ -z "$(ls -A "$HOME/.codex/skills")" ]'
+	'[ -z "$(ls -A "$HOME/.claude/skills")" ] && [ -z "$(ls -A "$HOME/.codex/skills")" ]'
 
 # The confined path still passes through to the installer.
-rc=0; out="$("$GUARD" skills add example/repo -g -y 2>&1)" || rc=$?
+rc=0
+out="$("$GUARD" skills add example/repo -g -y 2>&1)" || rc=$?
 assert "skills add still reaches the installer" 'case "$out" in *stub:*) true ;; *) false ;; esac'
 
 [ "$fail" -eq 0 ] && echo "PASS test_aubx_guard_sync.sh"

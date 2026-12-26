@@ -43,14 +43,18 @@ SECRET = "test-key-not-for-logs"
 API_KEY_ENV = constants.API_KEY_ENV
 # Names a test must never inherit from the real machine: `USER` unlocks the real keychain,
 # and a real OpenRouter key would turn that hop on inside every mocked request chain.
-MACHINE_CREDENTIAL_NAMES = frozenset({"USER", constants.OPENROUTER_API_KEY_ENV, constants.BASE_URL_ENV})
+MACHINE_CREDENTIAL_NAMES = frozenset(
+    {"USER", constants.OPENROUTER_API_KEY_ENV, constants.BASE_URL_ENV}
+)
 CHOICE_NONE = constants.CHOICE_NONE
 SOURCE_FALLBACK = constants.SOURCE_FALLBACK
 SOURCE_TYPESAFE = constants.SOURCE_TYPESAFE
 ACTION_NO_CHANGE = constants.ACTION_NO_CHANGE
 DESCRIPTION_CHARS = constants.DESCRIPTION_CHARS
 ROSTER = [
-    catalog.Skill(name="harness-efficiency", description="Audit coding-agent sessions."),
+    catalog.Skill(
+        name="harness-efficiency", description="Audit coding-agent sessions."
+    ),
     catalog.Skill(name="tickets", description="File or update Linear tickets."),
 ]
 
@@ -122,7 +126,9 @@ def wide_answers(
 ) -> dict:
     """Wide-rank and rerank answers in one map: mocks replay it for both requests."""
     return {
-        "skill::0": choice_answer(skill, confidence, **{skill: confidence, "none": 0.09}),
+        "skill::0": choice_answer(
+            skill, confidence, **{skill: confidence, "none": 0.09}
+        ),
         "gate::acts_on_user_system": noul_answer(needs_skill),
         "gate::would_follow_documented_procedure": noul_answer(needs_skill),
         "gate::prose_suffices": noul_answer(1.0 - needs_skill),
@@ -318,7 +324,9 @@ class CatalogTests(unittest.TestCase):
                 )
             skills = [catalog.load_skill(path) for path in paths.values()]
             self.assertTrue(all(skill is not None for skill in skills))
-            collapsed = catalog.collapse_roster([skill for skill in skills if skill is not None])
+            collapsed = catalog.collapse_roster(
+                [skill for skill in skills if skill is not None]
+            )
             bar = next(skill for skill in collapsed if skill.name == "bar")
             self.assertEqual(bar.load, ("bar", "review-bar"))
             self.assertEqual(len(bar.load_paths), len(bar.load))
@@ -332,7 +340,11 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(bar.path, str(paths["bar"].resolve()))
 
     def test_collapse_roster_keeps_review_bar_without_bar(self) -> None:
-        skills = [catalog.Skill(name="review-bar", description="Review a change against the bar.")]
+        skills = [
+            catalog.Skill(
+                name="review-bar", description="Review a change against the bar."
+            )
+        ]
         collapsed = catalog.collapse_roster(skills)
         self.assertEqual([skill.name for skill in collapsed], ["review-bar"])
 
@@ -348,7 +360,9 @@ class CatalogTests(unittest.TestCase):
         collapsed = catalog.collapse_roster(skills)
         names = [skill.name for skill in collapsed]
         self.assertEqual(names, ["skill-creator"])
-        self.assertEqual(collapsed[0].load, ("skill-creator", "skill-design-principles"))
+        self.assertEqual(
+            collapsed[0].load, ("skill-creator", "skill-design-principles")
+        )
 
     def test_scan_skills_includes_available_skills_not_nested_two_levels(
         self,
@@ -603,7 +617,9 @@ class ClassifyFindingsTests(unittest.TestCase):
             "proposed_primitive": "hook",
         }
         urlopen = mock.Mock(
-            return_value=FakeHTTPResponse(classify_payload(action="file_new", primitive="hook"))
+            return_value=FakeHTTPResponse(
+                classify_payload(action="file_new", primitive="hook")
+            )
         )
         code, stdout, _stderr = run_classify(
             {"findings": [finding], "tickets": []},
@@ -1020,22 +1036,30 @@ class BaseUrlFallbackTests(unittest.TestCase):
         self.assertEqual(json.loads(request.data)["model"], "jev-latest")
 
     def test_falls_through_to_local_on_429(self) -> None:
-        urlopen = mock.Mock(side_effect=[http_error(429), FakeHTTPResponse({"answers": {}})])
+        urlopen = mock.Mock(
+            side_effect=[http_error(429), FakeHTTPResponse({"answers": {}})]
+        )
         self.ask(urlopen)
         urls = [c.args[0].full_url for c in urlopen.call_args_list]
         self.assertEqual(urls[1], constants.LOCAL_BASE_URL + constants.SYSTEMONE_PATH)
-        self.assertEqual(json.loads(urlopen.call_args.args[0].data)["model"], "jev-1.13.0:latest")
+        self.assertEqual(
+            json.loads(urlopen.call_args.args[0].data)["model"], "jev-1.13.0:latest"
+        )
 
     def test_env_base_url_skips_hosted(self) -> None:
         urlopen = mock.Mock(return_value=FakeHTTPResponse({"answers": {}}))
         self.ask(urlopen, {"TYPESAFE_BASE_URL": constants.LOCAL_BASE_URL})
         self.assertEqual(urlopen.call_count, 1)
-        self.assertTrue(urlopen.call_args.args[0].full_url.startswith(constants.LOCAL_BASE_URL))
+        self.assertTrue(
+            urlopen.call_args.args[0].full_url.startswith(constants.LOCAL_BASE_URL)
+        )
 
     def test_adapt_shapes_payload_per_base_url(self) -> None:
         import systemone
 
-        urlopen = mock.Mock(side_effect=[http_error(429), FakeHTTPResponse({"answers": {}})])
+        urlopen = mock.Mock(
+            side_effect=[http_error(429), FakeHTTPResponse({"answers": {}})]
+        )
         systemone.ask(
             {"model": "jev-latest", "state": {}, "questions": {}},
             SECRET,
@@ -1043,7 +1067,9 @@ class BaseUrlFallbackTests(unittest.TestCase):
             urlopen=urlopen,
             adapt=lambda base, payload: {**payload, "state": {"base": base}},
         )
-        bases = [json.loads(c.args[0].data)["state"]["base"] for c in urlopen.call_args_list]
+        bases = [
+            json.loads(c.args[0].data)["state"]["base"] for c in urlopen.call_args_list
+        ]
         self.assertEqual(bases, [constants.HOSTED_BASE_URL, constants.LOCAL_BASE_URL])
 
     def test_openrouter_answers_first_with_its_own_key_and_model(self) -> None:
@@ -1055,8 +1081,12 @@ class BaseUrlFallbackTests(unittest.TestCase):
         self.assertEqual(request.get_header("Authorization"), "Bearer or-key")
         self.assertEqual(json.loads(request.data)["model"], "typesafe/jev-1.14")
 
-    def test_openrouter_failure_falls_through_to_hosted_with_the_typesafe_key(self) -> None:
-        urlopen = mock.Mock(side_effect=[http_error(402), FakeHTTPResponse({"answers": {}})])
+    def test_openrouter_failure_falls_through_to_hosted_with_the_typesafe_key(
+        self,
+    ) -> None:
+        urlopen = mock.Mock(
+            side_effect=[http_error(402), FakeHTTPResponse({"answers": {}})]
+        )
         self.ask(urlopen, {"OPENROUTER_API_KEY": "or-key"})
         second = urlopen.call_args.args[0]
         self.assertTrue(second.full_url.startswith(constants.HOSTED_BASE_URL))
@@ -1069,7 +1099,9 @@ class BaseUrlFallbackTests(unittest.TestCase):
 
         with self.assertRaises(systemone.JudgmentError) as ctx:
             self.ask(urlopen)
-        self.assertEqual(ctx.exception.hops, "api.typesafe.ai http 429 > localhost http 503")
+        self.assertEqual(
+            ctx.exception.hops, "api.typesafe.ai http 429 > localhost http 503"
+        )
 
     def test_last_failure_propagates(self) -> None:
         import systemone
@@ -1085,7 +1117,9 @@ class BaseUrlFallbackTests(unittest.TestCase):
         urlopen = mock.Mock(side_effect=[http_error(429), http_error(503)])
         with self.assertRaises(systemone.JudgmentError) as ctx:
             self.ask(urlopen)
-        self.assertEqual(ctx.exception.hops, "api.typesafe.ai http 429 > localhost http 503")
+        self.assertEqual(
+            ctx.exception.hops, "api.typesafe.ai http 429 > localhost http 503"
+        )
 
     def test_single_hop_failure_has_no_hop_chain(self) -> None:
         import systemone
@@ -1109,7 +1143,9 @@ class TwoRequestPickTests(unittest.TestCase):
         return result.as_json()
 
     def test_gate_below_threshold_skips_rerank(self) -> None:
-        urlopen = mock.Mock(return_value=FakeHTTPResponse(pick_payload(needs_skill=0.1)))
+        urlopen = mock.Mock(
+            return_value=FakeHTTPResponse(pick_payload(needs_skill=0.1))
+        )
         result = self.pick(urlopen)
         self.assertEqual(result["choice"], CHOICE_NONE)
         self.assertEqual(urlopen.call_count, 1)
@@ -1129,7 +1165,9 @@ class TwoRequestPickTests(unittest.TestCase):
         result = self.pick(urlopen)
         self.assertEqual(result["choice"], CHOICE_NONE)
         self.assertEqual(result["source"], SOURCE_TYPESAFE)
-        self.assertEqual(result["reason"], f"{constants.REASON_RERANK_FAILED}: http 503")
+        self.assertEqual(
+            result["reason"], f"{constants.REASON_RERANK_FAILED}: http 503"
+        )
 
     def test_rerank_reads_skill_body_excerpt(self) -> None:
         urlopen = mock.Mock(return_value=FakeHTTPResponse(pick_payload()))
@@ -1137,13 +1175,21 @@ class TwoRequestPickTests(unittest.TestCase):
         self.pick(urlopen, read_text=lambda _path: text)
         body = json.loads(urlopen.call_args_list[1].args[0].data)
         criteria = body["questions"]["which"]["criteria"]
-        self.assertEqual(criteria["harness-efficiency"], "Full description. — # Body\nSteps.")
+        self.assertEqual(
+            criteria["harness-efficiency"], "Full description. — # Body\nSteps."
+        )
         self.assertIn("fits::harness-efficiency", body["questions"])
 
     def test_hosted_ranks_whole_roster_in_one_choice(self) -> None:
-        roster = [catalog.Skill(name=f"s{index}", description="d") for index in range(111)]
-        request = pick.for_base(pick.build_request("x", roster), roster, constants.HOSTED_BASE_URL)
-        skill_questions = [k for k in request["questions"] if k.startswith(pick.SKILL_PREFIX)]
+        roster = [
+            catalog.Skill(name=f"s{index}", description="d") for index in range(111)
+        ]
+        request = pick.for_base(
+            pick.build_request("x", roster), roster, constants.HOSTED_BASE_URL
+        )
+        skill_questions = [
+            k for k in request["questions"] if k.startswith(pick.SKILL_PREFIX)
+        ]
         self.assertEqual(skill_questions, [f"{pick.SKILL_PREFIX}0"])
         self.assertEqual(len(request["questions"][skill_questions[0]]["criteria"]), 112)
 
@@ -1157,15 +1203,25 @@ class TwoRequestPickTests(unittest.TestCase):
         self.assertEqual(choice, CHOICE_NONE)
 
     def test_roster_chunks_fit_local_choice_limit(self) -> None:
-        roster = [catalog.Skill(name=f"s{index}", description="d") for index in range(111)]
-        request = pick.for_base(pick.build_request("x", roster), roster, constants.LOCAL_BASE_URL)
+        roster = [
+            catalog.Skill(name=f"s{index}", description="d") for index in range(111)
+        ]
+        request = pick.for_base(
+            pick.build_request("x", roster), roster, constants.LOCAL_BASE_URL
+        )
         questions = {
-            k: v for k, v in request["questions"].items() if k.startswith(pick.SKILL_PREFIX)
+            k: v
+            for k, v in request["questions"].items()
+            if k.startswith(pick.SKILL_PREFIX)
         }
-        names = [n for q in questions.values() for n in q["criteria"] if n != CHOICE_NONE]
+        names = [
+            n for q in questions.values() for n in q["criteria"] if n != CHOICE_NONE
+        ]
         self.assertEqual(sorted(names), sorted(skill.name for skill in roster))
         for question in questions.values():
-            self.assertLessEqual(len(question["criteria"]), constants.PICK_CHOICE_MAX_OPTIONS)
+            self.assertLessEqual(
+                len(question["criteria"]), constants.PICK_CHOICE_MAX_OPTIONS
+            )
             self.assertGreaterEqual(len(question["criteria"]), 2)
 
     def test_session_relation_criteria_are_strings(self) -> None:

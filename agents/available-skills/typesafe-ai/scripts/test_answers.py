@@ -21,7 +21,11 @@ class ChoiceDistributionTests(unittest.TestCase):
                 "type": "choice",
                 "choice": "area:homelab",
                 "confidence": 0.81,
-                "probabilities": {"area:homelab": 0.81, "area:ventures": 0.12, "other": 0.07},
+                "probabilities": {
+                    "area:homelab": 0.81,
+                    "area:ventures": 0.12,
+                    "other": 0.07,
+                },
             }
         }
         self.assertEqual(
@@ -41,7 +45,9 @@ class ChoiceDistributionTests(unittest.TestCase):
     def test_missing_probabilities_raises(self) -> None:
         # Matches the reader style of choice()/noul(): a Choice answer that carries a
         # winning option but no distribution must not be silently treated as one.
-        payload = {"area": {"type": "choice", "choice": "area:homelab", "confidence": 0.81}}
+        payload = {
+            "area": {"type": "choice", "choice": "area:homelab", "confidence": 0.81}
+        }
         with self.assertRaises(ValueError):
             answers.choice_distribution(payload, "area")
 

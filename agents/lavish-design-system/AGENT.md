@@ -25,22 +25,22 @@ Lavish only serves files that sit next to the HTML. Copy these three into the ar
 - `components.css` (component classes taken from the previews; Cover's canvas `body` rule is omitted)
 
 ```html
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <link rel="stylesheet" href="colors_and_type.css">
-  <link rel="stylesheet" href="components.css">
-</head>
-<body>
-  <main class="preview">
-    <section class="card">
-      <h2>Title</h2>
-      <p>Body.</p>
-      <button class="btn primary" type="button">Save</button>
-    </section>
-  </main>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="colors_and_type.css">
+    <link rel="stylesheet" href="components.css">
+  </head>
+  <body>
+    <main class="preview">
+      <section class="card">
+        <h2>Title</h2>
+        <p>Body.</p>
+        <button class="btn primary" type="button">Save</button>
+      </section>
+    </main>
+  </body>
 </html>
 ```
 

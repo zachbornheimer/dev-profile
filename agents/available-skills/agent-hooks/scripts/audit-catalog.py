@@ -25,9 +25,8 @@ import os
 import re
 import shlex
 import sys
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 # HookSpec fields in src/config.rs. Anything else (enabled, async, script, policy, ...) is ignored.
 KNOWN_KEYS = {

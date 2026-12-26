@@ -113,7 +113,9 @@ def build_request(state: dict[str, Any]) -> dict[str, Any]:
             },
             QUESTION_MAYBE_DUPLICATE: {
                 "type": "noul",
-                "instructions": ("Is an entry in `open_titles` the same outcome as this ticket?"),
+                "instructions": (
+                    "Is an entry in `open_titles` the same outcome as this ticket?"
+                ),
                 "criteria": {
                     "true": "An open title is the same outcome; report that, do not pick an id.",
                     "false": "No open title is the same outcome.",
@@ -143,7 +145,9 @@ def decide(
     usage: Any,
 ) -> TicketResult:
     issue_type, confidence = answers.choice(answers_by_id, QUESTION_ISSUE_TYPE)
-    priority_choice, _priority_confidence = answers.choice(answers_by_id, QUESTION_PRIORITY)
+    priority_choice, _priority_confidence = answers.choice(
+        answers_by_id, QUESTION_PRIORITY
+    )
     if issue_type not in TICKET_ISSUE_TYPES:
         raise ValueError("TypeSafe ticket issue_type outside the closed set")
     if priority_choice not in TICKET_PRIORITIES:

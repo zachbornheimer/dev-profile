@@ -59,7 +59,7 @@ DENY_REASON = (
     "not even for a bare `ls`. Run every command through "
     "mcp__capability__agentmux_capability_run_command "
     "(harnesses that prefix it show `mcp__capability__agentmux_capability_run_command`). "
-    "If that tool is not in your tool list, call search_tools(\"command execution\") "
+    'If that tool is not in your tool list, call search_tools("command execution") '
     "right then, before any other tool call. A failing run_command is fixed by "
     "rephrasing the command, never by switching shells."
 )

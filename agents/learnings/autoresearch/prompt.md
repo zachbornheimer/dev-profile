@@ -6,7 +6,7 @@ work_order:
   intent: "Explain one agent session as a causal chain ending in a single structural root cause, returned as the entire reply, with zero writes."
   scope:
     primary_targets:
-      - {SOURCE}            # annotated export, e.g. /tmp/output.json or a thread URL
+      - { SOURCE } # annotated export, e.g. /tmp/output.json or a thread URL
     allowed_writes: ["**"]
   acceptance:
     - id: root-cause-chain

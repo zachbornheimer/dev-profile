@@ -22,7 +22,9 @@ def hook_path(name: str) -> Path:
     for candidate in candidates:
         if candidate.exists():
             return candidate
-    raise FileNotFoundError(f"hook {name!r} not found at either {candidates[0]} or {candidates[1]}")
+    raise FileNotFoundError(
+        f"hook {name!r} not found at either {candidates[0]} or {candidates[1]}"
+    )
 
 
 @pytest.fixture

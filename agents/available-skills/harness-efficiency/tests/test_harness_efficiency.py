@@ -72,16 +72,10 @@ class NoiseFilterTests(unittest.TestCase):
 
     def test_is_correction_ignores_injected_context(self) -> None:
         parse = self.parse
-        self.assertFalse(
-            parse.is_correction("user-info\nOS: macos\ndon't do that")
-        )
-        self.assertFalse(
-            parse.is_correction("OS Version: macos\nyou missed a file")
-        )
+        self.assertFalse(parse.is_correction("user-info\nOS: macos\ndon't do that"))
+        self.assertFalse(parse.is_correction("OS Version: macos\nyou missed a file"))
         self.assertFalse(parse.is_correction("<role>system</role>\nyou forgot"))
-        self.assertFalse(
-            parse.is_correction("You are a helpful assistant. don't do X")
-        )
+        self.assertFalse(parse.is_correction("You are a helpful assistant. don't do X"))
         self.assertTrue(parse.is_correction("No, that's wrong — use mise"))
 
     def test_stored_user_info_corrections_do_not_produce_a_finding(self) -> None:
@@ -107,18 +101,12 @@ class NoiseFilterTests(unittest.TestCase):
             skill.write_text("\n".join(f"# rule {i}" for i in range(210)) + "\n")
             claude.write_text("\n".join(f"# rule {i}" for i in range(210)) + "\n")
             sessions = _sessions(3)
-            skill_events = [
-                ("grok", f"s{i}", "read", str(skill)) for i in range(3)
-            ]
-            claude_events = [
-                ("grok", f"s{i}", "read", str(claude)) for i in range(3)
-            ]
+            skill_events = [("grok", f"s{i}", "read", str(skill)) for i in range(3)]
+            claude_events = [("grok", f"s{i}", "read", str(claude)) for i in range(3)]
             self.assertEqual(
                 self.mod.cluster_instruction_bloat(sessions, skill_events), []
             )
-            claude_hits = self.mod.cluster_instruction_bloat(
-                sessions, claude_events
-            )
+            claude_hits = self.mod.cluster_instruction_bloat(sessions, claude_events)
             self.assertTrue(claude_hits)
             self.assertEqual(claude_hits[0]["kind"], "instruction_bloat")
         finally:
@@ -174,15 +162,11 @@ class NoiseFilterTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(
-            self.mod.cluster_events(
-                sessions, explore, "tool", "repeated_tool_seq", 3
-            ),
+            self.mod.cluster_events(sessions, explore, "tool", "repeated_tool_seq", 3),
             [],
         )
         self.assertEqual(
-            self.mod.cluster_events(
-                sessions, same, "tool", "repeated_tool_seq", 3
-            ),
+            self.mod.cluster_events(sessions, same, "tool", "repeated_tool_seq", 3),
             [],
         )
         mixed_hits = self.mod.cluster_events(
@@ -570,7 +554,9 @@ class TypesafeClassifyTests(unittest.TestCase):
             report = (run_dir / "report.md").read_text()
             self.assertIn("| typesafe |", report)
             table_rows = [
-                line for line in report.splitlines() if line.startswith("| repeated_tool_seq:")
+                line
+                for line in report.splitlines()
+                if line.startswith("| repeated_tool_seq:")
             ]
             self.assertEqual(len(table_rows), 1)
             self.assertIn("| subagent | subagent | new |", table_rows[0])

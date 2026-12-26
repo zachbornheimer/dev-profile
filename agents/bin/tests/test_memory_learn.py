@@ -263,7 +263,11 @@ def test_render_turns_labels_speakers_and_drops_harness_system_text() -> None:
                 "messages": [
                     {"from": "user", "timestamp": None, "content": "fix it"},
                     {"from": "agent", "timestamp": "t", "content": "done"},
-                    {"from": "system", "timestamp": None, "content": "Stop hook feedback: x"},
+                    {
+                        "from": "system",
+                        "timestamp": None,
+                        "content": "Stop hook feedback: x",
+                    },
                 ],
             }
         ]
@@ -285,7 +289,7 @@ def test_transcript_text_asks_for_the_newest_turns_within_the_char_cap(
     assert len(text) == 100 and text.endswith("ASSISTANT: newest\n\n")
 
 
-FAKE_MCP_SERVER = '''#!/usr/bin/env python3
+FAKE_MCP_SERVER = """#!/usr/bin/env python3
 import json, sys
 if sys.argv[1:] != ["mcp"]:
     sys.exit(2)
@@ -303,7 +307,7 @@ for line in sys.stdin:
         text = json.dumps({"echo": msg["params"]["arguments"], "pid": __import__("os").getpid()})
         result = {"content": [{"type": "text", "text": text}]}
     print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}), flush=True)
-'''
+"""
 
 
 def test_shell_capability_reuses_one_mcp_server_and_reports_tool_errors(

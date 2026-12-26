@@ -40,7 +40,11 @@ def gh_deny_reason(args: list[str]) -> str | None:
 def _is_rm_recursive_flag(arg: str) -> bool:
     if arg == "--recursive":
         return True
-    return arg.startswith("-") and not arg.startswith("--") and ("r" in arg[1:] or "R" in arg[1:])
+    return (
+        arg.startswith("-")
+        and not arg.startswith("--")
+        and ("r" in arg[1:] or "R" in arg[1:])
+    )
 
 
 def rm_deny_reason(args: list[str], cwd: str, scratch: ScratchLocations) -> str | None:
@@ -61,7 +65,9 @@ def _is_chmod_recursive_flag(arg: str) -> bool:
     return arg.startswith("-") and not arg.startswith("--") and "R" in arg[1:]
 
 
-def chmod_chown_deny_reason(command: str, args: list[str], cwd: str, home: str) -> str | None:
+def chmod_chown_deny_reason(
+    command: str, args: list[str], cwd: str, home: str
+) -> str | None:
     """A recursive chmod/chown targeting $HOME itself, not an arbitrary subdirectory."""
     recursive = any(_is_chmod_recursive_flag(arg) for arg in args)
     if not recursive:

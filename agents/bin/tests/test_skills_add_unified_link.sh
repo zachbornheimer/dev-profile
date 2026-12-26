@@ -36,9 +36,14 @@ chmod +x "$TMP/bin/npx"
 PATH="$TMP/bin:$PATH" "$WRAPPER" example/repo --skill demo-skill -g -y
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
-assert "skill landed in available-skills"  "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
-assert "skill visible through the link"    "[ -f \"$AGENTS_HOME/skills/demo-skill/SKILL.md\" ]"
-assert "installer harness link removed"    "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
-assert "pre-existing curated link kept"    "[ -L \"$HOME/.codex/skills/curated\" ]"
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
+assert "skill landed in available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
+assert "skill visible through the link" "[ -f \"$AGENTS_HOME/skills/demo-skill/SKILL.md\" ]"
+assert "installer harness link removed" "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
+assert "pre-existing curated link kept" "[ -L \"$HOME/.codex/skills/curated\" ]"
 exit "$fail"

@@ -44,11 +44,16 @@ PATH="$TMP/bin:$PATH" "$WRAPPER" example/repo --skill demo-skill -y >"$TMP/run.l
 rc=$?
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
-assert "exited 0 despite a hostile cp"  "[ $rc -eq 0 ]"
-assert "skill landed at the top level"  "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
-assert "no nested duplicate copy"       "[ ! -e \"$AGENTS_HOME/available-skills/demo-skill/demo-skill\" ]"
-assert "no staging residue"             "[ -z \"\$(find \"$AGENTS_HOME/available-skills\" -maxdepth 1 -name '.*.incoming.*' -print)\" ]"
-assert "no writes outside the roster"   "grep -q 'no writes outside' '$TMP/run.log' && [ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
+assert "exited 0 despite a hostile cp" "[ $rc -eq 0 ]"
+assert "skill landed at the top level" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
+assert "no nested duplicate copy" "[ ! -e \"$AGENTS_HOME/available-skills/demo-skill/demo-skill\" ]"
+assert "no staging residue" "[ -z \"\$(find \"$AGENTS_HOME/available-skills\" -maxdepth 1 -name '.*.incoming.*' -print)\" ]"
+assert "no writes outside the roster" "grep -q 'no writes outside' '$TMP/run.log' && [ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
 exit "$fail"

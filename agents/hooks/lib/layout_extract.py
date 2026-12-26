@@ -32,13 +32,17 @@ GIT_WORKTREE_ADD_VALUE_FLAGS = frozenset({"-b", "-B", "--reason", "--orphan"})
 
 SHELL_CONTROL_OPERATORS = frozenset({"&&", "||", ";", "|", "&", ";;", "|&"})
 
-_HEREDOC_DELIM_RE = re.compile(r'<<-?\s*(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z_][A-Za-z0-9_]*))')
+_HEREDOC_DELIM_RE = re.compile(
+    r'<<-?\s*(?:"([^"]+)"|\'([^\']+)\'|([A-Za-z_][A-Za-z0-9_]*))'
+)
 _FD_REDIRECT_RE = re.compile(r"^(?:[0-9]+)?>{1,2}$")
 
 
 def tokenize(command: str) -> list[str] | None:
     """Shell-word-splits ``command``; None when the quoting is unparseable (parity with hc_tokenize)."""
-    lexer = shlex.shlex(_unquoted_newlines_as_separators(command), posix=True, punctuation_chars=True)
+    lexer = shlex.shlex(
+        _unquoted_newlines_as_separators(command), posix=True, punctuation_chars=True
+    )
     lexer.whitespace_split = True
     lexer.commenters = ""
     try:
@@ -99,7 +103,10 @@ def strip_heredoc_bodies(command: str) -> str:
 
 
 def _extract_after(
-    words: Sequence[str], start_index: int, value_flags: frozenset[str], want_index: int | None
+    words: Sequence[str],
+    start_index: int,
+    value_flags: frozenset[str],
+    want_index: int | None,
 ) -> str | None:
     """First (or want_index-th) non-flag word after ``start_index``, skipping value flags."""
     skip_next = False
@@ -123,7 +130,9 @@ def worktree_add_destination(words: Sequence[str]) -> str | None:
     for segment in command_segments(words):
         for i in range(len(segment) - 1):
             if segment[i] == "worktree" and segment[i + 1] == "add":
-                return _extract_after(segment, i + 2, GIT_WORKTREE_ADD_VALUE_FLAGS, want_index=1)
+                return _extract_after(
+                    segment, i + 2, GIT_WORKTREE_ADD_VALUE_FLAGS, want_index=1
+                )
     return None
 
 
@@ -153,7 +162,8 @@ def last_positional_after(words: Sequence[str], command_name: str) -> str | None
         for i, word in enumerate(segment):
             if word == command_name:
                 target = next(
-                    (w for w in reversed(segment[i + 1 :]) if not w.startswith("-")), target
+                    (w for w in reversed(segment[i + 1 :]) if not w.startswith("-")),
+                    target,
                 )
                 break
     return target

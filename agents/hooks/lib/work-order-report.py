@@ -89,7 +89,10 @@ def report() -> dict:
         return {"applicable": False, "reason": "no agent_transcript_path"}
     order_id = _find_order_id(Path(transcript_path_raw))
     if not order_id:
-        return {"applicable": False, "reason": "no work-order-id marker in agent transcript"}
+        return {
+            "applicable": False,
+            "reason": "no work-order-id marker in agent transcript",
+        }
 
     order_file = state_orders_dir / f"{order_id}.json"
     if not order_file.exists():
@@ -102,7 +105,10 @@ def report() -> dict:
             verification = record
             break
     if verification is None:
-        return {"applicable": False, "reason": "no verification recorded yet for this agent"}
+        return {
+            "applicable": False,
+            "reason": "no verification recorded yet for this agent",
+        }
 
     reported_agent_ids = order_state.setdefault("reported_agent_ids", [])
     report_key = agent_id or f"order:{order_id}"

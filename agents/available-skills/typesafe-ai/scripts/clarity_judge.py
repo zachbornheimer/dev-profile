@@ -78,7 +78,11 @@ REWRITE = {
 
 
 def _noul(question: str, yes: str, no: str) -> dict[str, Any]:
-    return {"type": "noul", "instructions": question, "criteria": {"true": yes, "false": no}}
+    return {
+        "type": "noul",
+        "instructions": question,
+        "criteria": {"true": yes, "false": no},
+    }
 
 
 def build_questions() -> dict[str, dict[str, Any]]:
@@ -177,8 +181,10 @@ def fallback(reason: str = REASON_UNAVAILABLE) -> ClarityVerdict:
 
 def _rewrite(failed: list[str], signals: dict[str, float], prose: str) -> str:
     lines = [
-        ("Rewrite the last message before you stop. A 15-year-old who has not seen these "
-        "tools must be able to act on it without rereading."),
+        (
+            "Rewrite the last message before you stop. A 15-year-old who has not seen these "
+            "tools must be able to act on it without rereading."
+        ),
     ]
     for rule in failed:
         lines.append(

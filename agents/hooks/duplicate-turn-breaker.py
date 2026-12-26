@@ -134,7 +134,9 @@ def decide(event: HookEvent) -> Decision | None:
         return Decision.no_objection("messages differ")
 
     session = event.session_id or "unknown"
-    ledger = RejectLedger(HookSettings.from_env().state_dir / f"{LEDGER_PREFIX}{session}.tsv")
+    ledger = RejectLedger(
+        HookSettings.from_env().state_dir / f"{LEDGER_PREFIX}{session}.tsv"
+    )
     if ledger.count() > 0:
         return Decision.no_objection("already fired this session")
     ledger.record(Clock.from_env().now_iso(), "duplicate")

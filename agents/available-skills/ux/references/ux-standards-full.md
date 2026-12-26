@@ -85,12 +85,12 @@ Every user-facing string is a constant, never inline. This applies to all text t
 
 ```typescript
 // Wrong: inline string
-button.title = "Save Changes"
-showError("Your session has expired. Please sign in again.")
+button.title = "Save Changes";
+showError("Your session has expired. Please sign in again.");
 
 // Correct: constant that supports localization
-button.title = Strings.saveChanges
-showError(Strings.Errors.sessionExpired)
+button.title = Strings.saveChanges;
+showError(Strings.Errors.sessionExpired);
 ```
 
 - **All user-facing strings live in a single, organized location per module** — a constants file, a strings file, or a localization bundle depending on the platform.

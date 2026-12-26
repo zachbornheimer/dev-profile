@@ -8,13 +8,13 @@ Model the wizard instead as explicit states with independently testable handlers
 
 ```ts
 interface WizardStepHandler {
-  readonly id: string
+  readonly id: string;
 
   /** Returns true only when this handler owns the active step. */
-  matches(page: Page): Promise<boolean>
+  matches(page: Page): Promise<boolean>;
 
   /** Completes the active step using explicit domain data. */
-  complete(page: Page, data: ApplicationData): Promise<void>
+  complete(page: Page, data: ApplicationData): Promise<void>;
 }
 ```
 
@@ -29,7 +29,7 @@ const handlers: readonly WizardStepHandler[] = [
   evidenceStep,
   beneficiariesStep,
   signatureStep,
-]
+];
 ```
 
 The orchestrator must, on every iteration:

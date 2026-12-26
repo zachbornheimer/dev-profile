@@ -17,7 +17,9 @@ const conn = connect({
 });
 
 // Execute a query
-const result = await conn.prepare("SELECT * FROM users WHERE active = ?").all([1]);
+const result = await conn.prepare("SELECT * FROM users WHERE active = ?").all([
+  1,
+]);
 console.log(result);
 
 // Positional parameters
@@ -35,8 +37,14 @@ await conn.batch([
 
 // Interactive transaction
 const tx = await conn.transaction("write");
-await tx.prepare("UPDATE accounts SET balance = balance - ? WHERE id = ?").run([100, 1]);
-await tx.prepare("UPDATE accounts SET balance = balance + ? WHERE id = ?").run([100, 2]);
+await tx.prepare("UPDATE accounts SET balance = balance - ? WHERE id = ?").run([
+  100,
+  1,
+]);
+await tx.prepare("UPDATE accounts SET balance = balance + ? WHERE id = ?").run([
+  100,
+  2,
+]);
 await tx.commit();
 ```
 
@@ -71,18 +79,18 @@ await db.push();
 
 ## Package quick reference
 
-| Use case | Package | Install |
-|----------|---------|---------|
-| Remote-only (Node.js/serverless/edge/backend) | `@tursodatabase/serverless` | `npm i @tursodatabase/serverless` |
-| Local-first + sync (Node.js) | `@tursodatabase/sync` | `npm i @tursodatabase/sync` |
-| Local-first + sync (Browser/WASM) | `@tursodatabase/sync-wasm` | `npm i @tursodatabase/sync-wasm` |
-| Local-first + sync (React Native) | `@tursodatabase/sync-react-native` | `npm i @tursodatabase/sync-react-native` |
+| Use case                                      | Package                            | Install                                  |
+| --------------------------------------------- | ---------------------------------- | ---------------------------------------- |
+| Remote-only (Node.js/serverless/edge/backend) | `@tursodatabase/serverless`        | `npm i @tursodatabase/serverless`        |
+| Local-first + sync (Node.js)                  | `@tursodatabase/sync`              | `npm i @tursodatabase/sync`              |
+| Local-first + sync (Browser/WASM)             | `@tursodatabase/sync-wasm`         | `npm i @tursodatabase/sync-wasm`         |
+| Local-first + sync (React Native)             | `@tursodatabase/sync-react-native` | `npm i @tursodatabase/sync-react-native` |
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
-| TypeScript SDK quickstart | `https://docs.turso.tech/sdk/ts/quickstart.md` |
-| TypeScript SDK reference | `https://docs.turso.tech/sdk/ts/reference.md` |
-| Sync usage | `https://docs.turso.tech/sync/usage.md` |
-| Sync conflict resolution | `https://docs.turso.tech/sync/conflict-resolution.md` |
+| Topic                     | URL                                                   |
+| ------------------------- | ----------------------------------------------------- |
+| TypeScript SDK quickstart | `https://docs.turso.tech/sdk/ts/quickstart.md`        |
+| TypeScript SDK reference  | `https://docs.turso.tech/sdk/ts/reference.md`         |
+| Sync usage                | `https://docs.turso.tech/sync/usage.md`               |
+| Sync conflict resolution  | `https://docs.turso.tech/sync/conflict-resolution.md` |

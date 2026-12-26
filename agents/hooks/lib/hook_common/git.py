@@ -34,7 +34,9 @@ class GitResult(NamedTuple):
 class Git:
     """Runs git against a directory. A missing binary or a timeout reads as a failed run."""
 
-    def run(self, directory: str, *args: str, timeout: float | None = None) -> GitResult:
+    def run(
+        self, directory: str, *args: str, timeout: float | None = None
+    ) -> GitResult:
         try:
             done = subprocess.run(
                 ["git", "-C", directory, *args],

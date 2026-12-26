@@ -52,10 +52,10 @@ Turso Cloud databases support these features out of the box:
 
 **Turso online docs** — `https://docs.turso.tech` (Mintlify — append `.md` to any URL path for raw markdown, e.g. `https://docs.turso.tech/sdk/ts/quickstart.md`). Each sub-skill carries its own docs links; general references:
 
-| Topic | URL |
-|-------|-----|
-| AI & embeddings | `https://docs.turso.tech/features/ai-and-embeddings.md` |
-| Embedded replicas | `https://docs.turso.tech/features/embedded-replicas/introduction.md` |
-| Cloud limitations | `https://docs.turso.tech/cloud/limitations.md` |
-| SQLite extensions | `https://docs.turso.tech/features/sqlite-extensions.md` |
-| Full docs index (for LLMs) | `https://docs.turso.tech/llms.txt` |
+| Topic                      | URL                                                                  |
+| -------------------------- | -------------------------------------------------------------------- |
+| AI & embeddings            | `https://docs.turso.tech/features/ai-and-embeddings.md`              |
+| Embedded replicas          | `https://docs.turso.tech/features/embedded-replicas/introduction.md` |
+| Cloud limitations          | `https://docs.turso.tech/cloud/limitations.md`                       |
+| SQLite extensions          | `https://docs.turso.tech/features/sqlite-extensions.md`              |
+| Full docs index (for LLMs) | `https://docs.turso.tech/llms.txt`                                   |

@@ -47,20 +47,25 @@ chmod +x "$TMP/bin/aube"
 
 PATH="$BIN:$TMP/bin:$PATH"
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 for shim in aubx aube; do
-  rm -rf "$HOME/.agents/skills" "$HOME/.agents/.skill-lock.json" \
-         "$AGENTS_HOME/available-skills/demo-skill" "$HOME/.claude/skills/demo-skill"
-  rc=0
-  out="$("$BIN/$shim" dlx skills add example/repo --skill demo-skill -g -y 2>&1)" || rc=$?
-  assert "$shim dlx skills add exits 0" '[ "$rc" -eq 0 ]'
-  assert "$shim dlx never reached the raw aube" 'case "$out" in *stub-aube:*) false ;; *) true ;; esac'
-  assert "$shim dlx landed in available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
-  assert "$shim dlx left no ~/.agents/skills copy" "[ ! -e \"$HOME/.agents/skills/demo-skill\" ]"
-  assert "$shim dlx left no ~/.agents/.skill-lock.json" "[ ! -e \"$HOME/.agents/.skill-lock.json\" ]"
-  assert "$shim dlx left no harness link" "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
-  assert "$shim dlx claims clean scope" 'case "$out" in *"no writes outside"*) true ;; *) false ;; esac'
+	rm -rf "$HOME/.agents/skills" "$HOME/.agents/.skill-lock.json" \
+		"$AGENTS_HOME/available-skills/demo-skill" "$HOME/.claude/skills/demo-skill"
+	rc=0
+	out="$("$BIN/$shim" dlx skills add example/repo --skill demo-skill -g -y 2>&1)" || rc=$?
+	assert "$shim dlx skills add exits 0" '[ "$rc" -eq 0 ]'
+	assert "$shim dlx never reached the raw aube" 'case "$out" in *stub-aube:*) false ;; *) true ;; esac'
+	assert "$shim dlx landed in available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
+	assert "$shim dlx left no ~/.agents/skills copy" "[ ! -e \"$HOME/.agents/skills/demo-skill\" ]"
+	assert "$shim dlx left no ~/.agents/.skill-lock.json" "[ ! -e \"$HOME/.agents/.skill-lock.json\" ]"
+	assert "$shim dlx left no harness link" "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
+	assert "$shim dlx claims clean scope" 'case "$out" in *"no writes outside"*) true ;; *) false ;; esac'
 done
 
 # Non-skills dlx still passes through untouched.
@@ -71,10 +76,10 @@ assert "aubx dlx <other> still passes through" 'case "$out" in *stub-aube:*) tru
 
 # A dlx skills write verb the confiner refuses must still be refused.
 for verb in sync experimental_sync experimental_install; do
-  rc=0
-  out="$("$BIN/aube" dlx skills "$verb" 2>&1)" || rc=$?
-  assert "aube dlx skills $verb exits 2" '[ "$rc" -eq 2 ]'
-  assert "aube dlx skills $verb never reached the installer" 'case "$out" in *stub-aubx:*) false ;; *) true ;; esac'
+	rc=0
+	out="$("$BIN/aube" dlx skills "$verb" 2>&1)" || rc=$?
+	assert "aube dlx skills $verb exits 2" '[ "$rc" -eq 2 ]'
+	assert "aube dlx skills $verb never reached the installer" 'case "$out" in *stub-aubx:*) false ;; *) true ;; esac'
 done
 
 [ "$fail" -eq 0 ] && echo "PASS test_aubx_guard_dlx.sh"

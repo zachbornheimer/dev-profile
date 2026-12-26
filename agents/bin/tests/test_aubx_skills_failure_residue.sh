@@ -11,27 +11,32 @@ WRAPPER="$BIN/aubx-skills"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 FAKE_HOME="$TMP/home"
 
 setup_home() {
-  rm -rf "$FAKE_HOME"
-  mkdir -p "$FAKE_HOME/.agents/available-skills" "$FAKE_HOME/.claude/skills"
-  export HOME="$FAKE_HOME" AGENTS_HOME="$FAKE_HOME/.agents"
+	rm -rf "$FAKE_HOME"
+	mkdir -p "$FAKE_HOME/.agents/available-skills" "$FAKE_HOME/.claude/skills"
+	export HOME="$FAKE_HOME" AGENTS_HOME="$FAKE_HOME/.agents"
 }
 
 # $1 = record body the installer writes to the real ~/.agents path
 # $2 = exit status the installer returns
 make_stub() {
-  mkdir -p "$TMP/bin"
-  cat >"$TMP/bin/aubx" <<STUB
+	mkdir -p "$TMP/bin"
+	cat >"$TMP/bin/aubx" <<STUB
 #!/usr/bin/env bash
 printf '%s' '$1' >"\$REAL_HOME/.agents/.skill-lock.json"
 echo "stub: install failed" >&2
 exit $2
 STUB
-  chmod +x "$TMP/bin/aubx"
+	chmod +x "$TMP/bin/aubx"
 }
 
 # Case A: nothing installed, record names a skill that never landed. The file
@@ -42,10 +47,10 @@ PATH="$TMP/bin:$PATH" REAL_HOME="$FAKE_HOME" "$WRAPPER" skills add example/repo 
 rc=$?
 assert "case A exits with the installer status" "[ $rc -eq 1 ]"
 assert "case A left no record outside" \
-  "[ ! -e '$FAKE_HOME/.agents/.skill-lock.json' ]"
+	"[ ! -e '$FAKE_HOME/.agents/.skill-lock.json' ]"
 assert "case A did not report a violation" "! grep -q 'WROTE OUTSIDE' '$TMP/a.log'"
 assert "case A did not invent a roster entry" \
-  "! jq -e '.skills.ghost' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
+	"! jq -e '.skills.ghost' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
 
 # Case B: the leaked record also lists a skill that really is installed. That
 # entry is real state, so it is folded into the roster record instead of being
@@ -59,9 +64,9 @@ rc=$?
 assert "case B exits with the installer status" "[ $rc -eq 1 ]"
 assert "case B left no record outside" "[ ! -e '$FAKE_HOME/.agents/.skill-lock.json' ]"
 assert "case B kept the real entry" \
-  "jq -e '.skills.\"real-one\"' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
+	"jq -e '.skills.\"real-one\"' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
 assert "case B dropped the ghost entry" \
-  "! jq -e '.skills.ghost' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
+	"! jq -e '.skills.ghost' '$FAKE_HOME/.agents/available-skills/.skill-lock.json' >/dev/null 2>&1"
 assert "case B did not report a violation" "! grep -q 'WROTE OUTSIDE' '$TMP/b.log'"
 assert "case B still failed loudly" "grep -q 'installer exited 1' '$TMP/b.log'"
 

@@ -16,11 +16,11 @@ export const timeout = {
   test: 45_000,
   /** Whole-suite ceiling in CI; past this the suite leaves the pre-merge path. */
   suite: 12 * 60_000,
-} as const
+} as const;
 
 /** Per-test duration budget by tag, enforced as a CI gate. */
 export const durationBudget = {
-  '@smoke': 15_000,
-  '@critical': 30_000,
-  '@regression': 45_000,
-} as const
+  "@smoke": 15_000,
+  "@critical": 30_000,
+  "@regression": 45_000,
+} as const;

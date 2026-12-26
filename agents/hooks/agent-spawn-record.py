@@ -47,7 +47,8 @@ def decide(event: HookEvent) -> Decision | None:
     subagent_type = event.subagent_type or ABSENT_SUBAGENT_TYPE
     _append_marker(HookSettings.from_env().state_dir, session_id, subagent_type)
     return Decision.no_objection(
-        f"session={session_id} subagent_type={subagent_type}", log_label=RECORDED_LOG_LABEL
+        f"session={session_id} subagent_type={subagent_type}",
+        log_label=RECORDED_LOG_LABEL,
     )
 
 

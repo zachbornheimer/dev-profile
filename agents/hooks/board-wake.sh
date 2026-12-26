@@ -27,16 +27,16 @@ trap 'rm -rf "$scratch"' EXIT
 # probe_output runs `agentmux board wait --probe`, killing it after
 # PROBE_TIMEOUT_SECONDS, and prints its stdout.
 probe_output() {
-  agentmux board wait --probe >"$scratch/probe" 2>/dev/null </dev/null &
-  probe_pid=$!
-  (
-    sleep "$PROBE_TIMEOUT_SECONDS"
-    kill "$probe_pid" 2>/dev/null
-  ) >/dev/null 2>&1 &
-  watchdog_pid=$!
-  wait "$probe_pid" 2>/dev/null || return 1
-  kill "$watchdog_pid" 2>/dev/null
-  cat "$scratch/probe"
+	agentmux board wait --probe >"$scratch/probe" 2>/dev/null </dev/null &
+	probe_pid=$!
+	(
+		sleep "$PROBE_TIMEOUT_SECONDS"
+		kill "$probe_pid" 2>/dev/null
+	) >/dev/null 2>&1 &
+	watchdog_pid=$!
+	wait "$probe_pid" 2>/dev/null || return 1
+	kill "$watchdog_pid" 2>/dev/null
+	cat "$scratch/probe"
 }
 
 [ "$(probe_output)" = "$PROBE_REPLY" ] || exit 0

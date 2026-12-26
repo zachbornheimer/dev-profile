@@ -137,14 +137,14 @@ Extend MCP Tool Protocol:
 
 ```typescript
 interface MCPToolManifest {
-  capabilities: string[];    // ["command_execution"]
-  replaces: string[];        // ["Bash", "sh"]
-  fallback_for: string[];    // What this substitutes
+  capabilities: string[]; // ["command_execution"]
+  replaces: string[]; // ["Bash", "sh"]
+  fallback_for: string[]; // What this substitutes
 }
 
 interface MCPDiscoveryProtocol {
   discover(capability: string): Promise<Tool[]>;
-  substitute(original: Tool, args: any): Promise<{tool: Tool, args: any}>;
+  substitute(original: Tool, args: any): Promise<{ tool: Tool; args: any }>;
 }
 ```
 

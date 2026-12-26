@@ -80,17 +80,70 @@
   --leading-relaxed: 1.6;
   --tracking-title: -0.01em;
   --tracking-badge: 0.04em;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, sans-serif;
+  --font-sans:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Helvetica,
+    sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.page-title { font-family: var(--font-sans); font-size: 23px; font-weight: 500; letter-spacing: -0.01em; }
-.heading-lg { font-family: var(--font-sans); font-size: 18px; font-weight: 500; }
-.stat { font-family: var(--font-sans); font-size: 22px; font-weight: 500; }
-.section-title { font-family: var(--font-sans); font-size: 15px; font-weight: 600; }
-.subsection-title { font-family: var(--font-sans); font-size: 14px; font-weight: 600; }
-.serp-title { font-family: var(--font-sans); font-size: 16px; font-weight: 400; line-height: 1.3; }
-.body { font-family: var(--font-sans); font-size: 13px; font-weight: 400; line-height: 1.55; }
-.meta { font-family: var(--font-sans); font-size: 12px; font-weight: 400; }
-.badge { font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
-.mono { font-family: var(--font-mono); font-size: 12.5px; font-weight: 400; }
-.mono-sm { font-family: var(--font-mono); font-size: 11.5px; font-weight: 400; }
+.page-title {
+  font-family: var(--font-sans);
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.heading-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 500;
+}
+.stat {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 500;
+}
+.section-title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+}
+.subsection-title {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+.serp-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.meta {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+}
+.badge {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.mono-sm {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 400;
+}

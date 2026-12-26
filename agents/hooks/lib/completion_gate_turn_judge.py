@@ -163,7 +163,10 @@ class TurnJudge:
         if verdict.get("source") != SOURCE_TYPESAFE:
             hops = verdict.get("detail")
             suffix = f" [{hops}]" if hops else ""
-            return f"typesafe-unavailable:{verdict.get('reason') or 'unknown'}{suffix}", verdict
+            return (
+                f"typesafe-unavailable:{verdict.get('reason') or 'unknown'}{suffix}",
+                verdict,
+            )
         return "", verdict
 
 

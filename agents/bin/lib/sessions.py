@@ -143,9 +143,7 @@ class Shell:
     def _request(self, method: str, params: dict, deadline: float) -> dict:
         self._next_id += 1
         wanted = self._next_id
-        self._send(
-            {"jsonrpc": "2.0", "id": wanted, "method": method, "params": params}
-        )
+        self._send({"jsonrpc": "2.0", "id": wanted, "method": method, "params": params})
         while True:
             line = self._read_line(deadline)
             try:

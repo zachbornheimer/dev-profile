@@ -9,7 +9,10 @@ REMOVE_TIMEOUT_SECS = 60.0
 
 
 def remove_worktree(
-    worktree_path: str, *, delete_branch: bool, timeout_secs: float = REMOVE_TIMEOUT_SECS
+    worktree_path: str,
+    *,
+    delete_branch: bool,
+    timeout_secs: float = REMOVE_TIMEOUT_SECS,
 ) -> bool:
     """True when wt removed the worktree. False when wt is missing or refused."""
     wt_bin = shutil.which("wt")

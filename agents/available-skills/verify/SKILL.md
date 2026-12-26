@@ -64,7 +64,7 @@ is clean and stays clean across two runs (rule 8).
 - **CLI:** run the actual command in a real shell (tmux if it needs a TTY); assert
   output, exit code, files written; run twice for idempotence.
 - **Batch/destructive/multi-file:** `analyze → changes.json → validate_plan.py →
-execute → verify` — validate the plan before it touches real state.
+  execute → verify` — validate the plan before it touches real state.
 - **Fresh-context adversarial review:** spawn a read-only subagent briefed with
   only the goal + changed files (no prior context) to find what self-review can't.
 

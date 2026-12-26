@@ -88,10 +88,12 @@ class ParseTaxonomyTests(unittest.TestCase):
         self.assertEqual(result.taxonomy_version, "1.ab12cd34ef56")
         self.assertEqual({node.id for node in result.areas()}, {"area:homelab"})
         self.assertEqual(
-            {node.id for node in result.children_of("area:homelab")}, {"product:homelab"}
+            {node.id for node in result.children_of("area:homelab")},
+            {"product:homelab"},
         )
         self.assertEqual(
-            result.node("leaf:repo:zachbornheimer/homelab").project_key, "zachbornheimer/homelab"
+            result.node("leaf:repo:zachbornheimer/homelab").project_key,
+            "zachbornheimer/homelab",
         )
 
     def test_unknown_schema_version_raises(self) -> None:
@@ -99,7 +101,12 @@ class ParseTaxonomyTests(unittest.TestCase):
             taxonomy.parse_taxonomy(payload(VALID_TREE, schema_version=2))
 
     def test_duplicate_id_raises(self) -> None:
-        nodes = [area(), product(), leaf(), leaf(node_id="leaf:repo:zachbornheimer/homelab")]
+        nodes = [
+            area(),
+            product(),
+            leaf(),
+            leaf(node_id="leaf:repo:zachbornheimer/homelab"),
+        ]
         with self.assertRaises(ValueError):
             taxonomy.parse_taxonomy(payload(nodes))
 

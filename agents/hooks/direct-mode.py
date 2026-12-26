@@ -34,9 +34,7 @@ from hook_common import HookSettings, file_mtime
 # CLAUDE_CODE_SESSION_ID is also set. The mtime guess is last.
 SESSION_ID_ENVS = ("GROK_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
 USAGE = "usage: {prog} on|off"
-NO_SESSION_STATE_MESSAGE = (
-    "direct-mode: no session state found yet — run any Bash/Edit command first, then retry."
-)
+NO_SESSION_STATE_MESSAGE = "direct-mode: no session state found yet — run any Bash/Edit command first, then retry."
 # Filename -> (prefix, suffix) for each per-session state family latest_session_id scans,
 # in the same precedence-by-recency order as direct-mode.sh's glob.
 SESSION_STATE_GLOBS = (

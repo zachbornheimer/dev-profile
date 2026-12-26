@@ -205,7 +205,9 @@ class FailOpenTests(unittest.TestCase):
         urlopen = mock.Mock(side_effect=http_error(500))
         for command in GATES:
             with self.subTest(command=command):
-                code, result, _stderr = run_gate(command, sample_for(command), urlopen=urlopen)
+                code, result, _stderr = run_gate(
+                    command, sample_for(command), urlopen=urlopen
+                )
                 self.assertEqual(code, 0)
                 self.assertEqual(result["source"], SOURCE_FALLBACK)
 
@@ -213,7 +215,9 @@ class FailOpenTests(unittest.TestCase):
         urlopen = mock.Mock(side_effect=urllib.error.URLError("timed out"))
         for command in GATES:
             with self.subTest(command=command):
-                code, result, _stderr = run_gate(command, sample_for(command), urlopen=urlopen)
+                code, result, _stderr = run_gate(
+                    command, sample_for(command), urlopen=urlopen
+                )
                 self.assertEqual(code, 0)
                 self.assertEqual(result["source"], SOURCE_FALLBACK)
                 self.assertEqual(result["reason"], "timeout")
@@ -253,7 +257,9 @@ class IsjacGateTests(unittest.TestCase):
         self.assertEqual(result["in_scope"], 0.2)
 
     def test_low_confidence_falls_open(self) -> None:
-        urlopen = mock.Mock(return_value=FakeHTTPResponse(isjac_payload(confidence=0.40)))
+        urlopen = mock.Mock(
+            return_value=FakeHTTPResponse(isjac_payload(confidence=0.40))
+        )
         code, result, _stderr = run_gate("classify-isjac", MAIL, urlopen=urlopen)
         self.assertEqual(code, 0)
         self.assertEqual(result["kind"], "unknown")
@@ -310,7 +316,9 @@ class OncallGateTests(unittest.TestCase):
         self.assertEqual(result["confidence_band"], "low")
 
     def test_low_confidence_falls_open(self) -> None:
-        urlopen = mock.Mock(return_value=FakeHTTPResponse(oncall_payload(confidence=0.4)))
+        urlopen = mock.Mock(
+            return_value=FakeHTTPResponse(oncall_payload(confidence=0.4))
+        )
         code, result, _stderr = run_gate("classify-oncall", ALERT, urlopen=urlopen)
         self.assertEqual(code, 0)
         self.assertEqual(result["disposition"], "unknown")

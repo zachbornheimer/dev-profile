@@ -179,7 +179,9 @@ def decide(
         cause_class=cause_class,
         sev=sev_for(disposition, sev),
         confidence=confidence,
-        confidence_band=band_for(answers.score(answers_by_id, QUESTION_CONFIDENCE_BAND)),
+        confidence_band=band_for(
+            answers.score(answers_by_id, QUESTION_CONFIDENCE_BAND)
+        ),
         source=SOURCE_TYPESAFE,
         reason=REASON_SELECTED,
         usage=usage if isinstance(usage, dict) else {},

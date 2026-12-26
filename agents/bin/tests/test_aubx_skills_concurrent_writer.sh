@@ -13,7 +13,12 @@ WRAPPER="$BIN/aubx-skills"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 REAL_HOME="$TMP/home"
 mkdir -p "$REAL_HOME/.agents/available-skills/demo" "$REAL_HOME/.claude/skills" "$TMP/bin"
@@ -37,13 +42,13 @@ STUB
 chmod +x "$TMP/bin/aubx"
 
 HOME="$REAL_HOME" AGENTS_HOME="$REAL_HOME/.agents" PATH="$TMP/bin:$PATH" \
-  "$WRAPPER" skills add example/repo --skill demo -g -y >"$TMP/out.log" 2>&1
+	"$WRAPPER" skills add example/repo --skill demo -g -y >"$TMP/out.log" 2>&1
 rc=$?
 
-assert "exit 0"                          "[ $rc -eq 0 ]"
-assert "installed skill landed"          "[ -f \"$REAL_HOME/.agents/available-skills/demo/SKILL.md\" ]"
+assert "exit 0" "[ $rc -eq 0 ]"
+assert "installed skill landed" "[ -f \"$REAL_HOME/.agents/available-skills/demo/SKILL.md\" ]"
 assert "another process's link survives" "[ -L \"$REAL_HOME/.claude/skills/other-tool\" ]"
-assert "surviving link still resolves"   "[ -e \"$REAL_HOME/.claude/skills/other-tool\" ]"
-assert "no violation reported"           "! grep -q 'WROTE OUTSIDE' '$TMP/out.log'"
+assert "surviving link still resolves" "[ -e \"$REAL_HOME/.claude/skills/other-tool\" ]"
+assert "no violation reported" "! grep -q 'WROTE OUTSIDE' '$TMP/out.log'"
 
 exit "$fail"

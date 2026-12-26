@@ -18,25 +18,36 @@ CONFINER_SRC="$(cd "$(dirname "$0")/.." && pwd)/aubx-skills"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
-[ -x "$SHIM" ] || { echo "FAIL - no shim at $SHIM"; exit 1; }
-[ -x "$CONFINER_SRC" ] || { echo "FAIL - no confiner at $CONFINER_SRC"; exit 1; }
+[ -x "$SHIM" ] || {
+	echo "FAIL - no shim at $SHIM"
+	exit 1
+}
+[ -x "$CONFINER_SRC" ] || {
+	echo "FAIL - no confiner at $CONFINER_SRC"
+	exit 1
+}
 
 # A sandbox machine: its own HOME, its own AGENTS_HOME, its own confiner.
 # The confiner is linked into the sandbox so the shim resolves *this* one
 # (CONFINER = $AGENTS_HOME/bin/aubx-skills), never the live one.
 sandbox() {
-  local home="$1"
-  mkdir -p "$home/.agents/available-skills" "$home/.agents/bin" "$home/.claude/skills" "$home/.cursor/skills"
-  ln -s "$CONFINER_SRC" "$home/.agents/bin/aubx-skills"
+	local home="$1"
+	mkdir -p "$home/.agents/available-skills" "$home/.agents/bin" "$home/.claude/skills" "$home/.cursor/skills"
+	ln -s "$CONFINER_SRC" "$home/.agents/bin/aubx-skills"
 }
 
 # Stand-in for the real CLI: writes exactly what `skills add -g` writes, into
 # the HOME/AGENTS_HOME it is given (aubx-skills points both at a scratch tree).
 make_installer() {
-  mkdir -p "$TMP/bin"
-  cat >"$TMP/bin/aubx" <<'STUB'
+	mkdir -p "$TMP/bin"
+	cat >"$TMP/bin/aubx" <<'STUB'
 #!/usr/bin/env bash
 [ "${1:-}" = "skills" ] || { echo "stub: expected 'skills', got: $*" >&2; exit 1; }
 name="${FAKE_SKILL:-demo-skill}"
@@ -50,7 +61,7 @@ for a in .claude .cursor; do
   ln -sfn "$agents_home/skills/$name" "$HOME/$a/skills/$name"
 done
 STUB
-  chmod +x "$TMP/bin/aubx"
+	chmod +x "$TMP/bin/aubx"
 }
 make_installer
 
@@ -58,7 +69,7 @@ make_installer
 home="$TMP/home"
 sandbox "$home"
 PATH="$TMP/bin:$PATH" HOME="$home" AGENTS_HOME="$home/.agents" "$SHIM" add demo/repo -g -y \
-  >"$TMP/u.log" 2>&1
+	>"$TMP/u.log" 2>&1
 rc=$?
 
 assert "shim exits 0" "[ $rc -eq 0 ]"
@@ -68,7 +79,7 @@ assert "record kept inside the roster" "grep -q demo-skill '$home/.agents/availa
 assert "no claude harness link" "[ ! -e '$home/.claude/skills/demo-skill' ]"
 assert "no cursor harness link" "[ ! -e '$home/.cursor/skills/demo-skill' ]"
 assert "nothing left in an auto-scan dir outside the roster" \
-  "[ ! -e '$home/.agents/skills/demo-skill' ]"
+	"[ ! -e '$home/.agents/skills/demo-skill' ]"
 
 # --- no confiner means refuse, not fall through to the unconfined CLI -------
 # --- no confiner anywhere means refuse, not fall through to the unconfined CLI
@@ -79,7 +90,7 @@ mkdir -p "$TMP/lonely" "$home2/.agents/available-skills"
 cp "$SHIM" "$TMP/lonely/skills"
 chmod +x "$TMP/lonely/skills"
 PATH="$TMP/bin:$PATH" HOME="$home2" AGENTS_HOME="$home2/.agents" "$TMP/lonely/skills" add demo/repo -g -y \
-  >"$TMP/r.log" 2>&1
+	>"$TMP/r.log" 2>&1
 rc2=$?
 assert "missing confiner exits 127" "[ $rc2 -eq 127 ]"
 assert "missing confiner installs nothing" "[ ! -e '$home2/.agents/available-skills/demo-skill' ]"
@@ -92,7 +103,10 @@ mkdir -p "$TMP/cli"
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP/cli/skills"
 chmod +x "$TMP/cli/skills"
 PATH="$TMP/cli:$TMP/bin:$PATH" HOME="$home3" AGENTS_HOME="$home3/.agents" \
-  "$SHIM" add demo/repo -p -y >"$TMP/p.log" 2>&1
+	"$SHIM" add demo/repo -p -y >"$TMP/p.log" 2>&1
 assert "project add skips the confiner" "! grep -q 'confined to' '$TMP/p.log'"
 
-if [ "$fail" -eq 0 ]; then echo "all skills-shim confinement checks passed"; else echo "FAILURES"; exit 1; fi
+if [ "$fail" -eq 0 ]; then echo "all skills-shim confinement checks passed"; else
+	echo "FAILURES"
+	exit 1
+fi

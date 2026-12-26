@@ -231,7 +231,7 @@ export const timeout = {
   navigation: 15_000,
   backendConsistency: 30_000,
   test: 45_000,
-} as const
+} as const;
 ```
 
 A local override requires a reason and a ticket via the escape-hatch syntax.
@@ -380,7 +380,7 @@ One syntax, everywhere:
 // playwright-standard-disable-next-line no-positional-locator
 // Reason: third-party date widget exposes no semantic identifiers.
 // Remove when: VENDOR-1842 is resolved.
-const month = calendarCells.nth(monthIndex)
+const month = calendarCells.nth(monthIndex);
 ```
 
 Every exception must be local, documented, greppable, linked to a defect or

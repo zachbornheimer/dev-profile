@@ -31,9 +31,7 @@ class InvalidIdentifierError(ValueError):
     """Raised when the value is not TEAM-123."""
 
     def __init__(self, identifier: str) -> None:
-        super().__init__(
-            f"not a Linear identifier (TEAM-123): {identifier!r}"
-        )
+        super().__init__(f"not a Linear identifier (TEAM-123): {identifier!r}")
         self.identifier = identifier
 
 

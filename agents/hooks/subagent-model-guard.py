@@ -35,11 +35,15 @@ from hook_common import Decision, HookEvent, run_hook
 HOOK_NAME = "subagent-model-guard"
 UNTYPED_SUBAGENT_TYPES = frozenset({"general-purpose", "claude", ""})
 INJECTED_MODEL = "sonnet"
-INJECT_REASON = f"subagent-model-guard: injecting model={INJECTED_MODEL} for untyped agent spawn"
+INJECT_REASON = (
+    f"subagent-model-guard: injecting model={INJECTED_MODEL} for untyped agent spawn"
+)
 INJECT_LOG_LABEL = "inject"
 ABSENT_SUBAGENT_TYPE = "<absent>"
 GROK_SPAWN_TOOL = "spawn_subagent"
-GROK_SKIP_REASON = "subagent-model-guard: Grok Build rejects explicit model; skipping injection"
+GROK_SKIP_REASON = (
+    "subagent-model-guard: Grok Build rejects explicit model; skipping injection"
+)
 
 
 def is_grok_build(event: HookEvent, env: Mapping[str, str] | None = None) -> bool:
@@ -63,7 +67,9 @@ def decide(event: HookEvent, env: Mapping[str, str] | None = None) -> Decision |
 
     model = event.tool_input("model")
     if model:
-        return Decision.no_objection(f"untyped spawn, explicit model already set: {model}")
+        return Decision.no_objection(
+            f"untyped spawn, explicit model already set: {model}"
+        )
 
     # Merged onto .tool_input only (never Grok's toolInput), as the .sh does.
     tool_input = event.payload.get("tool_input")

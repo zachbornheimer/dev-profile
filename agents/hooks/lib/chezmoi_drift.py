@@ -25,7 +25,11 @@ ProcessRunner = Callable[[list[str]], subprocess.CompletedProcess[str]]
 def _run_process(argv: list[str]) -> subprocess.CompletedProcess[str]:
     """The real process boundary — the only place this module shells out."""
     return subprocess.run(
-        argv, capture_output=True, text=True, timeout=DRIFT_REPORT_TIMEOUT_SECS, check=False
+        argv,
+        capture_output=True,
+        text=True,
+        timeout=DRIFT_REPORT_TIMEOUT_SECS,
+        check=False,
     )
 
 

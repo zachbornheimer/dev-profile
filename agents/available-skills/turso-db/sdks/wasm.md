@@ -13,20 +13,22 @@ npm install @tursodatabase/database-wasm
 ## Quick Start
 
 ```javascript
-import { connect } from '@tursodatabase/database-wasm';
+import { connect } from "@tursodatabase/database-wasm";
 
 // In-memory database
-const db = await connect(':memory:');
+const db = await connect(":memory:");
 
 // File-based database (uses OPFS)
-const db = await connect('my-database.db');
+const db = await connect("my-database.db");
 
-await db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)');
+await db.exec(
+  "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)",
+);
 
-const insert = db.prepare('INSERT INTO users (name, email) VALUES (?, ?)');
-await insert.run('Alice', 'alice@example.com');
+const insert = db.prepare("INSERT INTO users (name, email) VALUES (?, ?)");
+await insert.run("Alice", "alice@example.com");
 
-const users = await db.prepare('SELECT * FROM users').all();
+const users = await db.prepare("SELECT * FROM users").all();
 console.log(users);
 ```
 
@@ -37,8 +39,8 @@ The API mirrors the Node.js SDK (`@tursodatabase/database`):
 ### `connect(path)` → Database
 
 ```javascript
-const db = await connect(':memory:');       // In-memory
-const db = await connect('my-database.db'); // File via OPFS
+const db = await connect(":memory:"); // In-memory
+const db = await connect("my-database.db"); // File via OPFS
 ```
 
 ### Database Methods
@@ -48,7 +50,7 @@ const db = await connect('my-database.db'); // File via OPFS
 Execute SQL directly (no results).
 
 ```javascript
-await db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
+await db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
 ```
 
 #### `db.prepare(sql)` → Statement
@@ -56,7 +58,7 @@ await db.exec('CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)');
 Prepare a statement for execution.
 
 ```javascript
-const stmt = db.prepare('SELECT * FROM users WHERE id = ?');
+const stmt = db.prepare("SELECT * FROM users WHERE id = ?");
 ```
 
 #### `db.transaction(fn)`
@@ -65,8 +67,8 @@ Execute a function within a transaction.
 
 ```javascript
 await db.transaction(async () => {
-    await db.run('INSERT INTO users (name) VALUES (?)', ['Alice']);
-    await db.run('INSERT INTO users (name) VALUES (?)', ['Bob']);
+  await db.run("INSERT INTO users (name) VALUES (?)", ["Alice"]);
+  await db.run("INSERT INTO users (name) VALUES (?)", ["Bob"]);
 });
 ```
 
@@ -81,7 +83,9 @@ Close the database connection.
 Execute and return `{ changes, lastInsertRowid }`.
 
 ```javascript
-const info = await db.prepare('INSERT INTO users (name) VALUES (?)').run('Alice');
+const info = await db.prepare("INSERT INTO users (name) VALUES (?)").run(
+  "Alice",
+);
 console.log(info.changes); // 1
 ```
 
@@ -90,7 +94,7 @@ console.log(info.changes); // 1
 Return the first row.
 
 ```javascript
-const user = await db.prepare('SELECT * FROM users WHERE id = ?').get(1);
+const user = await db.prepare("SELECT * FROM users WHERE id = ?").get(1);
 ```
 
 #### `stmt.all([...params])` → array of rows
@@ -98,7 +102,7 @@ const user = await db.prepare('SELECT * FROM users WHERE id = ?').get(1);
 Return all rows.
 
 ```javascript
-const users = await db.prepare('SELECT * FROM users').all();
+const users = await db.prepare("SELECT * FROM users").all();
 ```
 
 ## Browser Sync (Remote Replication)
@@ -110,18 +114,18 @@ npm install @tursodatabase/sync-wasm
 ```
 
 ```javascript
-import { connect } from '@tursodatabase/sync-wasm';
+import { connect } from "@tursodatabase/sync-wasm";
 
-const db = await connect('mydb.db', {
-    url: 'libsql://your-db.turso.io',
-    authToken: 'your-auth-token',
+const db = await connect("mydb.db", {
+  url: "libsql://your-db.turso.io",
+  authToken: "your-auth-token",
 });
 
 // Pull remote changes to local
 await db.pull();
 
 // Make local changes
-await db.run('INSERT INTO users (name) VALUES (?)', ['Alice']);
+await db.run("INSERT INTO users (name) VALUES (?)", ["Alice"]);
 
 // Push local changes to remote
 await db.push();
@@ -195,10 +199,10 @@ Use the `/vite` subpath import for Vite projects — it handles WASM module and 
 
 ```javascript
 // For local-only database
-import { connect } from '@tursodatabase/database-wasm/vite';
+import { connect } from "@tursodatabase/database-wasm/vite";
 
 // For sync-enabled database
-import { connect } from '@tursodatabase/sync-wasm/vite';
+import { connect } from "@tursodatabase/sync-wasm/vite";
 ```
 
 In production builds, the `/vite` import resolves to the default entry point. In development, it uses a special workaround that inlines the WASM binary to avoid module loading issues.

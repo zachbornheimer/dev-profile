@@ -6,24 +6,24 @@ Global flags on every command: `-C <path>`, `--config <path>`, `--config-set <to
 
 ## git -> wt
 
-| Raw git | wt | Flags (verified) |
-|---|---|---|
-| `git add` / `git stage` + `git commit` | `wt step commit` | `-b/--branch <B>`, `--stage all\|tracked\|none` (default all), `--dry-run`, `--no-hooks`, `--format text\|json` |
-| `git commit -a` | `wt step commit --stage tracked` | same |
-| commit already-staged index | `wt step commit --stage none` | same |
-| `git checkout -b X`, `git switch -c X`, `git branch X`, `git worktree add` | `wt switch --create X` | `-c/--create`, `-b/--base <B>` (supports `^ @ - pr:N mr:N`), `-x/--execute <PROG> [-- args]`, `--clobber`, `--no-cd` |
-| `git checkout X`, `git switch X` | `wt switch X` | shortcuts `^` default branch, `-` previous, `@` current, `pr:N`, `mr:N`; no branch opens a picker |
-| `gh pr checkout N` | `wt switch pr:N` | |
-| `git merge X` | `wt merge [TARGET]` | `--no-squash`, `--no-commit`, `--no-rebase`, `--no-remove`, `--no-ff`, `--stage all\|tracked\|none`, `--no-hooks`, `--format` |
-| squash branch commits | `wt step squash [TARGET]` | `--stage`, `--dry-run`, `--no-hooks` |
-| `git rebase TARGET` | `wt step rebase [TARGET]` | `--format` |
-| fast-forward target to branch (local) | `wt step push [TARGET]` | `--no-ff`, `--format` (local only, not a remote push) |
-| `git rebase --onto` / stacked branches | `wt sync` | `-s/--stack`, `-a/--all`, `-f/--fetch`, `-p/--push`, `--push-only`, `-P/--prune`, `-F/--force`, `-n/--dry-run`, `-v` |
-| `git worktree remove`, `git branch -d/-D` | `wt remove [BRANCHES...]` | `--no-delete-branch`, `-D/--force-delete`, `-f/--force`, `--foreground`, `--reap`, `--no-hooks`, `--format` |
-| `git worktree prune` | `wt step prune` | `--dry-run`, `--min-age <AGE>` (default 1d), `--foreground`, `--format` |
-| `git worktree move` | `wt step relocate` | experimental |
-| `git diff <default>...HEAD` plus untracked | `wt step diff [TARGET] [-- git-diff-args]` | |
-| `git worktree list` | `wt list` | `--format table\|json`, `--branches`, `--remotes`, `--full`, `--progressive` |
+| Raw git                                                                    | wt                                         | Flags (verified)                                                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `git add` / `git stage` + `git commit`                                     | `wt step commit`                           | `-b/--branch <B>`, `--stage all\|tracked\|none` (default all), `--dry-run`, `--no-hooks`, `--format text\|json`               |
+| `git commit -a`                                                            | `wt step commit --stage tracked`           | same                                                                                                                          |
+| commit already-staged index                                                | `wt step commit --stage none`              | same                                                                                                                          |
+| `git checkout -b X`, `git switch -c X`, `git branch X`, `git worktree add` | `wt switch --create X`                     | `-c/--create`, `-b/--base <B>` (supports `^ @ - pr:N mr:N`), `-x/--execute <PROG> [-- args]`, `--clobber`, `--no-cd`          |
+| `git checkout X`, `git switch X`                                           | `wt switch X`                              | shortcuts `^` default branch, `-` previous, `@` current, `pr:N`, `mr:N`; no branch opens a picker                             |
+| `gh pr checkout N`                                                         | `wt switch pr:N`                           |                                                                                                                               |
+| `git merge X`                                                              | `wt merge [TARGET]`                        | `--no-squash`, `--no-commit`, `--no-rebase`, `--no-remove`, `--no-ff`, `--stage all\|tracked\|none`, `--no-hooks`, `--format` |
+| squash branch commits                                                      | `wt step squash [TARGET]`                  | `--stage`, `--dry-run`, `--no-hooks`                                                                                          |
+| `git rebase TARGET`                                                        | `wt step rebase [TARGET]`                  | `--format`                                                                                                                    |
+| fast-forward target to branch (local)                                      | `wt step push [TARGET]`                    | `--no-ff`, `--format` (local only, not a remote push)                                                                         |
+| `git rebase --onto` / stacked branches                                     | `wt sync`                                  | `-s/--stack`, `-a/--all`, `-f/--fetch`, `-p/--push`, `--push-only`, `-P/--prune`, `-F/--force`, `-n/--dry-run`, `-v`          |
+| `git worktree remove`, `git branch -d/-D`                                  | `wt remove [BRANCHES...]`                  | `--no-delete-branch`, `-D/--force-delete`, `-f/--force`, `--foreground`, `--reap`, `--no-hooks`, `--format`                   |
+| `git worktree prune`                                                       | `wt step prune`                            | `--dry-run`, `--min-age <AGE>` (default 1d), `--foreground`, `--format`                                                       |
+| `git worktree move`                                                        | `wt step relocate`                         | experimental                                                                                                                  |
+| `git diff <default>...HEAD` plus untracked                                 | `wt step diff [TARGET] [-- git-diff-args]` |                                                                                                                               |
+| `git worktree list`                                                        | `wt list`                                  | `--format table\|json`, `--branches`, `--remotes`, `--full`, `--progressive`                                                  |
 
 ## Other wt commands
 

@@ -125,7 +125,9 @@ def main() -> None:
     def report_progress(count: int) -> None:
         print(f"  scanned {count} issues so far...", file=sys.stderr)
 
-    issues = fetch_all_issues(team_id, on_page=report_progress, issue_fields=ISSUE_FIELDS)
+    issues = fetch_all_issues(
+        team_id, on_page=report_progress, issue_fields=ISSUE_FIELDS
+    )
 
     candidates = []
     for issue in issues:

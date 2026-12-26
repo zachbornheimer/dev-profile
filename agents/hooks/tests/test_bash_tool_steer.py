@@ -17,7 +17,11 @@ SEARCH_TOOLS = 'search_tools("command execution")'
 
 
 def _bash(command: str = "ls") -> dict:
-    return {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
+    return {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+    }
 
 
 OTHER_TOOLS = (
@@ -34,13 +38,23 @@ PAYLOAD_CASES: dict[str, tuple[dict | str, bool]] = {
     "bash-ls-denied": (_bash("ls"), True),
     "bash-empty-command-denied": (_bash(""), True),
     "bash-camel-payload-denied": (
-        {"hookEventName": "tool.before", "toolName": "Bash", "toolInput": {"command": "pwd"}},
+        {
+            "hookEventName": "tool.before",
+            "toolName": "Bash",
+            "toolInput": {"command": "pwd"},
+        },
         True,
     ),
     "empty-stdin-silent": ("", False),
 }
 PAYLOAD_CASES.update(
-    {f"{tool}-silent": ({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}}, False) for tool in OTHER_TOOLS}
+    {
+        f"{tool}-silent": (
+            {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {}},
+            False,
+        )
+        for tool in OTHER_TOOLS
+    }
 )
 
 

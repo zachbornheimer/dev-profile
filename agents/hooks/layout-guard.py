@@ -84,7 +84,9 @@ def check_bash_command(command: str) -> Decision | None:
     clone_dest = init_dest = worktree_dest = ""
 
     if _GIT_CLONE_RE.search(command):
-        clone_dest = normalize_path(git_subcommand_destination(tokens, "clone", 2) or "")
+        clone_dest = normalize_path(
+            git_subcommand_destination(tokens, "clone", 2) or ""
+        )
         if destination_is_non_developer_home_direct(clone_dest):
             return Decision.deny(CLONE_HOME_REASON.format(path=clone_dest))
 
@@ -96,7 +98,9 @@ def check_bash_command(command: str) -> Decision | None:
     if _GIT_WORKTREE_ADD_RE.search(command):
         worktree_dest = normalize_path(worktree_add_destination(tokens) or "")
         if "/.worktrees/" not in worktree_dest:
-            return Decision.deny(WORKTREE_OFF_CONVENTION_REASON.format(path=worktree_dest))
+            return Decision.deny(
+                WORKTREE_OFF_CONVENTION_REASON.format(path=worktree_dest)
+            )
 
     targets = non_empty(
         [clone_dest, init_dest, worktree_dest]

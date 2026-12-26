@@ -35,7 +35,9 @@ def history_two_fails(history: Path, signature: str) -> bool:
         if len(fields := line.split("\t")) >= 3 and fields[1] == signature
     ]
     last_two = outcomes[-STRIKES_TO_DENY:]
-    return len(last_two) == STRIKES_TO_DENY and all(outcome == FAIL_OUTCOME for outcome in last_two)
+    return len(last_two) == STRIKES_TO_DENY and all(
+        outcome == FAIL_OUTCOME for outcome in last_two
+    )
 
 
 def session_has_edits(state_dir: Path, session_id: str) -> bool:
@@ -54,7 +56,11 @@ def record_fail(history: Path, signature: str, now_epoch: int) -> None:
     with contextlib.suppress(OSError):
         history.parent.mkdir(parents=True, exist_ok=True)
         cutoff = now_epoch - HISTORY_MAX_AGE_SECS
-        kept = [line for line in _read_history_best_effort(history) if _timestamp(line) >= cutoff]
+        kept = [
+            line
+            for line in _read_history_best_effort(history)
+            if _timestamp(line) >= cutoff
+        ]
         kept.append(f"{now_epoch}\t{signature}\t{FAIL_OUTCOME}")
         tmp = history.with_suffix(history.suffix + f".tmp.{os.getpid()}")
         tmp.write_text("\n".join(kept) + "\n")

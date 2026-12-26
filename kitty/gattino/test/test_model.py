@@ -23,5 +23,5 @@ class TestModel(unittest.TestCase):
         self.assertGreater(len(result), len(action))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

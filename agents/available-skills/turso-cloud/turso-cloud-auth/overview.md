@@ -33,13 +33,13 @@ const conn = connect({
 
 Tokens are scoped at multiple levels, from broad to narrow, and the levels can be combined:
 
-| Level | Scope | How to create |
-| --- | --- | --- |
-| **Group** | Access all databases in a group | `turso group tokens create <group>` |
-| **Database** | Access a single database | `turso db tokens create <database>` |
-| **Read-only** | Queries only, no writes | Add `--read-only` flag |
-| **Table + Action** | Specific tables and operations | Add `-p <table>:<actions>` flag |
-| **Time-limited** | Auto-expires after a duration | Add `--expiration 7d` flag |
+| Level              | Scope                           | How to create                       |
+| ------------------ | ------------------------------- | ----------------------------------- |
+| **Group**          | Access all databases in a group | `turso group tokens create <group>` |
+| **Database**       | Access a single database        | `turso db tokens create <database>` |
+| **Read-only**      | Queries only, no writes         | Add `--read-only` flag              |
+| **Table + Action** | Specific tables and operations  | Add `-p <table>:<actions>` flag     |
+| **Time-limited**   | Auto-expires after a duration   | Add `--expiration 7d` flag          |
 
 ```bash
 # Read-only token scoped to a single database, expiring in 7 days
@@ -61,11 +61,11 @@ turso db tokens create <database-name>
 turso group tokens create <group-name>
 ```
 
-| Flag | Description |
-| --- | --- |
-| `-r`, `--read-only` | Create a read-only token (queries only, no writes) |
-| `-p`, `--permissions` | Set fine-grained permissions per table and action |
-| `-e`, `--expiration` | Set token expiration (`never`, `7d`, `30d`, etc.) |
+| Flag                  | Description                                        |
+| --------------------- | -------------------------------------------------- |
+| `-r`, `--read-only`   | Create a read-only token (queries only, no writes) |
+| `-p`, `--permissions` | Set fine-grained permissions per table and action  |
+| `-e`, `--expiration`  | Set token expiration (`never`, `7d`, `30d`, etc.)  |
 
 Tokens can also be created via the Platform API (`https://docs.turso.tech/api-reference/databases/create-token.md`).
 
@@ -89,25 +89,25 @@ turso db tokens create mydb \
 
 Available actions:
 
-| Action | Description |
-| --- | --- |
-| `data_read` | Read data from tables |
-| `data_add` | Insert new rows |
-| `data_update` | Update existing rows |
-| `data_delete` | Delete rows |
-| `schema_add` | Create new tables |
-| `schema_update` | Modify table schemas |
-| `schema_delete` | Drop tables |
+| Action          | Description           |
+| --------------- | --------------------- |
+| `data_read`     | Read data from tables |
+| `data_add`      | Insert new rows       |
+| `data_update`   | Update existing rows  |
+| `data_delete`   | Delete rows           |
+| `schema_add`    | Create new tables     |
+| `schema_update` | Modify table schemas  |
+| `schema_delete` | Drop tables           |
 
 > **Note:** `data_read` is allowed on SQLite system tables (e.g., `sqlite_master`, `sqlite_schema`) by default, so users can query database metadata.
 
 Role-based access example — grant different permissions per user role (with JWKS, permissions are embedded in the JWT based on user metadata from the auth provider):
 
-| Role | Permissions |
-| --- | --- |
-| Admin | `all:data_read,data_add,data_update,data_delete,schema_add,schema_update,schema_delete` |
-| Moderator | `all:data_read,data_update` |
-| User | `all:data_read` |
+| Role      | Permissions                                                                             |
+| --------- | --------------------------------------------------------------------------------------- |
+| Admin     | `all:data_read,data_add,data_update,data_delete,schema_add,schema_update,schema_delete` |
+| Moderator | `all:data_read,data_update`                                                             |
+| User      | `all:data_read`                                                                         |
 
 ## External auth providers (JWKS)
 
@@ -175,10 +175,10 @@ Group tokens and database tokens are invalidated **independently**: invalidating
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
-| Authentication | `https://docs.turso.tech/sdk/authentication.md` |
-| Authorization overview | `https://docs.turso.tech/sdk/authorization.md` |
-| Platform tokens | `https://docs.turso.tech/sdk/authorization/tokens.md` |
-| Fine-grained permissions | `https://docs.turso.tech/sdk/authorization/fine-grained-permissions.md` |
-| External auth providers (JWKS) | `https://docs.turso.tech/sdk/authorization/jwks.md` |
+| Topic                          | URL                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| Authentication                 | `https://docs.turso.tech/sdk/authentication.md`                         |
+| Authorization overview         | `https://docs.turso.tech/sdk/authorization.md`                          |
+| Platform tokens                | `https://docs.turso.tech/sdk/authorization/tokens.md`                   |
+| Fine-grained permissions       | `https://docs.turso.tech/sdk/authorization/fine-grained-permissions.md` |
+| External auth providers (JWKS) | `https://docs.turso.tech/sdk/authorization/jwks.md`                     |

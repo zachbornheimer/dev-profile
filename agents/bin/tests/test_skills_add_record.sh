@@ -40,14 +40,19 @@ chmod +x "$TMP/bin/npx"
 PATH="$TMP/bin:$PATH" "$WRAPPER" demo/repo --skill demo-skill -g -y >/dev/null
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
-assert "skill landed in the roster"       "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
+assert "skill landed in the roster" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
 assert "no install record outside roster" "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
-assert "record kept inside the roster"    "grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
-assert "harness link removed"             "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
+assert "record kept inside the roster" "grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
+assert "harness link removed" "[ ! -e \"$HOME/.claude/skills/demo-skill\" ] && [ ! -L \"$HOME/.claude/skills/demo-skill\" ]"
 
 # A second install must merge into the roster's record, not replace it.
 PATH="$TMP/bin:$PATH" "$WRAPPER" demo/repo --skill second-skill -g -y >/dev/null
 assert "second install merged into record" \
-  "grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\" && grep -q second-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
+	"grep -q demo-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\" && grep -q second-skill \"$AGENTS_HOME/available-skills/.skill-lock.json\""
 exit "$fail"

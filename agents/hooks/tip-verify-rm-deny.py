@@ -12,6 +12,7 @@ Nuclear override: AGENTMUX_INSTALL_CLEAR_TIP_VERIFY_I_OWN_THIS=1 (or
 AGENTMUX_TIP_VERIFY_ALLOW_RM=1). After editing ~/.agents, run
 `chezmoi re-add ~/.agents`.
 """
+
 from __future__ import annotations
 
 import importlib.util

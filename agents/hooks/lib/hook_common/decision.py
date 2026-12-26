@@ -78,7 +78,11 @@ class Decision:
         log_detail: str | None = None,
     ) -> Decision:
         return cls(
-            DecisionKind.CONTEXT, text, log_label, event_name=event_name, log_detail=log_detail
+            DecisionKind.CONTEXT,
+            text,
+            log_label,
+            event_name=event_name,
+            log_detail=log_detail,
         )
 
     @property

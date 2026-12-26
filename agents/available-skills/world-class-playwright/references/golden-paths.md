@@ -14,10 +14,10 @@ Each entry states the trap first, because the trap is why the pattern exists.
 
 ```ts
 const [download] = await Promise.all([
-  page.waitForEvent('download'),
-  page.getByRole('button', { name: 'Export CSV' }).click(),
-])
-expect(download.suggestedFilename()).toBe('orders.csv')
+  page.waitForEvent("download"),
+  page.getByRole("button", { name: "Export CSV" }).click(),
+]);
+expect(download.suggestedFilename()).toBe("orders.csv");
 ```
 
 Same shape for `waitForEvent('popup')` and `context.waitForEvent('page')`.
@@ -32,10 +32,14 @@ Own predicates in `api/`, never inline in a spec:
 ```ts
 export const ordersApi = {
   confirmed: (r: Response) =>
-    r.url().endsWith('/orders/confirm') && r.request().method() === 'POST' && r.ok(),
-}
+    r.url().endsWith("/orders/confirm") && r.request().method() === "POST"
+    && r.ok(),
+};
 
-const [response] = await Promise.all([page.waitForResponse(ordersApi.confirmed), checkout.submit()])
+const [response] = await Promise.all([
+  page.waitForResponse(ordersApi.confirmed),
+  checkout.submit(),
+]);
 ```
 
 ## Eventual consistency
@@ -46,7 +50,7 @@ One domain-owned primitive per concept, with the backend budget from
 `timeouts.example.ts`:
 
 ```ts
-await ordersApi.waitForStatus(orderId, 'confirmed')
+await ordersApi.waitForStatus(orderId, "confirmed");
 ```
 
 Implement it once with `expect.poll` against the API, not the UI.
@@ -66,8 +70,8 @@ coverage, just not 400 times.
 Locate by content, scoped to the region:
 
 ```ts
-const row = ordersTable.getByRole('row').filter({ hasText: orderId })
-await expect(row.getByRole('cell', { name: 'Confirmed' })).toBeVisible()
+const row = ordersTable.getByRole("row").filter({ hasText: orderId });
+await expect(row.getByRole("cell", { name: "Confirmed" })).toBeVisible();
 ```
 
 When the _structure_ is the contract, `toMatchAriaSnapshot` beats cell-by-cell
@@ -86,9 +90,10 @@ gap worth raising: users have the same problem.
 **Trap:** waiting 30 real seconds for a session to expire.
 
 ```ts
-await page.clock.install()
-await page.clock.fastForward('30:00')
-await expect(page.getByRole('alert', { name: /session expired/i })).toBeVisible()
+await page.clock.install();
+await page.clock.fastForward("30:00");
+await expect(page.getByRole("alert", { name: /session expired/i }))
+  .toBeVisible();
 ```
 
 Also the correct tool for debounce, polling intervals, and scheduled UI.
@@ -96,7 +101,7 @@ Also the correct tool for debounce, polling intervals, and scheduled UI.
 ## File upload
 
 ```ts
-await page.getByLabel('Attach invoice').setInputFiles(builders.invoicePdf())
+await page.getByLabel("Attach invoice").setInputFiles(builders.invoicePdf());
 ```
 
 Never automate the OS file dialog. Generate fixtures from builders so the file's
@@ -123,10 +128,10 @@ Flags come from a fixture, never from ambient environment state, so a test
 declares the configuration it needs and cannot be affected by another test's.
 
 ```ts
-test('new checkout', async ({ flags, page }) => {
-  await flags.enable('checkout-v2')
+test("new checkout", async ({ flags, page }) => {
+  await flags.enable("checkout-v2");
   // ...
-})
+});
 ```
 
 ## Asserting an absence
@@ -137,8 +142,9 @@ finished loading.
 Anchor to a positive signal first, then assert the negative:
 
 ```ts
-await expect(page.getByRole('heading', { name: 'Order complete' })).toBeVisible()
-await expect(page.getByRole('alert')).toHaveCount(0)
+await expect(page.getByRole("heading", { name: "Order complete" }))
+  .toBeVisible();
+await expect(page.getByRole("alert")).toHaveCount(0);
 ```
 
 ## Transient UI states
@@ -152,12 +158,14 @@ application/test seam or one specific mocked/stalled dependency. Use
 `page.clock` only when JavaScript time is the behavior being controlled.
 
 ```ts
-await loadingGate.hold()
-await application.open()
-await expect(application.preparingStatus).toBeVisible()
-await expect(application.preparingStatus).toHaveAccessibleName('Preparing application')
+await loadingGate.hold();
+await application.open();
+await expect(application.preparingStatus).toBeVisible();
+await expect(application.preparingStatus).toHaveAccessibleName(
+  "Preparing application",
+);
 // Assert the actual layout/visual/interaction invariant here.
-await loadingGate.release()
+await loadingGate.release();
 ```
 
 The gate belongs in a fixture/workflow/API boundary, not copied into every spec.

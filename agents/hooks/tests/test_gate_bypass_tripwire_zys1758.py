@@ -10,11 +10,11 @@ them and the guard never ran).
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
-import tomllib
 from hook_harness import HookRunner
 
 PY_HOOK = "gate-bypass-tripwire.py"

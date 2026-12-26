@@ -13,11 +13,11 @@ description: >
 
 Choose the lowest-friction tier that matches the task. Never reach for raw Playwright to scrape a page, and never hand-roll brittle selector scripts when `e2e` or `Bun.WebView` fits.
 
-| Need | Tier | Tooling |
-| --- | --- | --- |
-| Read, search, or map public web pages | **1. Scraping / Reading** | **Firecrawl MCP** (`firecrawl/firecrawl_scrape`, `firecrawl/firecrawl_search`, `firecrawl/firecrawl_map`) or `read(url)` / `fetch` — **never Playwright** |
-| E2E test suites, UI verification, bug bashes, live app inspection | **2. E2E Testing & Exploration (`e2e.tester.army`)** | `bunx e2e init --yes`, `bunx e2e run`, `bunx e2e explore '<charter>'`, `e2e mcp` |
-| Fast local one-off headless browser check in a script | **3. Native Script Automation (Bun 1.4+)** | Built-in `Bun.WebView` (zero external Playwright dependencies) |
+| Need                                                              | Tier                                                 | Tooling                                                                                                                                                   |
+| ----------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read, search, or map public web pages                             | **1. Scraping / Reading**                            | **Firecrawl MCP** (`firecrawl/firecrawl_scrape`, `firecrawl/firecrawl_search`, `firecrawl/firecrawl_map`) or `read(url)` / `fetch` — **never Playwright** |
+| E2E test suites, UI verification, bug bashes, live app inspection | **2. E2E Testing & Exploration (`e2e.tester.army`)** | `bunx e2e init --yes`, `bunx e2e run`, `bunx e2e explore '<charter>'`, `e2e mcp`                                                                          |
+| Fast local one-off headless browser check in a script             | **3. Native Script Automation (Bun 1.4+)**           | Built-in `Bun.WebView` (zero external Playwright dependencies)                                                                                            |
 
 ---
 
@@ -62,13 +62,13 @@ e2e mcp
 Pair each `agent.act('<atomic goal>')` with a deterministic `expect(screen.getByRole(...))` (or `getByLabel` / `getByTestId`) check:
 
 ```ts
-import { test, expect } from 'e2e';
+import { expect, test } from "e2e";
 
-test('a member upgrades to Pro', async ({ app, agent, screen }) => {
-  await app.open('/settings/billing');
+test("a member upgrades to Pro", async ({ app, agent, screen }) => {
+  await app.open("/settings/billing");
 
-  await agent.act('upgrade the workspace to the Pro plan');
-  await expect(screen.getByRole('status')).toContainText('Pro');
+  await agent.act("upgrade the workspace to the Pro plan");
+  await expect(screen.getByRole("status")).toContainText("Pro");
 });
 ```
 
@@ -97,8 +97,8 @@ When you only need a fast, self-contained local headless browser check inside a 
 ```ts
 // Lightweight native headless check in Bun 1.4+ without external Playwright deps
 const view = new Bun.WebView({ headless: true, width: 1280, height: 720 });
-await view.navigate('http://127.0.0.1:3000/health');
-const title = await view.evaluate('document.title');
+await view.navigate("http://127.0.0.1:3000/health");
+const title = await view.evaluate("document.title");
 ```
 
 Use `Bun.WebView` for quick local smoke probes or single-script DOM assertions; graduate to Tier 2 (`e2e`) as soon as you need durable regression tests, cached agent steps, trace artifacts, or CI reporting.

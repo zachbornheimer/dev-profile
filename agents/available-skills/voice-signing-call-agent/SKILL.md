@@ -22,23 +22,23 @@ interpretation only). Do not free-agent the telephony loop.
 
 ## Defaults (org truth)
 
-| Item | Value |
-|------|--------|
-| Call-in number | `+1 (272) 770-3377` → E.164 `+12727703377` (`DEFAULT_VOICE_SIGN_PHONE_NUMBER` in eapp `isa-sdk.js`) |
-| Voice webhook | `https://rapidsign.isaapi.com/v1/voice/incoming` |
-| Telephony | **Twilio** (not Connect/Chime) — see `infra/environments/prod/rapidsign/README.md` |
-| xAI / Grok key secret | `rapidsign/xai-api-key` |
-| Twilio secrets | Preview (this account): `rapidsign/twilio-account-sid-preview`, `rapidsign/twilio-auth-token-preview`. Prod names (other account): `rapidsign/twilio-account-sid`, `rapidsign/twilio-auth-token` |
-| AWS profile | `sah` (`credential_process = aws-vault export --format=json sah`) |
-| Proven e2e sim | `eapp-system/tests/e2e/rapidsign-demo-voice-live-proof.spec.ts` |
+| Item                  | Value                                                                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Call-in number        | `+1 (272) 770-3377` → E.164 `+12727703377` (`DEFAULT_VOICE_SIGN_PHONE_NUMBER` in eapp `isa-sdk.js`)                                                                                              |
+| Voice webhook         | `https://rapidsign.isaapi.com/v1/voice/incoming`                                                                                                                                                 |
+| Telephony             | **Twilio** (not Connect/Chime) — see `infra/environments/prod/rapidsign/README.md`                                                                                                               |
+| xAI / Grok key secret | `rapidsign/xai-api-key`                                                                                                                                                                          |
+| Twilio secrets        | Preview (this account): `rapidsign/twilio-account-sid-preview`, `rapidsign/twilio-auth-token-preview`. Prod names (other account): `rapidsign/twilio-account-sid`, `rapidsign/twilio-auth-token` |
+| AWS profile           | `sah` (`credential_process = aws-vault export --format=json sah`)                                                                                                                                |
+| Proven e2e sim        | `eapp-system/tests/e2e/rapidsign-demo-voice-live-proof.spec.ts`                                                                                                                                  |
 
 ## Modes
 
-| Mode | What it does | Prefer when |
-|------|----------------|-------------|
-| **A — Webhook ceremony** | POSTs signed Twilio webhooks (code DTMF → speak name → press 1 ×3). No PSTN. | Agents, CI, local proof. **Default.** |
-| **B — Twilio outbound** | Real `Calls.create` to `+12727703377` with scripted TwiML (`Pause` / `Play digits` / `Say`). | Need a real CallSid / carrier path. |
-| **C — Grok voice realtime** | `wss://api.x.ai/v1/realtime` (+ optional SIP). | Adaptive listen/speak; needs public webhook or Media Streams bridge. |
+| Mode                        | What it does                                                                                 | Prefer when                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **A — Webhook ceremony**    | POSTs signed Twilio webhooks (code DTMF → speak name → press 1 ×3). No PSTN.                 | Agents, CI, local proof. **Default.**                                |
+| **B — Twilio outbound**     | Real `Calls.create` to `+12727703377` with scripted TwiML (`Pause` / `Play digits` / `Say`). | Need a real CallSid / carrier path.                                  |
+| **C — Grok voice realtime** | `wss://api.x.ai/v1/realtime` (+ optional SIP).                                               | Adaptive listen/speak; needs public webhook or Media Streams bridge. |
 
 Search before inventing: Twilio is already the voice path. Do not add Connect/Chime unless Twilio is unavailable.
 
@@ -216,14 +216,14 @@ EAPP_RUN_RAPIDSIGN_VOICE_LIVE_PROOF=1 PLAYWRIGHT_SKIP_WEBSERVER=1 \
 
 ## 4. Gates / failure modes
 
-| Symptom | Action |
-|---------|--------|
-| `403` on webhook | Wrong/missing `TWILIO_AUTH_TOKEN`; signature mismatch |
-| “expired” / “not recognize” | Re-mint code (30 min TTL); retry once |
-| `502` on mint via proxy | Upstream rapidsign voice-code — infra, not eapp client |
-| No signature on page | Keep form open; poll ~5s; ensure ceremony reached completion TwiML |
-| No MP3 | Expected until hangup + `/v1/voice/recording` callback |
-| Secrets `PLACEHOLDER` | Rotate `rapidsign/xai-api-key` out-of-band; flip `xai_secret_rotated` in Terraform when wiring Lambda |
+| Symptom                     | Action                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `403` on webhook            | Wrong/missing `TWILIO_AUTH_TOKEN`; signature mismatch                                                 |
+| “expired” / “not recognize” | Re-mint code (30 min TTL); retry once                                                                 |
+| `502` on mint via proxy     | Upstream rapidsign voice-code — infra, not eapp client                                                |
+| No signature on page        | Keep form open; poll ~5s; ensure ceremony reached completion TwiML                                    |
+| No MP3                      | Expected until hangup + `/v1/voice/recording` callback                                                |
+| Secrets `PLACEHOLDER`       | Rotate `rapidsign/xai-api-key` out-of-band; flip `xai_secret_rotated` in Terraform when wiring Lambda |
 
 Human gate: only approve Mode B/C against **prod** IVR when intentional (real carrier cost + live signing).
 
@@ -244,10 +244,10 @@ re-mint; do not reuse an expired code.
 
 ## Paths
 
-| Path | Role |
-|------|------|
-| `~/.cursor/skills/voice-signing-call-agent/SKILL.md` | This skill |
-| `…/scripts/fetch-secrets.sh` | AWS → env |
-| `…/scripts/run-webhook-ceremony.mjs` | Mode A |
-| `…/scripts/run-outbound-twilio.mjs` | Mode B (`call` / `recording` / `twiml`) |
-| `…/references/ceremony-script.md` | IVR script for Grok / humans |
+| Path                                                 | Role                                    |
+| ---------------------------------------------------- | --------------------------------------- |
+| `~/.cursor/skills/voice-signing-call-agent/SKILL.md` | This skill                              |
+| `…/scripts/fetch-secrets.sh`                         | AWS → env                               |
+| `…/scripts/run-webhook-ceremony.mjs`                 | Mode A                                  |
+| `…/scripts/run-outbound-twilio.mjs`                  | Mode B (`call` / `recording` / `twiml`) |
+| `…/references/ceremony-script.md`                    | IVR script for Grok / humans            |

@@ -1,9 +1,9 @@
 # Python
 
-| Use case | Package | Install |
-|----------|---------|---------|
-| Local-first + sync | `pyturso` | `pip install pyturso` |
-| Remote-only (libsql protocol) | `libsql` | `pip install libsql` |
+| Use case                      | Package   | Install               |
+| ----------------------------- | --------- | --------------------- |
+| Local-first + sync            | `pyturso` | `pip install pyturso` |
+| Remote-only (libsql protocol) | `libsql`  | `pip install libsql`  |
 
 For most applications, a local database with sync gives faster reads, offline support, and lower latency. Remote-only access is useful when you cannot store a local database file (e.g., stateless serverless environments).
 
@@ -57,7 +57,7 @@ print(rows)
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
+| Topic                 | URL                                                |
+| --------------------- | -------------------------------------------------- |
 | Python SDK quickstart | `https://docs.turso.tech/sdk/python/quickstart.md` |
-| Sync usage | `https://docs.turso.tech/sync/usage.md` |
+| Sync usage            | `https://docs.turso.tech/sync/usage.md`            |

@@ -78,7 +78,9 @@ class Taxonomy:
         return [node for node in self.nodes.values() if node.parent == node_id]
 
     def areas(self) -> list[TaxonomyNode]:
-        return [node for node in self.nodes.values() if node.type == TAXONOMY_NODE_TYPE_AREA]
+        return [
+            node for node in self.nodes.values() if node.type == TAXONOMY_NODE_TYPE_AREA
+        ]
 
 
 def _string_tuple(value: object) -> tuple[str, ...]:
@@ -133,14 +135,22 @@ def _validate_structure(nodes: dict[str, TaxonomyNode]) -> None:
         else:
             parent = nodes.get(node.parent)
             if parent is None:
-                raise ValueError(f"taxonomy node {node.id} has orphan parent {node.parent}")
+                raise ValueError(
+                    f"taxonomy node {node.id} has orphan parent {node.parent}"
+                )
             if node.depth != parent.depth + 1:
-                raise ValueError(f"taxonomy node {node.id} depth does not follow its parent")
+                raise ValueError(
+                    f"taxonomy node {node.id} depth does not follow its parent"
+                )
             child_counts[node.parent] = child_counts.get(node.parent, 0) + 1
         if node.type == TAXONOMY_NODE_TYPE_LEAF and node.depth != TAXONOMY_LEAF_DEPTH:
-            raise ValueError(f"taxonomy leaf {node.id} must be at depth {TAXONOMY_LEAF_DEPTH}")
+            raise ValueError(
+                f"taxonomy leaf {node.id} must be at depth {TAXONOMY_LEAF_DEPTH}"
+            )
         if not node.criteria or len(node.criteria) > DESCRIPTION_CHARS:
-            raise ValueError(f"taxonomy node {node.id} criteria empty or over the length cap")
+            raise ValueError(
+                f"taxonomy node {node.id} criteria empty or over the length cap"
+            )
         if node.project_key:
             if node.project_key in project_keys:
                 raise ValueError(f"duplicate taxonomy project_key {node.project_key!r}")
@@ -148,9 +158,13 @@ def _validate_structure(nodes: dict[str, TaxonomyNode]) -> None:
     for node in nodes.values():
         if node.type != TAXONOMY_NODE_TYPE_LEAF and child_counts.get(node.id, 0) == 0:
             raise ValueError(f"taxonomy non-leaf node {node.id} has no children")
-    area_count = sum(1 for node in nodes.values() if node.type == TAXONOMY_NODE_TYPE_AREA)
+    area_count = sum(
+        1 for node in nodes.values() if node.type == TAXONOMY_NODE_TYPE_AREA
+    )
     if area_count > FILE_TAXONOMY_MAX_AREAS:
-        raise ValueError(f"taxonomy has {area_count} areas, over FILE_TAXONOMY_MAX_AREAS")
+        raise ValueError(
+            f"taxonomy has {area_count} areas, over FILE_TAXONOMY_MAX_AREAS"
+        )
 
 
 def parse_taxonomy(payload: dict[str, Any]) -> Taxonomy:

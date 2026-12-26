@@ -22,7 +22,9 @@ class CleanupGitFacade:
         ).text
 
     def remove_worktree(self, main_root: str, worktree_path: str) -> bool:
-        return self.git.run(main_root, "worktree", "remove", "--force", worktree_path).ok
+        return self.git.run(
+            main_root, "worktree", "remove", "--force", worktree_path
+        ).ok
 
     def remove_directory(self, worktree_path: str) -> None:
         shutil.rmtree(worktree_path, ignore_errors=True)

@@ -12,7 +12,9 @@ from typing import Any
 TYPESAFE_CLI = (
     Path.home() / ".agents" / "skills" / "typesafe-ai" / "scripts" / "typesafe.py"
 )
-TICKETS_PATH = Path(__file__).resolve().parent.parent / "references" / "linear_tickets.json"
+TICKETS_PATH = (
+    Path(__file__).resolve().parent.parent / "references" / "linear_tickets.json"
+)
 CLASSIFY_COMMAND = "classify-findings"
 TYPESAFE_TIMEOUT_SECONDS = 15
 SIGNAL_SESSION_COUNT = 50

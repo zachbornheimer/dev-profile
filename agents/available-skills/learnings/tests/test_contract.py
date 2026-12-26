@@ -101,7 +101,9 @@ def test_tool_outcome_is_not_human() -> None:
     ],
 )
 def test_role_and_rating_boundaries(category: str, rating: str, role: str) -> None:
-    assert quote_check(candidate(category, rating, "Perfect!"), [message("Perfect!", role)])
+    assert quote_check(
+        candidate(category, rating, "Perfect!"), [message("Perfect!", role)]
+    )
 
 
 def test_prompt_act_requires_human_evidence() -> None:
@@ -110,9 +112,14 @@ def test_prompt_act_requires_human_evidence() -> None:
 
 
 def test_quotes_are_exact_not_normalized() -> None:
-    assert quote_check(candidate("lesson", "unknown", "read skill"), [message("read  skill")])
+    assert quote_check(
+        candidate("lesson", "unknown", "read skill"), [message("read  skill")]
+    )
     assert (
-        quote_check(candidate("lesson", "unknown", "read  skill"), [message("read  skill")]) is None
+        quote_check(
+            candidate("lesson", "unknown", "read  skill"), [message("read  skill")]
+        )
+        is None
     )
 
 
@@ -127,11 +134,23 @@ class Fake:
 
 
 def test_pruning_protects_human_correction_with_reply() -> None:
-    turns = [message("self praise", "assistant", "a"), message("No, reread", "user", "u")]
+    turns = [
+        message("self praise", "assistant", "a"),
+        message("No, reread", "user", "u"),
+    ]
     fake = Fake(
-        [{"answers": {"m0": {"type": "noul", "noul": 0.01}, "m1": {"type": "noul", "noul": 0.02}}}]
+        [
+            {
+                "answers": {
+                    "m0": {"type": "noul", "noul": 0.01},
+                    "m1": {"type": "noul", "noul": 0.02},
+                }
+            }
+        ]
     )
-    retained, scores = asyncio.run(prune(turns, Calls(fake, lambda n, d: None), Settings()))
+    retained, scores = asyncio.run(
+        prune(turns, Calls(fake, lambda n, d: None), Settings())
+    )
     assert retained == turns
     assert scores == {"m0": 0.01, "m1": 0.02}
 
@@ -140,7 +159,9 @@ def test_semantic_failure_does_not_accept() -> None:
     fake = Fake([{"answers": {}}])
     with pytest.raises(ValueError, match="missing"):
         asyncio.run(
-            run_window([message("okay proceed")], Calls(fake, lambda n, d: None), Settings())
+            run_window(
+                [message("okay proceed")], Calls(fake, lambda n, d: None), Settings()
+            )
         )
     assert fake.paths == ["/v1/systemone"]
 
@@ -151,11 +172,15 @@ def test_local_boundary_no_redirect_fallback_or_credentials() -> None:
     def respond(request: httpx.Request) -> httpx.Response:
         requested.append(str(request.url))
         assert "authorization" not in request.headers
-        return httpx.Response(307, headers={"Location": "https://api.typesafe.ai/v1/systemone"})
+        return httpx.Response(
+            307, headers={"Location": "https://api.typesafe.ai/v1/systemone"}
+        )
 
     async def exercise() -> None:
         async with httpx.AsyncClient(
-            transport=httpx.MockTransport(respond), trust_env=False, follow_redirects=False
+            transport=httpx.MockTransport(respond),
+            trust_env=False,
+            follow_redirects=False,
         ) as client:
             transport = LocalTransport(client, 0.5)
             with pytest.raises(httpx.HTTPStatusError):
@@ -176,7 +201,9 @@ def test_timeout_is_recorded_without_payload_error_secrets() -> None:
 
     with pytest.raises(httpx.ReadTimeout):
         asyncio.run(
-            Calls(Timeout(), saved.__setitem__, lambda: 2.0).request("verify", "/v1/systemone", {})
+            Calls(Timeout(), saved.__setitem__, lambda: 2.0).request(
+                "verify", "/v1/systemone", {}
+            )
         )
     assert saved["001-verify-failure"] == {"error": "ReadTimeout", "seconds": 0.0}
 

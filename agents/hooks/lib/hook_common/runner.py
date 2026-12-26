@@ -86,7 +86,9 @@ def _hook_log(hook_name: str) -> HookLog:
     return HookLog(hook_name, HookSettings.from_env(), Clock.from_env())
 
 
-def run_hook(hook_name: str, decide: Callable[[HookEvent], Decision | None]) -> NoReturn:
+def run_hook(
+    hook_name: str, decide: Callable[[HookEvent], Decision | None]
+) -> NoReturn:
     """The entry point for a decision hook. Always exits 0.
 
     ``decide`` returns None to stay silent without logging, or a Decision.

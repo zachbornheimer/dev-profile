@@ -27,26 +27,29 @@ Logging in through the UI per test is typically the biggest hidden cost: at 3–
 // playwright.config.ts
 export default defineConfig({
   projects: [
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
+    { name: "setup", testMatch: /.*\.setup\.ts/ },
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'], storageState: 'playwright/.auth/user.json' },
-      dependencies: ['setup'],
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: "playwright/.auth/user.json",
+      },
+      dependencies: ["setup"],
     },
   ],
-})
+});
 
 // auth.setup.ts — runs once before the suite
-import { test as setup, expect } from '@playwright/test'
+import { expect, test as setup } from "@playwright/test";
 
-setup('authenticate', async ({ page }) => {
-  await page.goto('/login')
-  await page.getByLabel('Email').fill(process.env.E2E_EMAIL!)
-  await page.getByLabel('Password').fill(process.env.E2E_PASSWORD!)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-  await page.context().storageState({ path: 'playwright/.auth/user.json' })
-})
+setup("authenticate", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(process.env.E2E_EMAIL!);
+  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await page.context().storageState({ path: "playwright/.auth/user.json" });
+});
 ```
 
 **Pattern B — one account per worker** (required when tests mutate server-side state, so parallel workers never collide): override the `storageState` fixture at worker scope, keyed by `testInfo.parallelIndex`, authenticating each worker once with its own account. See the fixture example in `architecture.md` for the worker-account shape; the auth version saves `storageState` per worker instead of logging in per test.
@@ -144,39 +147,42 @@ Optimize the longest critical path before micro-optimizing locator calls.
 Adapt rather than copy — every line here encodes one of the decisions above:
 
 ```ts
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: "./tests",
   fullyParallel: true, // requires the isolation rules above
   forbidOnly: Boolean(process.env.CI), // a stray test.only silently skips the suite
   retries: process.env.CI ? 2 : 0, // diagnostic evidence, not permission for flake
-  workers: process.env.CI ? '50%' : undefined, // tune from measured CI capacity
+  workers: process.env.CI ? "50%" : undefined, // tune from measured CI capacity
 
-  reporter: process.env.CI ? 'blob' : [['list'], ['html', { open: 'never' }]],
+  reporter: process.env.CI ? "blob" : [["list"], ["html", { open: "never" }]],
 
   expect: { timeout: 5_000 },
 
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000',
-    trace: 'on-first-retry', // rich diagnostics without taxing green runs
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
+    trace: "on-first-retry", // rich diagnostics without taxing green runs
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
     actionTimeout: 10_000,
     navigationTimeout: 30_000,
   },
 
   projects: [
-    { name: 'setup', testMatch: /.*\.setup\.ts/ },
+    { name: "setup", testMatch: /.*\.setup\.ts/ },
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'], storageState: 'playwright/.auth/user.json' },
-      dependencies: ['setup'],
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: "playwright/.auth/user.json",
+      },
+      dependencies: ["setup"],
     },
   ],
 
-  outputDir: 'test-results',
-})
+  outputDir: "test-results",
+});
 ```
 
 Browser matrix by risk, not by default: fast primary-browser coverage on every PR; focused cross-browser smoke on every PR; broader cross-browser on a schedule or release gate. Base the matrix on actual product usage and browser risk.

@@ -30,14 +30,19 @@ chmod +x "$TMP/bin/aubx"
 ln -s "$WRAPPER" "$TMP/bin/aubx-skills"
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 PATH="$TMP/bin:$PATH" "$TMP/bin/aubx-skills" add example/repo -g -y >"$TMP/run.log" 2>&1
 rc=$?
 
-assert "symlinked entry exits 0"          "[ $rc -eq 0 ]"
-assert "reached the real installer"       "[ -f '$TMP/argv.log' ]"
-assert "installer got the package"        "grep -q 'example/repo' '$TMP/argv.log' 2>/dev/null"
-assert "no confiner re-entry"             "! grep -q 'confiner re-entered itself' '$TMP/run.log'"
+assert "symlinked entry exits 0" "[ $rc -eq 0 ]"
+assert "reached the real installer" "[ -f '$TMP/argv.log' ]"
+assert "installer got the package" "grep -q 'example/repo' '$TMP/argv.log' 2>/dev/null"
+assert "no confiner re-entry" "! grep -q 'confiner re-entered itself' '$TMP/run.log'"
 
 exit "$fail"

@@ -32,12 +32,18 @@ def build_request(
     shortlist: list[Skill],
     texts: Mapping[str, str | None],
 ) -> dict[str, Any]:
-    described = {skill.name: describe(skill, texts.get(skill.name)) for skill in shortlist}
+    described = {
+        skill.name: describe(skill, texts.get(skill.name)) for skill in shortlist
+    }
     criteria = {name: criterion for name, (_desc, criterion) in described.items()}
     if len(criteria) < 2:
         criteria[CHOICE_NONE] = "None of these skills fits the request."
     questions: dict[str, Any] = {
-        QUESTION_WHICH: {"type": "choice", "instructions": WHICH_INSTRUCTIONS, "criteria": criteria}
+        QUESTION_WHICH: {
+            "type": "choice",
+            "instructions": WHICH_INSTRUCTIONS,
+            "criteria": criteria,
+        }
     }
     for name, (description, _criterion) in described.items():
         questions[f"{FITS_PREFIX}{name}"] = {

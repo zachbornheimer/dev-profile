@@ -119,7 +119,10 @@ def decide(event: HookEvent) -> Decision | None:
         return None
 
     tool_response = event.payload.get("tool_response")
-    if not isinstance(tool_response, dict) or tool_response.get("status") != COMPLETED_STATUS:
+    if (
+        not isinstance(tool_response, dict)
+        or tool_response.get("status") != COMPLETED_STATUS
+    ):
         return None
 
     agent_id = tool_response.get("agentId")
@@ -143,7 +146,9 @@ def decide(event: HookEvent) -> Decision | None:
         return None
 
     if result.get("applicable") is not True:
-        return Decision.no_objection(f"agent_id={agent_id} {result.get('reason', NOT_APPLICABLE)}")
+        return Decision.no_objection(
+            f"agent_id={agent_id} {result.get('reason', NOT_APPLICABLE)}"
+        )
 
     order_id = result.get("order_id", "<absent>")
     if "error" in result:
@@ -151,7 +156,9 @@ def decide(event: HookEvent) -> Decision | None:
 
     undeclared_count = len(result.get("undeclared_writes") or [])
     failed_count = sum(
-        1 for item in result.get("acceptance_results", []) if item.get("passed") is False
+        1
+        for item in result.get("acceptance_results", [])
+        if item.get("passed") is False
     )
     detail = f"order_id={order_id} agent_id={agent_id} undeclared={undeclared_count} acceptance_failed={failed_count}"
     return Decision.context(

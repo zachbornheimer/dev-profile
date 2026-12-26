@@ -19,11 +19,11 @@ the f4bd6e86 `HK=0 git commit`.
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
-import tomllib
 from hook_harness import HOOKS_DIR, HookRunner
 
 TRIPWIRE = "gate-bypass-tripwire.py"

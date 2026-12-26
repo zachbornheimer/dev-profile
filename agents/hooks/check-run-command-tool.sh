@@ -9,12 +9,12 @@ probe_dir="$(mktemp -d)"
 trap 'rm -rf "$probe_dir"' EXIT
 
 listing="$(cd "$probe_dir" && timeout 180 claude -p \
-  'List the exact names of every tool you have available, one per line. Names only, no commentary.' \
-  --output-format text 2>&1)"
+	'List the exact names of every tool you have available, one per line. Names only, no commentary.' \
+	--output-format text 2>&1)"
 
 if grep -q 'agentmux_capability_run_command' <<<"$listing"; then
-  echo "run_command present in a fresh session's tool list from $probe_dir"
-  exit 0
+	echo "run_command present in a fresh session's tool list from $probe_dir"
+	exit 0
 fi
 
 echo "run_command ABSENT from a fresh session's tool list from $probe_dir" >&2

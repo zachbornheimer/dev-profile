@@ -56,9 +56,9 @@ def decide(event: HookEvent) -> Decision | None:
     command = bash_command(event)
     if not command:
         return None
-    return check_bash_command(command, event.field("cwd", "cwd") or None) or Decision.no_objection(
-        "Bash:no-raw-lifecycle-git"
-    )
+    return check_bash_command(
+        command, event.field("cwd", "cwd") or None
+    ) or Decision.no_objection("Bash:no-raw-lifecycle-git")
 
 
 if __name__ == "__main__":

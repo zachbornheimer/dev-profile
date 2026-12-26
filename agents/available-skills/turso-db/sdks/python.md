@@ -35,21 +35,22 @@ conn.close()
 
 ### Key Methods
 
-| Method | Description |
-|--------|-------------|
-| `turso.connect(path)` | Open database connection |
-| `conn.cursor()` | Create a cursor |
-| `cur.execute(sql, params)` | Execute parameterized query |
-| `cur.executescript(sql)` | Execute multiple statements |
-| `cur.fetchone()` | Fetch single row as tuple |
-| `cur.fetchall()` | Fetch all rows as list of tuples |
-| `conn.commit()` | Commit current transaction |
-| `conn.close()` | Close connection |
+| Method                     | Description                      |
+| -------------------------- | -------------------------------- |
+| `turso.connect(path)`      | Open database connection         |
+| `conn.cursor()`            | Create a cursor                  |
+| `cur.execute(sql, params)` | Execute parameterized query      |
+| `cur.executescript(sql)`   | Execute multiple statements      |
+| `cur.fetchone()`           | Fetch single row as tuple        |
+| `cur.fetchall()`           | Fetch all rows as list of tuples |
+| `conn.commit()`            | Commit current transaction       |
+| `conn.close()`             | Close connection                 |
 
 ## Asynchronous API
 
 ```python
 import turso.aio
+
 
 async def main():
     async with turso.aio.connect("my.db") as conn:
@@ -64,13 +65,13 @@ async def main():
 
 ### Async Methods
 
-| Method | Description |
-|--------|-------------|
-| `turso.aio.connect(path)` | Async connection (context manager) |
-| `await cur.execute(sql, params)` | Execute async query |
-| `await cur.executescript(sql)` | Execute multiple statements async |
-| `await cur.fetchone()` | Fetch single row async |
-| `await cur.fetchall()` | Fetch all rows async |
+| Method                           | Description                        |
+| -------------------------------- | ---------------------------------- |
+| `turso.aio.connect(path)`        | Async connection (context manager) |
+| `await cur.execute(sql, params)` | Execute async query                |
+| `await cur.executescript(sql)`   | Execute multiple statements async  |
+| `await cur.fetchone()`           | Fetch single row async             |
+| `await cur.fetchall()`           | Fetch all rows async               |
 
 ## Remote Sync
 
@@ -78,9 +79,7 @@ async def main():
 import turso.sync
 
 conn = turso.sync.connect(
-    path="local.db",
-    remote_url="https://your-db.turso.io",
-    auth_token="your-token"
+    path="local.db", remote_url="https://your-db.turso.io", auth_token="your-token"
 )
 
 # Pull remote changes
@@ -107,11 +106,10 @@ conn.checkpoint()
 ```python
 import turso.aio.sync
 
+
 async def main():
     conn = await turso.aio.sync.connect(
-        path="local.db",
-        remote_url="https://your-db.turso.io",
-        auth_token="your-token"
+        path="local.db", remote_url="https://your-db.turso.io", auth_token="your-token"
     )
     await conn.pull()
     # ... use database ...

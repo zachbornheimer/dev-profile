@@ -14,9 +14,15 @@ set -uo pipefail
 
 BIN="$(cd "$(dirname "$0")/.." && pwd -P)"
 WRAPPER="$BIN/aubx-skills"
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 FHOME="$TMP/home"
 mkdir -p "$FHOME/.agents/available-skills" "$TMP/bin"
@@ -51,5 +57,10 @@ assert "real skill folder kept" "[ -f '$AVAIL/real-skill/SKILL.md' ]"
 assert "run reported the prune" "grep -q 'dropped record entry' '$TMP/run.log'"
 assert "no temp file left beside the record" "! ls -a '$AVAIL' | grep -q 'skill-lock.tmp'"
 assert "no writes outside available-skills" "! grep -q 'WROTE OUTSIDE' '$TMP/run.log'"
-[ "$fail" -eq 0 ] || { echo "--- run log:"; tail -20 "$TMP/run.log"; echo "--- record:"; cat "$RECORD"; }
+[ "$fail" -eq 0 ] || {
+	echo "--- run log:"
+	tail -20 "$TMP/run.log"
+	echo "--- record:"
+	cat "$RECORD"
+}
 exit "$fail"

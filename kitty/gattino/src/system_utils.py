@@ -7,8 +7,8 @@ from src import ui
 
 def write_file(path: str, content: str) -> None:
     """Write content to a file at the specified path."""
-    with open(path, 'w') as file:
-        file.write(content + '\n')
+    with open(path, "w") as file:
+        file.write(content + "\n")
 
 
 def run_command(command: str, input: str | None = None) -> str:
@@ -17,7 +17,7 @@ def run_command(command: str, input: str | None = None) -> str:
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True
+        text=True,
     )
 
     # Start spinner in background thread
@@ -31,6 +31,6 @@ def run_command(command: str, input: str | None = None) -> str:
     spinner_thread.join()
 
     if stderr:
-        print(stderr, end='', file=sys.stderr)
+        print(stderr, end="", file=sys.stderr)
 
     return stdout

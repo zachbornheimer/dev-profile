@@ -18,7 +18,9 @@ AUBE_FALLBACK_PATHS = (
 def chezmoi_source_path() -> str | None:
     if shutil.which("chezmoi") is None:
         return None
-    result = subprocess.run(["chezmoi", "source-path"], capture_output=True, text=True, check=False)
+    result = subprocess.run(
+        ["chezmoi", "source-path"], capture_output=True, text=True, check=False
+    )
     return result.stdout.strip() if result.returncode == 0 else None
 
 
@@ -71,10 +73,14 @@ def provision_dependencies(
             else:
                 log.record("provision-warn", f"aube install failed in {dest}")
         else:
-            log.record("provision-warn", f"aube not found on PATH; skipped install for {dest}")
+            log.record(
+                "provision-warn", f"aube not found on PATH; skipped install for {dest}"
+            )
 
     if os.path.isfile(os.path.join(dest, "composer.json")) and composer_on_path():
-        if run_install(["composer", "install", "--no-interaction", "--quiet"], dest, timeout_secs):
+        if run_install(
+            ["composer", "install", "--no-interaction", "--quiet"], dest, timeout_secs
+        ):
             log.record("provision", f"composer install ok in {dest}")
         else:
             log.record("provision-warn", f"composer install failed in {dest}")

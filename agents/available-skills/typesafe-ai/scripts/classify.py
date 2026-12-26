@@ -113,7 +113,9 @@ def build_request(finding: dict[str, Any], tickets: list[Any]) -> dict[str, Any]
         title = ticket_title(item)
         label = f"{raw_id}: {title}".strip() if title else raw_id
         criteria[key] = f"Join existing ticket {label}."
-    criteria[ACTION_FILE_NEW] = "File a new Linear ticket; none of the open tickets cover this."
+    criteria[ACTION_FILE_NEW] = (
+        "File a new Linear ticket; none of the open tickets cover this."
+    )
     criteria[ACTION_FALSE_POSITIVE] = "Drop as noise; not a real efficiency finding."
     criteria[ACTION_NO_CHANGE] = "Skip; already handled or no ticket needed."
     return {
@@ -148,7 +150,10 @@ def apply_answers(
         raise ValueError("TypeSafe answer action missing choice fields")
     if "choice" not in action_answer:
         raise ValueError("TypeSafe answer action missing choice")
-    if not isinstance(primitive_answer, dict) or primitive_answer.get("type") != "choice":
+    if (
+        not isinstance(primitive_answer, dict)
+        or primitive_answer.get("type") != "choice"
+    ):
         raise ValueError("TypeSafe answer primitive missing choice fields")
     if "choice" not in primitive_answer:
         raise ValueError("TypeSafe answer primitive missing choice")

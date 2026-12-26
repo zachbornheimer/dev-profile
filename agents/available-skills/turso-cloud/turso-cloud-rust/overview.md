@@ -1,8 +1,8 @@
 # Rust
 
-| Use case | Package | Install |
-|----------|---------|---------|
-| Local-first + sync | `turso` (with `sync` feature) | `cargo add turso --features sync` |
+| Use case                      | Package                          | Install                              |
+| ----------------------------- | -------------------------------- | ------------------------------------ |
+| Local-first + sync            | `turso` (with `sync` feature)    | `cargo add turso --features sync`    |
 | Remote-only (libsql protocol) | `libsql` (with `remote` feature) | `cargo add libsql --features remote` |
 
 For most applications, a local database with sync gives faster reads, offline support, and lower latency. Remote-only access is useful when you cannot store a local database file (e.g., stateless serverless environments). All operations are async — a `tokio` runtime is required.
@@ -77,7 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Docs
 
-| Topic | URL |
-|-------|-----|
+| Topic               | URL                                              |
+| ------------------- | ------------------------------------------------ |
 | Rust SDK quickstart | `https://docs.turso.tech/sdk/rust/quickstart.md` |
-| Sync usage | `https://docs.turso.tech/sync/usage.md` |
+| Sync usage          | `https://docs.turso.tech/sync/usage.md`          |

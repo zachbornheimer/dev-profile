@@ -30,7 +30,9 @@ HOOK_NAME = "quality-guard-run"
 GROK_DEFERRED_DECISION = (
     '{"decision":"allow","reason":"quality-guard deferred to grok-native hook"}'
 )
-BINARY_NOT_FOUND_DECISION = '{"decision":"allow","reason":"quality-guard binary not found on PATH"}'
+BINARY_NOT_FOUND_DECISION = (
+    '{"decision":"allow","reason":"quality-guard binary not found on PATH"}'
+)
 GROK_NATIVE_SOURCE = "grok-native"
 QUALITY_GUARD_BINARY_NAME = "quality-guard"
 EXTRA_PATH_DIRS = ("/opt/homebrew/bin", "/usr/local/bin")
@@ -49,7 +51,9 @@ def find_quality_guard_binary(env: dict[str, str]) -> str | None:
     found = shutil.which(QUALITY_GUARD_BINARY_NAME, path=_search_path(env))
     if found:
         return found
-    go_bin_binary = os.path.join(env.get("HOME", ""), GO_BIN_RELATIVE, QUALITY_GUARD_BINARY_NAME)
+    go_bin_binary = os.path.join(
+        env.get("HOME", ""), GO_BIN_RELATIVE, QUALITY_GUARD_BINARY_NAME
+    )
     if os.access(go_bin_binary, os.X_OK):
         return go_bin_binary
     return None
@@ -57,7 +61,8 @@ def find_quality_guard_binary(env: dict[str, str]) -> str | None:
 
 def _is_grok_dual_load(env: dict[str, str]) -> bool:
     return (
-        bool(env.get("GROK_SESSION_ID")) and env.get("QUALITY_GUARD_SOURCE") != GROK_NATIVE_SOURCE
+        bool(env.get("GROK_SESSION_ID"))
+        and env.get("QUALITY_GUARD_SOURCE") != GROK_NATIVE_SOURCE
     )
 
 

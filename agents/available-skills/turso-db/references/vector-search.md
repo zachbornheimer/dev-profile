@@ -127,8 +127,8 @@ LIMIT 5;
 
 ## Distance Function Comparison
 
-| Function | Range | Best For |
-|----------|-------|----------|
-| `vector_distance_cos` | 0 to 2 | Text embeddings, normalized vectors |
-| `vector_distance_l2` | 0 to infinity | Image embeddings, spatial data |
-| `vector_distance_jaccard` | 0 to 1 | Sparse vectors, TF-IDF |
+| Function                  | Range         | Best For                            |
+| ------------------------- | ------------- | ----------------------------------- |
+| `vector_distance_cos`     | 0 to 2        | Text embeddings, normalized vectors |
+| `vector_distance_l2`      | 0 to infinity | Image embeddings, spatial data      |
+| `vector_distance_jaccard` | 0 to 1        | Sparse vectors, TF-IDF              |

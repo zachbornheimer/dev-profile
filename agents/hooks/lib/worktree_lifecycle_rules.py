@@ -34,10 +34,12 @@ RELOCATE = "Move worktrees to the configured path with `wt step relocate`."
 COMMIT = "Stage and commit with `wt step commit` (LLM-written message; `--stage tracked|none` limits what is staged, `--dry-run` previews)."
 COMMIT_TRACKED = "Commit tracked changes with `wt step commit --stage tracked` (LLM-written message; `--dry-run` previews)."
 PUSH = "Push the stack with `wt sync --push-only` (branches that already have an upstream); publish a new branch with `git push -u origin <branch>`."
-NEW_BRANCH_PUSH_FLAGS = frozenset({"--set-upstream", "--delete", "--tags", "--dry-run"})  # first publish, deletion and previews have no `wt` equivalent
+NEW_BRANCH_PUSH_FLAGS = frozenset(
+    {"--set-upstream", "--delete", "--tags", "--dry-run"}
+)  # first publish, deletion and previews have no `wt` equivalent
 DRY_RUN_FLAGS = frozenset({"--dry-run"})
 AMEND_FLAGS = frozenset({"--amend"})  # wt has no amend; the rewrite stays plain git
-PR_CHECKOUT ="Check out a PR in its own worktree: `wt switch pr:<number>`."
+PR_CHECKOUT = "Check out a PR in its own worktree: `wt switch pr:<number>`."
 
 WORKTREE_RULES = {"add": CREATE, "remove": REMOVE, "prune": PRUNE, "move": RELOCATE}
 CHECKOUT_CREATE_FLAGS = frozenset({"-b", "-B", "--orphan"})
@@ -157,7 +159,11 @@ def _commit(args: list[str]) -> str | None:
 
 
 def _push(args: list[str]) -> str | None:
-    if _flag_names(args) & NEW_BRANCH_PUSH_FLAGS or _short_letters(args) & {"u", "d", "n"}:
+    if _flag_names(args) & NEW_BRANCH_PUSH_FLAGS or _short_letters(args) & {
+        "u",
+        "d",
+        "n",
+    }:
         return None
     return PUSH
 
@@ -207,7 +213,9 @@ def _git_violation(argv: list[str], cwd: str | None = None) -> str | None:
     if (
         violation
         and subcommand in STAGING_COMMANDS
-        and operation_in_progress(os.path.expanduser(_repo_dir(argv, cwd) or "") or None)
+        and operation_in_progress(
+            os.path.expanduser(_repo_dir(argv, cwd) or "") or None
+        )
     ):
         return None
     return violation

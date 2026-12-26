@@ -25,7 +25,21 @@ TEST_FILE_SUFFIXES = (
     ".spec.js",
 )
 FUNC_HEURISTIC_EXTENSIONS = frozenset(
-    {"go", "ts", "tsx", "js", "jsx", "swift", "php", "css", "scss", "java", "c", "cpp", "rs"}
+    {
+        "go",
+        "ts",
+        "tsx",
+        "js",
+        "jsx",
+        "swift",
+        "php",
+        "css",
+        "scss",
+        "java",
+        "c",
+        "cpp",
+        "rs",
+    }
 )
 
 _FUNC_OPEN_RE = re.compile(r"^(func |function |def |sub |class )")

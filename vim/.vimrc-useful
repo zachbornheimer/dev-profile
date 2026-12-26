@@ -149,7 +149,7 @@ nnoremap gn gn<c-v>
 " https://stackoverflow.com/questions/1549263/how-can-i-create-a-folder-if-it-doesnt-exist-from-vimrc
 if !isdirectory($HOME . '/.VIM_UNDO_FILES')
     call mkdir($HOME . "/.VIM_UNDO_FILES", "p")
-    
+
 endif
 
 if has('persistent_undo')
@@ -215,11 +215,11 @@ nnoremap  <silent><expr> n  'Nn'[v:searchforward] . ":call HLNext()\<CR>"
 nnoremap  <silent><expr> N  'nN'[v:searchforward] . ":call HLNext()\<CR>"
 
 "Delete in normal mode to switch off highlighting till next search and clear messages...
-"[Cancel highlighting]  
+"[Cancel highlighting]
 nmap <silent> <BS> :call HLNextOff() <BAR> :nohlsearch <BAR> :call VG_Show_CursorColumn('off')<CR>::HierClear<CR>
 
 "Double-delete to remove trailing whitespace...
-"[Remove trailing whitespace] 
+"[Remove trailing whitespace]
 nmap <BS><BS>  mz:call TrimTrailingWS()<CR>
 
 function! TrimTrailingWS ()
@@ -439,7 +439,7 @@ set iskeyword-=,
 
 " Insert common Perl code structures...
 
-iab udd use Data::Dumper;<CR>print Dumper 
+iab udd use Data::Dumper;<CR>print Dumper
 nmap dx A<CR>use Data::Dx; Dx;<LEFT>
 iab urd use Regexp::Debugger;
 iab udv use Dumpvalue;<CR>Dumpvalue->new->dumpValues();<ESC>hi
@@ -1083,7 +1083,7 @@ function! DC_DiffChanges ()
     highlight Normal ctermfg=grey
     let initial_state = b:DC_initial_state
     set diffopt=context:2,filler,foldcolumn:0
-"    set fillchars=fold:ÃÂ 
+"    set fillchars=fold:ÃÂ
     set foldcolumn=0
     setlocal foldtext=DC_LineNumberOnly()
     set number
@@ -1094,7 +1094,7 @@ function! DC_DiffChanges ()
     silent call setline(1, initial_state)
     diffthis
     set diffopt=context:2,filler,foldcolumn:0
-"    set fillchars=fold:ÃÂ 
+"    set fillchars=fold:ÃÂ
     set foldcolumn=0
     setlocal foldtext=DC_LineNumberOnly()
     set number

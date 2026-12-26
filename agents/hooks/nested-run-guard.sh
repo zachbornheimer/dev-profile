@@ -9,7 +9,7 @@
 set -u
 
 if [ -n "${AGENTMUX_NESTED_RUN:-}" ]; then
-  exit 1
+	exit 1
 fi
 
 NESTED_PATTERN='(^| )(grok -p|grok --single|claude -p|claude --print|codex exec|agentmux hooks run|agentmux capability run)( |$)'
@@ -18,12 +18,12 @@ MAX_DEPTH=12
 pid=$$
 depth=0
 while [ "$depth" -lt "$MAX_DEPTH" ] && [ "$pid" -gt 1 ]; do
-  pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
-  [ -z "$pid" ] && break
-  command=$(ps -o command= -p "$pid" 2>/dev/null)
-  if printf '%s' "$command" | grep -Eq "$NESTED_PATTERN"; then
-    exit 1
-  fi
-  depth=$((depth + 1))
+	pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+	[ -z "$pid" ] && break
+	command=$(ps -o command= -p "$pid" 2>/dev/null)
+	if printf '%s' "$command" | grep -Eq "$NESTED_PATTERN"; then
+		exit 1
+	fi
+	depth=$((depth + 1))
 done
 exit 0

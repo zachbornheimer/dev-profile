@@ -21,7 +21,14 @@ ESC = "\x1b["
 def run_renderer(report: dict, *args: str) -> subprocess.CompletedProcess[str]:
     """Invoke the public inline-JSON interface used by agents."""
     return subprocess.run(
-        ["uv", "run", str(RENDERER), *args, "--json", json.dumps(report, separators=(",", ":"))],
+        [
+            "uv",
+            "run",
+            str(RENDERER),
+            *args,
+            "--json",
+            json.dumps(report, separators=(",", ":")),
+        ],
         check=False,
         capture_output=True,
         text=True,
@@ -44,12 +51,22 @@ def main() -> int:
 
     plain = run_renderer(report, "--color=never")
     require(plain.returncode == 0, plain.stderr)
-    require("STATUS  Sleepy Hollow  IN PROGRESS" in plain.stdout, "wrong derived report state")
-    require("ZYS-1540  IN PROGRESS" in plain.stdout, "detail heading does not repeat issue status")
+    require(
+        "STATUS  Sleepy Hollow  IN PROGRESS" in plain.stdout,
+        "wrong derived report state",
+    )
+    require(
+        "ZYS-1540  IN PROGRESS" in plain.stdout,
+        "detail heading does not repeat issue status",
+    )
     require("✔ Issue hypothesis  DONE" in plain.stdout, "missing DONE check")
     require("● PR landed  IN PROGRESS" in plain.stdout, "missing IN PROGRESS check")
-    require("✘ Fix proven in prod  NOT STARTED" in plain.stdout, "missing NOT STARTED check")
-    require("DEFERRED" not in plain.stdout, "deprecated DEFERRED state leaked into output")
+    require(
+        "✘ Fix proven in prod  NOT STARTED" in plain.stdout, "missing NOT STARTED check"
+    )
+    require(
+        "DEFERRED" not in plain.stdout, "deprecated DEFERRED state leaked into output"
+    )
     require(ESC not in plain.stdout, "--color=never emitted ANSI escapes")
 
     colored = run_renderer(report, "--color=always")
@@ -62,13 +79,19 @@ def main() -> int:
     sah_plain = run_renderer(sah, "--color=never")
     require(sah_plain.returncode == 0, sah_plain.stderr)
     require("SAH-9395  NOT STARTED" in sah_plain.stdout, "SAH detail status missing")
-    require("✘ Issue replicated  NOT STARTED" in sah_plain.stdout, "SAH check status missing")
+    require(
+        "✘ Issue replicated  NOT STARTED" in sah_plain.stdout,
+        "SAH check status missing",
+    )
 
     invalid = json.loads(json.dumps(report))
     invalid["issues"][0]["checks"][0]["status"] = "deferred"
     rejected = run_renderer(invalid, "--validate-only")
     require(rejected.returncode != 0, "deferred status was accepted")
-    require("use done, in_progress, or not_started" in rejected.stderr, "unexpected state error")
+    require(
+        "use done, in_progress, or not_started" in rejected.stderr,
+        "unexpected state error",
+    )
 
     legacy_issue_state = json.loads(json.dumps(report))
     legacy_issue_state["issues"][0]["state"] = "done"

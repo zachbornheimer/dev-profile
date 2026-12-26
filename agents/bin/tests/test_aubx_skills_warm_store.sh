@@ -51,19 +51,24 @@ STUB
 chmod +x "$TMP/bin/aubx"
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 # --- warm store: the child must resolve each path to the caller's real tree ---
 PATH="$TMP/bin:$PATH" PROBE="$TMP/probe-warm.txt" "$WRAPPER" example/repo --skill demo-skill -y >"$TMP/run-warm.log" 2>&1
 rc=$?
 
-assert "warm: exited 0"                  "[ $rc -eq 0 ]"
+assert "warm: exited 0" "[ $rc -eq 0 ]"
 assert "warm: cache link is the real tree" "grep -Fxq 'cache=$CACHE' '$TMP/probe-warm.txt'"
-assert "warm: data link is the real tree"  "grep -Fxq 'data=$DATA' '$TMP/probe-warm.txt'"
+assert "warm: data link is the real tree" "grep -Fxq 'data=$DATA' '$TMP/probe-warm.txt'"
 assert "warm: child read the cache marker" "grep -Fxq 'cachemarker=cache' '$TMP/probe-warm.txt'"
-assert "warm: child read the data marker"  "grep -Fxq 'datamarker=data' '$TMP/probe-warm.txt'"
+assert "warm: child read the data marker" "grep -Fxq 'datamarker=data' '$TMP/probe-warm.txt'"
 assert "warm: caller cache stayed a real dir" "[ -d \"$CACHE\" ] && [ ! -L \"$CACHE\" ] && [ -f \"$CACHE/marker\" ]"
-assert "warm: caller data stayed a real dir"  "[ -d \"$DATA\" ] && [ ! -L \"$DATA\" ] && [ -f \"$DATA/marker\" ]"
+assert "warm: caller data stayed a real dir" "[ -d \"$DATA\" ] && [ ! -L \"$DATA\" ] && [ -f \"$DATA/marker\" ]"
 assert "warm: skill folder in available-skills" "[ -f \"$AGENTS_HOME/available-skills/demo-skill/SKILL.md\" ]"
 assert "warm: nothing new in auto-scan dir" "[ ! -e \"$AGENTS_HOME/skills/demo-skill\" ] && [ -f \"$AGENTS_HOME/skills/typesafe-ai/SKILL.md\" ]"
 assert "warm: no ~/.agents/.skill-lock.json" "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
@@ -75,13 +80,13 @@ rm -rf "$CACHE"
 PATH="$TMP/bin:$PATH" PROBE="$TMP/probe-absent.txt" "$WRAPPER" example/repo --skill absent-skill -y >"$TMP/run-absent.log" 2>&1
 rc_absent=$?
 
-assert "absent: exited 0"                 "[ $rc_absent -eq 0 ]"
-assert "absent: no cache link invented"   "grep -Fxq 'cache=' '$TMP/probe-absent.txt'"
+assert "absent: exited 0" "[ $rc_absent -eq 0 ]"
+assert "absent: no cache link invented" "grep -Fxq 'cache=' '$TMP/probe-absent.txt'"
 assert "absent: absent cache not created" "[ ! -e \"$CACHE\" ]"
-assert "absent: data still linked"        "grep -Fxq 'data=$DATA' '$TMP/probe-absent.txt'"
-assert "absent: datamarker readable"      "grep -Fxq 'datamarker=data' '$TMP/probe-absent.txt'"
+assert "absent: data still linked" "grep -Fxq 'data=$DATA' '$TMP/probe-absent.txt'"
+assert "absent: datamarker readable" "grep -Fxq 'datamarker=data' '$TMP/probe-absent.txt'"
 assert "absent: skill folder in available-skills" "[ -f \"$AGENTS_HOME/available-skills/absent-skill/SKILL.md\" ]"
 assert "absent: no ~/.agents/.skill-lock.json" "[ ! -e \"$AGENTS_HOME/.skill-lock.json\" ]"
-assert "absent: claimed clean scope"      "grep -q 'no writes outside' '$TMP/run-absent.log'"
+assert "absent: claimed clean scope" "grep -q 'no writes outside' '$TMP/run-absent.log'"
 
 exit "$fail"

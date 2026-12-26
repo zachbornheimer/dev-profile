@@ -1,12 +1,12 @@
 values = {
-    'true': 'false',
-    'on': 'off',
-    'yes': 'no',
-    '1': '0',
-    'enable': 'disable',
-    'enabled': 'disabled',
-    'before': 'after',
-    'first': 'last',
+    "true": "false",
+    "on": "off",
+    "yes": "no",
+    "1": "0",
+    "enable": "disable",
+    "enabled": "disabled",
+    "before": "after",
+    "first": "last",
 }
 
 
@@ -20,7 +20,7 @@ def format_value(word, toggleWord):
 
 def toggle_bool_value(word):
     toggleWord = word
-    for key in values.keys():
+    for key in values:
         if key == word.lower():
             toggleWord = values[key]
             toggleWord = format_value(word, toggleWord)

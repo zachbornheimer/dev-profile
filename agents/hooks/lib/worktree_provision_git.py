@@ -25,7 +25,9 @@ class GitFacade:
         return self.git.run(repo_root, "rev-parse", "--is-inside-work-tree").ok
 
     def branch_exists(self, repo_root: str, branch: str) -> bool:
-        return self.git.run(repo_root, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}").ok
+        return self.git.run(
+            repo_root, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"
+        ).ok
 
     def worktree_holding_branch(self, repo_root: str, branch: str) -> str | None:
         result = self.git.run(repo_root, "worktree", "list", "--porcelain")

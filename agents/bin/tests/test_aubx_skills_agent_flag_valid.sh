@@ -17,7 +17,12 @@ GUARD="$BIN/aubx"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 PATH_ORIG="$PATH"
 mkdir -p "$TMP/home/.agents/available-skills" "$TMP/bin"
@@ -40,10 +45,13 @@ agent=""
 agent_count=0
 prev=""
 while IFS= read -r line; do
-  case "$prev" in
-    -a|--agent) agent="$line"; agent_count=$((agent_count + 1)) ;;
-  esac
-  prev="$line"
+	case "$prev" in
+	-a | --agent)
+		agent="$line"
+		agent_count=$((agent_count + 1))
+		;;
+	esac
+	prev="$line"
 done <"$TMP/argv.txt"
 
 assert "wrapper names exactly one agent" "[ $agent_count -eq 1 ]"
@@ -54,15 +62,15 @@ assert "agent id is not empty" "[ -n '$agent' ]"
 
 # Ask the real CLI whether it accepts the id the wrapper sends.
 if [ -x "$GUARD" ] && [ "$agent_count" -eq 1 ] && [ "$comma" -eq 0 ] && [ -n "$agent" ]; then
-  if out=$(PATH="$PATH_ORIG" timeout 180 "$GUARD" skills ls -g -a "$agent" 2>&1); then
-    echo "ok   - installed CLI accepts agent '$agent'"
-  else
-    printf 'FAIL - installed CLI rejects agent %s\n' "$agent"
-    printf '%s\n' "$out" | head -3
-    fail=1
-  fi
+	if out=$(PATH="$PATH_ORIG" timeout 180 "$GUARD" skills ls -g -a "$agent" 2>&1); then
+		echo "ok   - installed CLI accepts agent '$agent'"
+	else
+		printf 'FAIL - installed CLI rejects agent %s\n' "$agent"
+		printf '%s\n' "$out" | head -3
+		fail=1
+	fi
 else
-  echo "skip - no usable aubx guard at $GUARD"
+	echo "skip - no usable aubx guard at $GUARD"
 fi
 
 [ "$fail" -eq 0 ] && echo "PASS: wrapper agent flag accepted by the CLI"

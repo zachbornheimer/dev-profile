@@ -2,17 +2,15 @@
 
 Vim plugin to toggle boolean values.
 
-
 ## List of boolean values supported
 
-- true <-> false 
-- yes <-> no 
+- true <-> false
+- yes <-> no
 - on <-> off
 - 0 <-> 1
 - enable(d) <-> disable(d)
 - first <-> last
 - before <-> after
-
 
 ## Installation
 
@@ -30,11 +28,10 @@ Use your plugin manager of choice.
   - Add `Plug 'https://github.com/sagarrakshe/toggle-bool'` to .vimrc
   - Run `:PlugInstall`
 
-
 ## Usage
 
 To invoke you need to call `:ToggleBool`. You can map accordingly.
-For example, to map to `<leader>r` you need to add following to your *.vimrc*
+For example, to map to `<leader>r` you need to add following to your _.vimrc_
 
     noremap <leader>r :ToggleBool<CR>
 

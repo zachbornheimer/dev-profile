@@ -9,22 +9,22 @@
  * The path is a product area/scenario, never a ticket ID or PR number.
  * Usage: node scripts/new-spec.mjs checkout/guest-checkout
  */
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 const slug = process.argv[2];
 if (!slug) {
-  console.error('Usage: node scripts/new-spec.mjs <area>/<scenario-name>');
+  console.error("Usage: node scripts/new-spec.mjs <area>/<scenario-name>");
   process.exit(1);
 }
 
-if (/^[A-Z]+-?\d+$/i.test(slug.split('/').pop() ?? '')) {
-  console.error('Use a product behavior path, not a ticket/work-item ID.');
+if (/^[A-Z]+-?\d+$/i.test(slug.split("/").pop() ?? "")) {
+  console.error("Use a product behavior path, not a ticket/work-item ID.");
   process.exit(1);
 }
 
-const title = slug.split('/').pop().replace(/-/g, ' ');
-const target = join('tests/specs', `${slug}.spec.ts`);
+const title = slug.split("/").pop().replace(/-/g, " ");
+const target = join("tests/specs", `${slug}.spec.ts`);
 
 const template = `import { test, expect } from '../../fixtures/base';
 
@@ -50,8 +50,8 @@ test.describe('${title}', () => {
     });
   });
 });
-`
+`;
 
 await mkdir(dirname(target), { recursive: true });
-await writeFile(target, template, { flag: 'wx' });
+await writeFile(target, template, { flag: "wx" });
 console.log(`Created ${target}`);

@@ -30,9 +30,7 @@ def load_route():
 
 def load_inventory():
     load_route()
-    spec = importlib.util.spec_from_file_location(
-        "inventory_project", INVENTORY_PATH
-    )
+    spec = importlib.util.spec_from_file_location("inventory_project", INVENTORY_PATH)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"cannot load {INVENTORY_PATH}")
     module = importlib.util.module_from_spec(spec)

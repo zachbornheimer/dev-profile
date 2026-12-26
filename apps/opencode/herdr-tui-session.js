@@ -17,12 +17,13 @@ function requestOnce(sessionID, state, seq, isCurrent = () => true) {
     return Promise.resolve(true);
   }
 
-  const socketEndpoint =
-    process.platform === "win32" ? `\\\\.\\pipe\\${socketPath}` : socketPath;
+  const socketEndpoint = process.platform === "win32" ? `\\\\.\\pipe\\${socketPath}` : socketPath;
   const request = {
-    id: `${SOURCE}:tui:${Date.now()}:${Math.floor(Math.random() * 1_000_000)
-      .toString()
-      .padStart(6, "0")}`,
+    id: `${SOURCE}:tui:${Date.now()}:${
+      Math.floor(Math.random() * 1_000_000)
+        .toString()
+        .padStart(6, "0")
+    }`,
     method: state === undefined ? "pane.report_agent_session" : "pane.report_agent",
     params: {
       pane_id: paneId,
@@ -158,8 +159,9 @@ async function tui(api) {
     chain = chain.then(async () => {
       ctx.queued = false;
       const selected = ctx.selected;
-      const isCurrent = () => current(ctx) && !!selected && ctx.selected === selected &&
-        (ctx.settled || root(ctx, ctx.route) === selected);
+      const isCurrent = () =>
+        current(ctx) && !!selected && ctx.selected === selected
+        && (ctx.settled || root(ctx, ctx.route) === selected);
       if (!isCurrent()) return;
       if (ctx.selectionPending) {
         if (!await requestOnce(selected, undefined, undefined, isCurrent)) {
@@ -237,8 +239,9 @@ async function tui(api) {
     if (event.type === "message.part.updated") {
       const part = data.part;
       if (terminalTool(part)) {
-        clearRequests(ctx, (r) => r.sessionID === part.sessionID &&
-          r.tool?.messageID === part.messageID && r.tool?.callID === part.callID);
+        clearRequests(ctx, (r) =>
+          r.sessionID === part.sessionID
+          && r.tool?.messageID === part.messageID && r.tool?.callID === part.callID);
       }
       return;
     }
@@ -293,38 +296,52 @@ async function tui(api) {
         read(ctx, (options) => api.client.permission.list(undefined, options)),
         read(ctx, (options) => api.client.question.list(undefined, options)),
       ]);
-      if (!statuses || typeof statuses !== "object" || Array.isArray(statuses) ||
-          !Object.values(statuses).every((s) => ["busy", "retry", "idle"].includes(s?.type)) ||
-          !Array.isArray(permissions) || !Array.isArray(questions)) {
+      if (
+        !statuses || typeof statuses !== "object" || Array.isArray(statuses)
+        || !Object.values(statuses).every((s) => ["busy", "retry", "idle"].includes(s?.type))
+        || !Array.isArray(permissions) || !Array.isArray(questions)
+      ) {
         throw new Error("incomplete session snapshot");
       }
       const messages = new Map();
       const blockers = new Map();
       let validated = true;
-      await Promise.all([["permission", permissions], ["question", questions]].flatMap(([kind, requests]) =>
-        requests.map(async (request) => {
-          if (ctx.deleted.has(request.sessionID)) return;
-          if (request.tool) {
-            const { messageID, callID } = request.tool;
-            const key = `${request.sessionID}:${messageID}`;
-            if (!messages.has(key)) messages.set(key, read(ctx, (options) => api.client.session.message({
-              sessionID: request.sessionID, messageID,
-            }, options)));
-            try {
-              const message = await messages.get(key);
-              const part = message.parts?.find((p) => p.type === "tool" && p.callID === callID);
-              // OpenCode can retain pending requests after abort. Status alone is
-              // insufficient: the same session may already be running a new turn.
-              if (terminalTool(part)) return;
-            } catch {
-              validated = false;
+      await Promise.all(
+        [["permission", permissions], ["question", questions]].flatMap(([kind, requests]) =>
+          requests.map(async (request) => {
+            if (ctx.deleted.has(request.sessionID)) return;
+            if (request.tool) {
+              const { messageID, callID } = request.tool;
+              const key = `${request.sessionID}:${messageID}`;
+              if (!messages.has(key)) {
+                messages.set(
+                  key,
+                  read(ctx, (options) =>
+                    api.client.session.message({
+                      sessionID: request.sessionID,
+                      messageID,
+                    }, options)),
+                );
+              }
+              try {
+                const message = await messages.get(key);
+                const part = message.parts?.find((p) => p.type === "tool" && p.callID === callID);
+                // OpenCode can retain pending requests after abort. Status alone is
+                // insufficient: the same session may already be running a new turn.
+                if (terminalTool(part)) return;
+              } catch {
+                validated = false;
+              }
             }
-          }
-          if (!ctx.deleted.has(request.sessionID)) blockers.set(`${kind}:${request.id}`, request);
-        })));
+            if (!ctx.deleted.has(request.sessionID)) blockers.set(`${kind}:${request.id}`, request);
+          })
+        ),
+      );
       if (!current(ctx)) return;
-      ctx.statuses = new Map(Object.entries(statuses)
-        .filter(([id, status]) => !ctx.deleted.has(id) && (status.type === "busy" || status.type === "retry")));
+      ctx.statuses = new Map(
+        Object.entries(statuses)
+          .filter(([id, status]) => !ctx.deleted.has(id) && (status.type === "busy" || status.type === "retry")),
+      );
       ctx.blockers = blockers;
       // Preserve deltas until hydration succeeds, including retry backoff:
       // a later snapshot must not revive a replied or cancelled request.
@@ -351,10 +368,22 @@ async function tui(api) {
       const boundary = context?.settled ? undefined : context?.selected;
       context?.controller?.abort();
       const ctx = {
-        route: id, boundary, controller: new AbortController(), sessions: new Map(), lookups: new Map(),
-        statuses: new Map(), blockers: new Map(), errors: new Set(), deleted: new Set(),
-        events: [], hydrated: false, loading: false, resolving: false,
-        retryAt: Infinity, selectionAt: 0, retryIndex: 0,
+        route: id,
+        boundary,
+        controller: new AbortController(),
+        sessions: new Map(),
+        lookups: new Map(),
+        statuses: new Map(),
+        blockers: new Map(),
+        errors: new Set(),
+        deleted: new Set(),
+        events: [],
+        hydrated: false,
+        loading: false,
+        resolving: false,
+        retryAt: Infinity,
+        selectionAt: 0,
+        retryIndex: 0,
       };
       context = ctx;
       reconcile(ctx);
@@ -378,18 +407,29 @@ async function tui(api) {
   }
 
   const subscriptions = [
-    "session.created", "session.updated", "session.deleted", "session.status", "session.idle", "session.error",
-    "permission.asked", "permission.replied", "question.asked", "question.replied", "question.rejected",
+    "session.created",
+    "session.updated",
+    "session.deleted",
+    "session.status",
+    "session.idle",
+    "session.error",
+    "permission.asked",
+    "permission.replied",
+    "question.asked",
+    "question.replied",
+    "question.rejected",
     "message.part.updated",
-  ].map((type) => api.event.on(type, (event) => {
-    if (type === "message.part.updated" && !terminalTool(event.properties?.part)) return;
-    syncSelection();
-    const ctx = context;
-    if (!ctx || ctx.settled) return;
-    if (ctx.loading || !ctx.hydrated) ctx.events.push(event);
-    apply(ctx, event);
-    reconcile(ctx);
-  }));
+  ].map((type) =>
+    api.event.on(type, (event) => {
+      if (type === "message.part.updated" && !terminalTool(event.properties?.part)) return;
+      syncSelection();
+      const ctx = context;
+      if (!ctx || ctx.settled) return;
+      if (ctx.loading || !ctx.hydrated) ctx.events.push(event);
+      apply(ctx, event);
+      reconcile(ctx);
+    })
+  );
   for (const type of ["server.connected", "server.instance.disposed", "global.disposed"]) {
     subscriptions.push(api.event.on(type, () => syncSelection(true)));
   }

@@ -134,8 +134,8 @@ def close_issue(internal_id: str, state_id: str) -> bool:
 def main() -> None:
     if len(sys.argv) < 4:
         print(
-            "Usage: verify_and_close.py ISSUE-ID --commit owner/repo@sha \"note\"\n"
-            "       verify_and_close.py ISSUE-ID --pr owner/repo#N \"note\"",
+            'Usage: verify_and_close.py ISSUE-ID --commit owner/repo@sha "note"\n'
+            '       verify_and_close.py ISSUE-ID --pr owner/repo#N "note"',
             file=sys.stderr,
         )
         raise SystemExit(2)
@@ -149,7 +149,9 @@ def main() -> None:
         elif flag == "--pr":
             evidence_line = verify_pr(ref)
         else:
-            print(f"Unknown evidence flag: {flag} (use --commit or --pr)", file=sys.stderr)
+            print(
+                f"Unknown evidence flag: {flag} (use --commit or --pr)", file=sys.stderr
+            )
             raise SystemExit(2)
 
         print(f"Verified: {evidence_line}")

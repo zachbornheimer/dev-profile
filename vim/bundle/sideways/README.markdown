@@ -6,7 +6,7 @@ The plugin defines two commands, `:SidewaysLeft` and `:SidewaysRight`, which
 move the item under the cursor left or right, where an "item" is defined by a
 delimiter. As an example:
 
-``` python
+```python
 def function(one, two, three):
     pass
 ```
@@ -14,7 +14,7 @@ def function(one, two, three):
 Placing the cursor on "two" and executing `:SidewaysLeft`, the "one" and "two"
 arguments will switch their places, resulting in this:
 
-``` python
+```python
 def function(two, one, three):
     pass
 ```
@@ -26,7 +26,7 @@ different languages that use round braces to denote function calls.
 
 For ruby and eruby, it detects **method calls without braces** as well:
 
-``` ruby
+```ruby
 link_to user_registration_path, 'Something'
 # changes to:
 link_to 'Something', user_registration_path
@@ -34,7 +34,7 @@ link_to 'Something', user_registration_path
 
 Apart from functions, it works for **square-bracket lists** in dynamic languages:
 
-``` python
+```python
 list = [one, [two, four, five], three]
 ```
 
@@ -44,17 +44,16 @@ plugin takes into consideration nested structures.
 
 It also works for multiline lists. Try experimenting with this example:
 
-``` html
-<div class="example"
-     style="color: red;"
-     something="other">
+```html
+<div class="example" style="color: red" something="other">
   Example
 </div>
 ```
 
 It's highly recommended to map the two main commands to convenient keys. For
 example, mapping them to `<c-h>` and `<c-l>` would look like this:
-``` vim
+
+```vim
 nnoremap <c-h> :SidewaysLeft<cr>
 nnoremap <c-l> :SidewaysRight<cr>
 ```
@@ -65,27 +64,36 @@ The plugin also provides the commands `:SidewaysJumpLeft` and
 Other things that sideways works for:
 
 **CSS declarations**:
-``` css
-a { color: #fff; background: blue; text-decoration: underline; }
+
+```css
+a {
+  color: #fff;
+  background: blue;
+  text-decoration: underline;
+}
 ```
 
 **Lists within CSS declarations**:
-``` css
+
+```css
 border-radius: 20px 0 0 20px;
 ```
 
 **HTML attributes**:
-``` html
+
+```html
 <input name="one" id="two" class="three" />
 ```
 
 **Handlebars components**:
-``` handlebars
+
+```handlebars
 {{parent/some-component one=two three="four" five=(action 'six')}}
 ```
 
 **Cucumber tables**:
-``` cucumber
+
+```cucumber
 Examples:
   | input_1 | input_2 | button | output |
   | 20      | 30      | add    | 50     |
@@ -95,24 +103,25 @@ Examples:
 
 **Rust template arguments**:
 
-``` rust
+```rust
 let dict = Hash<String, Vec<String>>::new();
 ```
 
 **Rust return type** (a special case since there's always just one, useful as a text object):
 
-``` rust
+```rust
 fn example() -> Result<String, String> {
 ```
 
 **Go lists**:
-``` go
+
+```go
 []string{"One", "Two", "Three"}
 ```
 
 **C++ templates**:
 
-``` cpp
+```cpp
 /*
  * Relies on "<" being surrounded by non-whitespace, or considers it a
  * comparison. Parsing C++ is tricky.
@@ -121,7 +130,8 @@ std::unordered_map<k, v>()
 ```
 
 **Javascript-like objects**:
-``` python
+
+```python
 dict = {one: 1, two: 2, three: 3}
 ```
 
@@ -139,7 +149,7 @@ There are two mappings provided:
 These are the outer and inner text objects, respectively. To use them, you
 need to create mappings in your configuration files. Something like this:
 
-``` vim
+```vim
 omap aa <Plug>SidewaysArgumentTextobjA
 xmap aa <Plug>SidewaysArgumentTextobjA
 omap ia <Plug>SidewaysArgumentTextobjI

@@ -74,7 +74,7 @@ def worktree_roots(cwd: str) -> tuple[Path, Path] | None:
         return None
     if not text.startswith(GITDIR_PREFIX):
         return None
-    gitdir = Path(text[len(GITDIR_PREFIX):].strip())
+    gitdir = Path(text[len(GITDIR_PREFIX) :].strip())
     if not gitdir.is_absolute():
         gitdir = (marker.parent / gitdir).resolve()
     parts = gitdir.parts
@@ -118,9 +118,7 @@ def decide(event: HookEvent) -> Decision | None:
     if _within(resolved, worktree):
         return None
     if _within(resolved, main_root):
-        return Decision.deny(
-            REASON.format(target=resolved, worktree=worktree)
-        )
+        return Decision.deny(REASON.format(target=resolved, worktree=worktree))
     return None
 
 

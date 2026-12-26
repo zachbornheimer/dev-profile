@@ -90,6 +90,9 @@ def test_windows_preserve_bounded_overlap_and_metadata() -> None:
         for i in range(5)
     ]
     chunks = windows(messages, 9, 3)
-    assert [[m.id for m in chunk] for chunk in chunks] == [["0", "1", "2"], ["2", "3", "4"]]
+    assert [[m.id for m in chunk] for chunk in chunks] == [
+        ["0", "1", "2"],
+        ["2", "3", "4"],
+    ]
     assert all(sum(len(m.text) for m in chunk) <= 9 for chunk in chunks)
     assert chunks[1][0] == messages[2]

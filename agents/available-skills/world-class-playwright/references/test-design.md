@@ -36,11 +36,11 @@ Name tests after the behavior they prove. Put issue IDs in Playwright annotation
 or other repository-standard metadata, not at the front of every title.
 
 ```ts
-test('payment shows the premium selected during quoting', {
-  annotation: { type: 'issue', description: 'SAH-9904' },
+test("payment shows the premium selected during quoting", {
+  annotation: { type: "issue", description: "SAH-9904" },
 }, async ({ payment }) => {
   // ...
-})
+});
 ```
 
 When converting a batch of tickets into tests, cluster requirements by product
@@ -77,24 +77,24 @@ explicit executable marker and CI MUST reject that marker. The examples use
 `@characterization-only`:
 
 ```ts
-test('@characterization-only current checkout incorrectly accepts an expired card', async ({ checkout }) => {
-  await checkout.submit(expiredCard())
+test("@characterization-only current checkout incorrectly accepts an expired card", async ({ checkout }) => {
+  await checkout.submit(expiredCard());
 
   // Intentionally documents the defect only. This assertion must never merge.
-  await expect(checkout.confirmation).toBeVisible()
-})
+  await expect(checkout.confirmation).toBeVisible();
+});
 ```
 
 After characterization, rewrite the same scenario as the permanent contract and
 remove the marker:
 
 ```ts
-test('declines an expired card without creating an order', async ({ checkout, orderApi }) => {
-  const order = await checkout.submit(expiredCard())
+test("declines an expired card without creating an order", async ({ checkout, orderApi }) => {
+  const order = await checkout.submit(expiredCard());
 
-  await expect(checkout.paymentError).toHaveText('Card has expired')
-  await expect.poll(() => orderApi.countSubmitted(order.id)).toBe(0)
-})
+  await expect(checkout.paymentError).toHaveText("Card has expired");
+  await expect.poll(() => orderApi.countSubmitted(order.id)).toBe(0);
+});
 ```
 
 Do not use `test.skip`, `test.fixme`, expected-failure metadata, comments, or a
@@ -125,8 +125,8 @@ If the behavior requires a state, prove that the state exists before asserting
 what happens inside it.
 
 ```ts
-await expect(checkout.dialog).toBeVisible()
-await expect(checkout.submitButton).toBeEnabled()
+await expect(checkout.dialog).toBeVisible();
+await expect(checkout.submitButton).toBeEnabled();
 ```
 
 Do not turn required states into optional branches:
@@ -134,7 +134,7 @@ Do not turn required states into optional branches:
 ```ts
 // Wrong: a missing product contract becomes a green test.
 if (await checkout.dialog.count()) {
-  await expect(checkout.submitButton).toBeEnabled()
+  await expect(checkout.submitButton).toBeEnabled();
 }
 ```
 
@@ -155,10 +155,10 @@ run happens to produce:
 
 ```ts
 // Wrong when this configuration has one expected action.
-const action = saveButton.or(submitButton).first()
+const action = saveButton.or(submitButton).first();
 
 // Wrong when fixed input should produce one deterministic result.
-await expect(result).toContainText(/approved|declined|try again/)
+await expect(result).toContainText(/approved|declined|try again/);
 ```
 
 If several outcomes are genuinely supported, encode the cause of each outcome in

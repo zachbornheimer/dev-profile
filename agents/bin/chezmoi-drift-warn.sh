@@ -22,16 +22,16 @@ AUDIT_ROOTS="$HOME/.agents $HOME/.claude"
 HOOK_NAME=chezmoi-drift-warn
 
 if ! command -v chezmoi >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
-  hc_log "$HOOK_NAME" allow "chezmoi-or-jq-missing"
-  exit 0
+	hc_log "$HOOK_NAME" allow "chezmoi-or-jq-missing"
+	exit 0
 fi
 
 # shellcheck disable=SC2086
 diff_output=$(chezmoi diff -r $AUDIT_ROOTS 2>&1)
 diff_status=$?
 if [ "$diff_status" -ne 0 ]; then
-  hc_log "$HOOK_NAME" allow "chezmoi-diff-failed-exit-${diff_status}"
-  exit 0
+	hc_log "$HOOK_NAME" allow "chezmoi-diff-failed-exit-${diff_status}"
+	exit 0
 fi
 
 differing_count=$(printf '%s\n' "$diff_output" | grep -c '^diff --git')
@@ -41,7 +41,7 @@ differing_count=$(printf '%s\n' "$diff_output" | grep -c '^diff --git')
 message="chezmoi-drift: $differing_count file(s) differ between the live ~/.agents or ~/.claude tree and the chezmoi source. Run \`~/.agents/bin/chezmoi-drift.sh --report\` before a \`chezmoi apply\` — it may revert an unlanded edit."
 
 jq -n --arg ctx "$message" \
-  '{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$ctx}}' 2>/dev/null ||
-  printf '%s\n' "$message"
+	'{hookSpecificOutput:{hookEventName:"SessionStart", additionalContext:$ctx}}' 2>/dev/null ||
+	printf '%s\n' "$message"
 
 exit 0

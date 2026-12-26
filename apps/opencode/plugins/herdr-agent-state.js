@@ -66,12 +66,13 @@ function requestOnce(method, params) {
     return Promise.resolve();
   }
 
-  const socketEndpoint =
-    process.platform === "win32" ? `\\\\.\\pipe\\${socketPath}` : socketPath;
+  const socketEndpoint = process.platform === "win32" ? `\\\\.\\pipe\\${socketPath}` : socketPath;
 
-  const requestId = `${SOURCE}:${Date.now()}:${Math.floor(Math.random() * 1_000_000)
-    .toString()
-    .padStart(6, "0")}`;
+  const requestId = `${SOURCE}:${Date.now()}:${
+    Math.floor(Math.random() * 1_000_000)
+      .toString()
+      .padStart(6, "0")
+  }`;
   const request = {
     id: requestId,
     method,
@@ -128,16 +129,16 @@ function ownsLocalLifecycle() {
   }
   // These local clients have no TUI plugin. Shared servers and the TUI worker
   // cannot identify their attached panes; their lifecycle belongs to each TUI.
-  return args[0] === "run" ||
-    (!["serve", "web", "attach"].includes(args[0]) && args.includes("--mini"));
+  return args[0] === "run"
+    || (!["serve", "web", "attach"].includes(args[0]) && args.includes("--mini"));
 }
 
 export const HerdrAgentStatePlugin = async () => {
   if (
-    !ownsLocalLifecycle() ||
-    process.env.HERDR_ENV !== "1" ||
-    !process.env.HERDR_SOCKET_PATH ||
-    !process.env.HERDR_PANE_ID
+    !ownsLocalLifecycle()
+    || process.env.HERDR_ENV !== "1"
+    || !process.env.HERDR_SOCKET_PATH
+    || !process.env.HERDR_PANE_ID
   ) {
     return {};
   }

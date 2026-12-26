@@ -91,8 +91,14 @@ Returns an async function that executes `fn` in a transaction. Has `.deferred`, 
 
 ```javascript
 const transfer = conn.transaction(async (from, to, amount) => {
-  await conn.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", [amount, from]);
-  await conn.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", [amount, to]);
+  await conn.execute("UPDATE accounts SET balance = balance - ? WHERE id = ?", [
+    amount,
+    from,
+  ]);
+  await conn.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?", [
+    amount,
+    to,
+  ]);
 });
 await transfer(1, 2, 100);
 ```
@@ -111,7 +117,7 @@ Execute and return info about affected rows.
 
 ```javascript
 const info = await stmt.run(["Alice"]);
-console.log(info.changes);        // 1
+console.log(info.changes); // 1
 console.log(info.lastInsertRowid); // 1
 ```
 
@@ -168,7 +174,10 @@ Whether the statement returns data (`true` for SELECT, `false` for INSERT/UPDATE
 A Connection is **single-stream** — concurrent calls are automatically serialized. For parallel queries, create multiple connections:
 
 ```javascript
-const config = { url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN };
+const config = {
+  url: process.env.TURSO_URL,
+  authToken: process.env.TURSO_TOKEN,
+};
 
 const [users, orders] = await Promise.all([
   connect(config).execute("SELECT * FROM users WHERE active = 1"),
@@ -201,7 +210,9 @@ await client.batch([
 ]);
 
 // Execute multiple statements
-await client.executeMultiple("INSERT INTO t VALUES (1); INSERT INTO t VALUES (2);");
+await client.executeMultiple(
+  "INSERT INTO t VALUES (1); INSERT INTO t VALUES (2);",
+);
 
 // Close (synchronous)
 client.close();
@@ -215,14 +226,14 @@ Vite does not expose `process.env` to client code by default, and with Bun the s
 
 ```javascript
 // vite.config.js
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
+  const env = loadEnv(mode, process.cwd(), "");
   return {
     define: {
-      'process.env.TURSO_DATABASE_URL': JSON.stringify(env.TURSO_DATABASE_URL),
-      'process.env.TURSO_AUTH_TOKEN': JSON.stringify(env.TURSO_AUTH_TOKEN),
+      "process.env.TURSO_DATABASE_URL": JSON.stringify(env.TURSO_DATABASE_URL),
+      "process.env.TURSO_AUTH_TOKEN": JSON.stringify(env.TURSO_AUTH_TOKEN),
     },
   };
 });
@@ -232,10 +243,10 @@ The third argument `''` to `loadEnv` removes the `VITE_` prefix requirement, so 
 
 ## Key Differences from Native SDK
 
-| Feature | Native (`@tursodatabase/database`) | Serverless (`@tursodatabase/serverless`) |
-|---------|------------------------------------|-----------------------------------------|
-| `prepare()` | Sync | **Async** (fetches column metadata) |
-| Transport | File I/O / OPFS | `fetch()` over HTTP |
-| Environment | Node.js, Browser (WASM) | Any runtime with `fetch()` |
-| `connect()` | Async (opens file) | Sync (no I/O until first query) |
-| Compat layer | Same package | `@tursodatabase/serverless/compat` |
+| Feature      | Native (`@tursodatabase/database`) | Serverless (`@tursodatabase/serverless`) |
+| ------------ | ---------------------------------- | ---------------------------------------- |
+| `prepare()`  | Sync                               | **Async** (fetches column metadata)      |
+| Transport    | File I/O / OPFS                    | `fetch()` over HTTP                      |
+| Environment  | Node.js, Browser (WASM)            | Any runtime with `fetch()`               |
+| `connect()`  | Async (opens file)                 | Sync (no I/O until first query)          |
+| Compat layer | Same package                       | `@tursodatabase/serverless/compat`       |

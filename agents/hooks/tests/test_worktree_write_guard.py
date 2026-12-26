@@ -77,7 +77,9 @@ def test_write_from_main_checkout_silent(hooks: HookRunner, trees) -> None:
     assert run_guard(hooks, main, target) == SILENT
 
 
-def test_write_to_scratch_outside_repo_silent(hooks: HookRunner, trees, tmp_path) -> None:
+def test_write_to_scratch_outside_repo_silent(
+    hooks: HookRunner, trees, tmp_path
+) -> None:
     """Scratch paths outside the main checkout are not the shared tree."""
     _main, wt = trees
     scratch = tmp_path / "scratch" / "note.txt"
@@ -103,7 +105,11 @@ def test_unrelated_tool_silent(hooks: HookRunner, trees) -> None:
     main, wt = trees
     run = hooks.run_payload(
         PY_HOOK,
-        {"tool_name": "Read", "tool_input": {"file_path": str(main / "seed.txt")}, "cwd": str(wt)},
+        {
+            "tool_name": "Read",
+            "tool_input": {"file_path": str(main / "seed.txt")},
+            "cwd": str(wt),
+        },
     )
     assert run.decision == SILENT
 

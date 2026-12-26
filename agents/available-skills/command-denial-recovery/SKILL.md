@@ -5,7 +5,7 @@ description: Use the moment a tool the task depends on is denied, blocked, or "n
 
 # Command denial recovery
 
-A denial is information about *which tool*, not about *whether the work is possible*.
+A denial is information about _which tool_, not about _whether the work is possible_.
 
 ## The rule
 

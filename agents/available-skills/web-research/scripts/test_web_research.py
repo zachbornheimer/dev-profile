@@ -47,7 +47,9 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(got.bind, "stated")
 
     def test_one_cheap_subagent(self) -> None:
-        text = "Have a subagent do web research on the ideal ticket. use a cheaper model"
+        text = (
+            "Have a subagent do web research on the ideal ticket. use a cheaper model"
+        )
         got = wr.route_message(text, TODAY)
         self.assertEqual(got.workers, 1)
         self.assertTrue(got.cheap_model)
@@ -73,7 +75,9 @@ class RouteTests(unittest.TestCase):
         self.assertFalse(got.write_file)
 
     def test_challenge_voids_memory_and_binds_the_thread(self) -> None:
-        got = wr.route_message("Can you do research on this? i don't think you're right", TODAY)
+        got = wr.route_message(
+            "Can you do research on this? i don't think you're right", TODAY
+        )
         self.assertTrue(got.challenge)
         self.assertEqual(got.bind, "thread")
         self.assertEqual(got.not_before, "2026-01-01")
@@ -104,9 +108,15 @@ class QuoteTests(unittest.TestCase):
     page = "Ice floats because it is less dense\nthan liquid water."
 
     def test_whitespace_does_not_save_a_paraphrase(self) -> None:
-        self.assertIsNone(wr.quote_in_page("Ice floats because it is less dense than liquid water.", self.page))
+        self.assertIsNone(
+            wr.quote_in_page(
+                "Ice floats because it is less dense than liquid water.", self.page
+            )
+        )
         self.assertEqual(
-            wr.quote_in_page("Ice floats because it is lighter than liquid water.", self.page),
+            wr.quote_in_page(
+                "Ice floats because it is lighter than liquid water.", self.page
+            ),
             "quote is not in the page",
         )
 

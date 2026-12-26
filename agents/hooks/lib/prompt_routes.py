@@ -21,7 +21,9 @@ class Routed:
     argv: tuple[str, ...]
 
 
-def routes_for(answers: Mapping[str, object], routes: Sequence[Route]) -> tuple[Routed, ...]:
+def routes_for(
+    answers: Mapping[str, object], routes: Sequence[Route]
+) -> tuple[Routed, ...]:
     """Every route whose field is a number at or above its bar, in table order.
 
     A missing field, a bool, or a choice does not match. A yes/no answer is P(yes).

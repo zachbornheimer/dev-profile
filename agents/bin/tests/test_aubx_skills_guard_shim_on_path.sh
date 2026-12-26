@@ -14,7 +14,10 @@ set -uo pipefail
 REAL_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 WRAPPER="$REAL_DIR/aubx-skills"
 GUARD="$REAL_DIR/aubx"
-[ -x "$GUARD" ] || { echo "FAIL - guard missing at $GUARD"; exit 1; }
+[ -x "$GUARD" ] || {
+	echo "FAIL - guard missing at $GUARD"
+	exit 1
+}
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -34,15 +37,20 @@ chmod +x "$TMP/installer/aubx"
 ln -s "$GUARD" "$TMP/shim/aubx"
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 PATH="$TMP/shim:$TMP/installer:$PATH" "$WRAPPER" add example/repo -g -y >"$TMP/run.log" 2>&1
 rc=$?
 
-assert "install exits 0"                "[ $rc -eq 0 ]"
-assert "guard symlink was skipped"      "grep -q '$TMP/installer/aubx' '$TMP/run.log'"
-assert "reached the real installer"     "[ -f '$TMP/argv.log' ]"
-assert "installer got the package"      "grep -q 'example/repo' '$TMP/argv.log' 2>/dev/null"
-assert "no confiner re-entry"           "! grep -q 'confiner re-entered itself' '$TMP/run.log'"
+assert "install exits 0" "[ $rc -eq 0 ]"
+assert "guard symlink was skipped" "grep -q '$TMP/installer/aubx' '$TMP/run.log'"
+assert "reached the real installer" "[ -f '$TMP/argv.log' ]"
+assert "installer got the package" "grep -q 'example/repo' '$TMP/argv.log' 2>/dev/null"
+assert "no confiner re-entry" "! grep -q 'confiner re-entered itself' '$TMP/run.log'"
 
 exit "$fail"

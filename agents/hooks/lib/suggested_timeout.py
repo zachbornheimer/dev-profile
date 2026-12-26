@@ -152,7 +152,9 @@ def observation_from_hyperfine(
     )
 
 
-def _hyperfine_times_and_exit_codes(payload: dict[str, object]) -> tuple[object, object]:
+def _hyperfine_times_and_exit_codes(
+    payload: dict[str, object],
+) -> tuple[object, object]:
     """Sample wall times and exit codes from a 1.x or 2.0 result object."""
     if "times" in payload or "exit_codes" in payload:
         return payload.get("times"), payload.get("exit_codes")
@@ -189,5 +191,7 @@ def _hyperfine_clock_summary(payload: dict[str, object]) -> dict[str, object]:
 def _clock_seconds(summary: dict[str, object], name: str) -> float:
     value = summary.get(name)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError(f"hyperfine JSON {name} must be a number, got {type(value).__name__}")
+        raise TypeError(
+            f"hyperfine JSON {name} must be a number, got {type(value).__name__}"
+        )
     return float(value)

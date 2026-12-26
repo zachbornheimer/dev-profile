@@ -127,7 +127,9 @@ class RequestShapeTests(unittest.TestCase):
             self.assertIn(flag_id, questions)
         self.assertNotIn("disposition", questions)
         product_questions = [q for q in questions if q.startswith("product@")]
-        self.assertLessEqual(len(product_questions), constants.FILE_TAXONOMY_SPECULATIVE_AREAS)
+        self.assertLessEqual(
+            len(product_questions), constants.FILE_TAXONOMY_SPECULATIVE_AREAS
+        )
 
     def test_strong_match_round1_is_kind_and_flags_only(self):
         tx = _small_taxonomy()
@@ -144,8 +146,12 @@ class RequestShapeTests(unittest.TestCase):
     def test_large_area_product_question_offers_four_to_eight_plus_other(self):
         tx = _small_taxonomy()
         question, _slugs = tc._product_question(tx, "area:big", [])
-        non_other = [k for k in question["criteria"] if k != constants.FILE_TAXONOMY_OTHER]
-        self.assertGreaterEqual(len(non_other), constants.FILE_TAXONOMY_LARGE_AREA_MIN_OPTIONS)
+        non_other = [
+            k for k in question["criteria"] if k != constants.FILE_TAXONOMY_OTHER
+        ]
+        self.assertGreaterEqual(
+            len(non_other), constants.FILE_TAXONOMY_LARGE_AREA_MIN_OPTIONS
+        )
         self.assertLessEqual(len(non_other), constants.FILE_PROJECT_CANDIDATE_LIMIT)
         self.assertIn(constants.FILE_TAXONOMY_OTHER, question["criteria"])
 
@@ -204,7 +210,9 @@ class BeamAndBackoffTests(unittest.TestCase):
         result = tc.classify(
             _observation("homelab-notes.md", "homelab nas gorillabank"), tx, flaky_ask
         )
-        self.assertTrue(result.file.reason.startswith("partial:") or result.resolved_depth >= 1)
+        self.assertTrue(
+            result.file.reason.startswith("partial:") or result.resolved_depth >= 1
+        )
 
 
 def _answer_everything(request, *, favor: str) -> dict:
@@ -226,7 +234,9 @@ def _answer_everything(request, *, favor: str) -> dict:
         choice = "spec" if question_id == "kind" and "spec" in keys else target
         if question_id == "kind":
             choice = "document" if "document" in keys else keys[0]
-            probabilities = {k: (0.8 if k == choice else 0.2 / max(n - 1, 1)) for k in keys}
+            probabilities = {
+                k: (0.8 if k == choice else 0.2 / max(n - 1, 1)) for k in keys
+            }
         answers[question_id] = {
             "type": "choice",
             "choice": choice,
@@ -317,7 +327,14 @@ class LegalityPropertyTests(unittest.TestCase):
             regenerable,
             loss_record,
         ) in itertools.product(
-            node_ids, constants.FILE_KINDS, levels, levels, levels, levels, levels, levels
+            node_ids,
+            constants.FILE_KINDS,
+            levels,
+            levels,
+            levels,
+            levels,
+            levels,
+            levels,
         ):
             flags = {
                 constants.FILE_FLAG_BACKUP: backup,
@@ -337,7 +354,9 @@ class LegalityPropertyTests(unittest.TestCase):
                 f"{node_id} {kind} {flags} -> {result.disposition} not in {legal}",
             )
             if private >= 0.5 or loss_record >= 0.5:
-                self.assertNotEqual(result.disposition, constants.FILE_DISPOSITION_TRASH_CANDIDATE)
+                self.assertNotEqual(
+                    result.disposition, constants.FILE_DISPOSITION_TRASH_CANDIDATE
+                )
 
     def test_loss_record_resolved_to_its_repo_leaf_routes_to_move_to_repo(self):
         # Tree-mode mirror of classify_file's loss-record guard: a coverage/gap
@@ -399,7 +418,9 @@ class NamedCaseTests(unittest.TestCase):
 
     def test_zbbio_readable_resolves_to_personal_docs(self):
         result = self._classify(
-            "ZBbio-readable.md", "Zach Bornheimer biography draft for career use.", favor="personal"
+            "ZBbio-readable.md",
+            "Zach Bornheimer biography draft for career use.",
+            favor="personal",
         )
         self.assertTrue(result.tree_path)
         self.assertTrue(

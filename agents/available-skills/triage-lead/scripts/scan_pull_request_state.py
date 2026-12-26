@@ -69,7 +69,9 @@ def main() -> None:
     def report_progress(count: int) -> None:
         print(f"  fetched {count} issues so far...", file=sys.stderr)
 
-    all_issues = fetch_all_issues(team_id, on_page=report_progress, issue_fields=ISSUE_FIELDS)
+    all_issues = fetch_all_issues(
+        team_id, on_page=report_progress, issue_fields=ISSUE_FIELDS
+    )
     issues = [i for i in all_issues if i["state"]["name"] == "Pull Request"]
     print(f"\n{len(issues)} tickets in 'Pull Request' state\n", file=sys.stderr)
 
@@ -95,7 +97,12 @@ def main() -> None:
 
         category = classify(pr_states)
         results[category].append(
-            {"identifier": issue["identifier"], "title": issue["title"], "url": issue["url"], "prs": pr_states}
+            {
+                "identifier": issue["identifier"],
+                "title": issue["title"],
+                "url": issue["url"],
+                "prs": pr_states,
+            }
         )
         if n % 50 == 0:
             print(f"  checked {n}/{len(issues)}...", file=sys.stderr)
@@ -112,7 +119,9 @@ def main() -> None:
     for item in results["PR_CLOSED_UNMERGED"]:
         print(f"{item['identifier']}  {item['title']}\n  {item['url']}")
 
-    print("\n== NO_PR_LINKED (stuck in Pull Request state with no PR attached at all) ==")
+    print(
+        "\n== NO_PR_LINKED (stuck in Pull Request state with no PR attached at all) =="
+    )
     for item in results["NO_PR_LINKED"][:20]:
         print(f"{item['identifier']}  {item['title']}\n  {item['url']}")
     if len(results["NO_PR_LINKED"]) > 20:

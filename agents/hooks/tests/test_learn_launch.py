@@ -47,6 +47,8 @@ def test_no_dispatch_flag_turns_dispatch_off() -> None:
     document = plan(launch(f"omp:{TARGET}", "--no-dispatch"))
     assert document["dispatch"] is False
     assert json.loads(document["command"][4])["dispatch"] is False
+
+
 def test_a_harness_id_is_the_workflow_source() -> None:
     assert plan(launch(f"omp:{TARGET}"))["source"] == f"omp:{TARGET}"
 

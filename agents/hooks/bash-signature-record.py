@@ -57,7 +57,9 @@ def _record_history(
     kept_lines: list[str] = []
     if history.exists():
         with contextlib.suppress(OSError):
-            for line in history.read_text(encoding="utf-8", errors="replace").splitlines():
+            for line in history.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines():
                 timestamp_field = line.split("\t", 1)[0]
                 try:
                     timestamp = int(timestamp_field)
@@ -100,7 +102,9 @@ def decide(event: HookEvent) -> Decision | None:
     if not signature:
         return None
 
-    _record_history(session_id, signature, outcome, Clock.from_env(), HookSettings.from_env())
+    _record_history(
+        session_id, signature, outcome, Clock.from_env(), HookSettings.from_env()
+    )
     # Reap after run_hook logs this decision (hook-common.sh parity: the
     # .sh's hc_log call for its own recording precedes the reap call, so
     # the reap's own log line always comes second). atexit fires after

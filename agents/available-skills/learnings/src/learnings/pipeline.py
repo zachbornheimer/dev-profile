@@ -92,12 +92,18 @@ async def prune(
     raw = await calls.request(
         "prune",
         "/v1/systemone",
-        {"model": JEV, "state": [m.model_dump() for m in messages], "questions": questions},
+        {
+            "model": JEV,
+            "state": [m.model_dump() for m in messages],
+            "questions": questions,
+        },
     )
     scores = DecisionResponse.model_validate(raw).answers
     if set(scores) != set(questions):
         raise ValueError("prune response has missing or unexpected answers")
-    kept = {i for i in range(len(messages)) if scores[f"m{i}"].noul >= settings.prune_floor}
+    kept = {
+        i for i in range(len(messages)) if scores[f"m{i}"].noul >= settings.prune_floor
+    }
     # Never prune a human correction or its adjacent reply/outcome/followup on a probability.
     for i, message in enumerate(messages):
         if message.role == "user":
@@ -107,23 +113,33 @@ async def prune(
     }
 
 
-async def consolidate(messages: list[Message], calls: Calls, settings: Settings) -> Extraction:
+async def consolidate(
+    messages: list[Message], calls: Calls, settings: Settings
+) -> Extraction:
     return await generate(
         messages,
         calls,
         GenerationSettings(
-            settings.instructions, settings.max_tokens, settings.recovery, settings.legacy
+            settings.instructions,
+            settings.max_tokens,
+            settings.recovery,
+            settings.legacy,
         ),
     )
 
 
-async def verify(item: Observation, context: list[Message], calls: Calls) -> dict[str, float]:
+async def verify(
+    item: Observation, context: list[Message], calls: Calls
+) -> dict[str, float]:
     raw = await calls.request(
         "verify",
         "/v1/systemone",
         {
             "model": JEV,
-            "state": {"candidate": item.model_dump(), "context": [m.model_dump() for m in context]},
+            "state": {
+                "candidate": item.model_dump(),
+                "context": [m.model_dump() for m in context],
+            },
             "questions": {
                 "supported": question(
                     "Is EVERY candidate claim/rating supported by the cited evidence "

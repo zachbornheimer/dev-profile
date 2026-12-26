@@ -33,21 +33,26 @@ STUB
 chmod +x "$TMP/real/aubx"
 
 fail=0
-assert() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+assert() {
+	if eval "$2"; then echo "ok   - $1"; else
+		echo "FAIL - $1"
+		fail=1
+	fi
+}
 
 run_case() { # name, PATH order
-  local name="$1" path="$2" rc
-  rm -f "$TMP/confined.log" "$TMP/real.log"
-  PATH="$path:$PATH" timeout 15 "$TMP/agents/bin/aubx" skills add example/repo --skill a1 -g -y \
-    >"$TMP/$name.log" 2>&1
-  rc=$?
-  assert "$name: exits 0 (no recursion/timeout)" "[ $rc -eq 0 ]"
-  assert "$name: routed to confiner"            "grep -q 'skills add example/repo --skill a1 -g -y' '$TMP/confined.log' 2>/dev/null"
-  assert "$name: installer never reached"       "[ ! -f '$TMP/real.log' ]"
-  assert "$name: no re-entry error"             "! grep -q 're-entered itself' '$TMP/$name.log'"
+	local name="$1" path="$2" rc
+	rm -f "$TMP/confined.log" "$TMP/real.log"
+	PATH="$path:$PATH" timeout 15 "$TMP/agents/bin/aubx" skills add example/repo --skill a1 -g -y \
+		>"$TMP/$name.log" 2>&1
+	rc=$?
+	assert "$name: exits 0 (no recursion/timeout)" "[ $rc -eq 0 ]"
+	assert "$name: routed to confiner" "grep -q 'skills add example/repo --skill a1 -g -y' '$TMP/confined.log' 2>/dev/null"
+	assert "$name: installer never reached" "[ ! -f '$TMP/real.log' ]"
+	assert "$name: no re-entry error" "! grep -q 're-entered itself' '$TMP/$name.log'"
 }
 
 run_case guard_dir_first "$TMP/agents/bin:$TMP/local/bin:$TMP/real"
-run_case symlink_first   "$TMP/local/bin:$TMP/agents/bin:$TMP/real"
+run_case symlink_first "$TMP/local/bin:$TMP/agents/bin:$TMP/real"
 
 exit "$fail"

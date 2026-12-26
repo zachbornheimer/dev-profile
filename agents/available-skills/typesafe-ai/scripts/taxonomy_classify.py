@@ -128,7 +128,9 @@ def _observation_state(observation: dict[str, Any]) -> dict[str, Any]:
         "excerpt": observation["excerpt"],
         "entries": observation["entries"],
         "source_dir": Path(observation["path"]).parent.name,
-        "loss_record_hint": classify_file.loss_record_filename_hint(observation["filename"]),
+        "loss_record_hint": classify_file.loss_record_filename_hint(
+            observation["filename"]
+        ),
     }
 
 
@@ -145,7 +147,9 @@ def _leaf_token_document_frequency(taxonomy: Taxonomy) -> dict[str, int]:
     return document_frequency
 
 
-def leaf_matches(observation: dict[str, Any], taxonomy: Taxonomy) -> list[tuple[str, float]]:
+def leaf_matches(
+    observation: dict[str, Any], taxonomy: Taxonomy
+) -> list[tuple[str, float]]:
     """Every taxonomy leaf scored against the file's tokens (IDF-weighted overlap,
     same shape as `classify_file._catalog_matches`), highest first."""
     document_frequency = _leaf_token_document_frequency(taxonomy)
@@ -170,7 +174,9 @@ def _area_of(taxonomy: Taxonomy, node: TaxonomyNode) -> str | None:
     return current.id if current.type == TAXONOMY_NODE_TYPE_AREA else None
 
 
-def area_prior(taxonomy: Taxonomy, scored_leaves: list[tuple[str, float]]) -> dict[str, float]:
+def area_prior(
+    taxonomy: Taxonomy, scored_leaves: list[tuple[str, float]]
+) -> dict[str, float]:
     """Area prior (design section 2.3) = the sum of shortlisted leaf scores under
     that area — decides which areas get a speculative `product@` question."""
     prior: dict[str, float] = {}
@@ -181,7 +187,9 @@ def area_prior(taxonomy: Taxonomy, scored_leaves: list[tuple[str, float]]) -> di
     return prior
 
 
-def strong_taxonomy_match(observation: dict[str, Any], taxonomy: Taxonomy) -> str | None:
+def strong_taxonomy_match(
+    observation: dict[str, Any], taxonomy: Taxonomy
+) -> str | None:
     """A repo leaf whose basename is both an exact filename segment and rare enough
     across the taxonomy to be unambiguous (mirrors
     `classify_file.strong_project_match`, scored over taxonomy leaves instead of the
@@ -190,12 +198,19 @@ def strong_taxonomy_match(observation: dict[str, Any], taxonomy: Taxonomy) -> st
     raw_segments = _filename_raw_segments(observation["filename"])
     best: tuple[str, float] | None = None
     for node in taxonomy.nodes.values():
-        if node.type != TAXONOMY_NODE_TYPE_LEAF or node.leaf_kind != "repo" or not node.project_key:
+        if (
+            node.type != TAXONOMY_NODE_TYPE_LEAF
+            or node.leaf_kind != "repo"
+            or not node.project_key
+        ):
             continue
         basename = node.project_key.rsplit("/", 1)[-1].lower()
         if basename not in raw_segments:
             continue
-        if document_frequency.get(basename, 99) > FILE_STRONG_MATCH_MAX_DOCUMENT_FREQUENCY:
+        if (
+            document_frequency.get(basename, 99)
+            > FILE_STRONG_MATCH_MAX_DOCUMENT_FREQUENCY
+        ):
             continue
         score = 1.0 / document_frequency.get(basename, 1)
         if best is None or score > best[1]:
@@ -225,7 +240,9 @@ def _shortlisted_products(
         :FILE_PROJECT_CANDIDATE_LIMIT
     ]
     if len(ranked) < FILE_TAXONOMY_LARGE_AREA_MIN_OPTIONS:
-        by_leaf_count = sorted(products, key=lambda product: -len(taxonomy.children_of(product.id)))
+        by_leaf_count = sorted(
+            products, key=lambda product: -len(taxonomy.children_of(product.id))
+        )
         for product in by_leaf_count:
             if len(ranked) >= FILE_TAXONOMY_LARGE_AREA_MIN_OPTIONS:
                 break
@@ -256,7 +273,10 @@ def _slug_choice(
 
 
 def _area_question(taxonomy: Taxonomy) -> tuple[dict[str, Any], dict[str, str]]:
-    options = [(area.id, area.criteria) for area in sorted(taxonomy.areas(), key=lambda a: a.id)]
+    options = [
+        (area.id, area.criteria)
+        for area in sorted(taxonomy.areas(), key=lambda a: a.id)
+    ]
     return _slug_choice(
         "Which area does `filename`/`excerpt`/`entries` belong to?",
         options,
@@ -276,7 +296,9 @@ def _product_question(
     )
 
 
-def _leaf_question(taxonomy: Taxonomy, product_id: str) -> tuple[dict[str, Any], dict[str, str]]:
+def _leaf_question(
+    taxonomy: Taxonomy, product_id: str
+) -> tuple[dict[str, Any], dict[str, str]]:
     leaves = sorted(taxonomy.children_of(product_id), key=lambda leaf: leaf.id)
     options = [(leaf.id, leaf.criteria) for leaf in leaves]
     return _slug_choice(
@@ -304,7 +326,9 @@ def geometric_mean_score(edges: list[Edge]) -> float:
     counted = [edge.probability for edge in edges if edge.counted]
     if not counted:
         return 1.0
-    log_mean = sum(math.log(max(p, FILE_TAXONOMY_PROB_EPSILON)) for p in counted) / len(counted)
+    log_mean = sum(math.log(max(p, FILE_TAXONOMY_PROB_EPSILON)) for p in counted) / len(
+        counted
+    )
     return math.exp(log_mean)
 
 
@@ -321,7 +345,9 @@ def _prefix_mass_by_depth(edges: list[Edge]) -> dict[int, float]:
     return mass_by_depth
 
 
-def resolve_depth(edges: list[Edge], floors: dict[int, float] | None = None) -> tuple[int, float]:
+def resolve_depth(
+    edges: list[Edge], floors: dict[int, float] | None = None
+) -> tuple[int, float]:
     """Back off from the deepest node up the path to the deepest one whose prefix
     mass still clears its floor (design section 3); root (depth 0, mass 1.0) always
     qualifies, so this never fails to return."""
@@ -354,7 +380,9 @@ class _RoundState:
     scored_leaves: list[tuple[str, float]] = field(default_factory=list)
     strong_match: str | None = None
     area_edge: Edge | None = None
-    area_distribution: dict[str, float] = field(default_factory=dict)  # every area's P(area)
+    area_distribution: dict[str, float] = field(
+        default_factory=dict
+    )  # every area's P(area)
     product_edges: dict[str, Edge] = field(default_factory=dict)  # area_id -> edge
     leaf_edges: dict[str, Edge] = field(default_factory=dict)  # product_id -> edge
     asked_product_areas: set[str] = field(default_factory=set)
@@ -363,7 +391,9 @@ class _RoundState:
     partial_reason: str | None = None
 
 
-def _build_round_1(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
+def _build_round_1(
+    state: _RoundState,
+) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
     """Round 1 (design section 2.4): `area`, `kind`, the 5 flag Nouls, and a
     speculative `product@<area>` Choice for the top `FILE_TAXONOMY_SPECULATIVE_AREAS`
     prior areas. A strong match skips `area`/`product@` entirely — the path is
@@ -375,7 +405,9 @@ def _build_round_1(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[s
         questions[_AREA_QUESTION] = area_question
         slug_maps[_AREA_QUESTION] = area_slugs
         prior = area_prior(state.taxonomy, state.scored_leaves)
-        top_prior_areas = sorted(prior, key=lambda a: -prior[a])[:FILE_TAXONOMY_SPECULATIVE_AREAS]
+        top_prior_areas = sorted(prior, key=lambda a: -prior[a])[
+            :FILE_TAXONOMY_SPECULATIVE_AREAS
+        ]
         for area_id in top_prior_areas:
             question_id = f"{_PRODUCT_QUESTION_PREFIX}{area_id}"
             product_question, product_slugs = _product_question(
@@ -395,29 +427,40 @@ def _build_round_1(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[s
 
 
 def _read_round_1(
-    state: _RoundState, answers_by_id: dict[str, Any], slug_maps: dict[str, dict[str, str]]
+    state: _RoundState,
+    answers_by_id: dict[str, Any],
+    slug_maps: dict[str, dict[str, str]],
 ) -> None:
     if state.strong_match is not None:
         return
     area_slugs = slug_maps[_AREA_QUESTION]
     area_slug, area_probabilities = _read_choice(answers_by_id, _AREA_QUESTION)
     state.area_distribution = {
-        area_slugs[slug]: p for slug, p in area_probabilities.items() if slug in area_slugs
+        area_slugs[slug]: p
+        for slug, p in area_probabilities.items()
+        if slug in area_slugs
     }
     node_id = area_slugs.get(area_slug)
     if node_id is not None:
         _, area_confidence = answers_module.choice(answers_by_id, _AREA_QUESTION)
         state.area_edge = Edge(
-            _AREA_QUESTION, node_id, area_probabilities.get(area_slug, 0.0), area_confidence
+            _AREA_QUESTION,
+            node_id,
+            area_probabilities.get(area_slug, 0.0),
+            area_confidence,
         )
     for area_id in list(state.asked_product_areas):
         question_id = f"{_PRODUCT_QUESTION_PREFIX}{area_id}"
         if question_id not in answers_by_id:
             continue
-        _record_product_answer(state, area_id, question_id, answers_by_id, slug_maps[question_id])
+        _record_product_answer(
+            state, area_id, question_id, answers_by_id, slug_maps[question_id]
+        )
 
 
-def _read_choice(answers_by_id: dict[str, Any], question_id: str) -> tuple[str, dict[str, float]]:
+def _read_choice(
+    answers_by_id: dict[str, Any], question_id: str
+) -> tuple[str, dict[str, float]]:
     choice, _confidence = answers_module.choice(answers_by_id, question_id)
     probabilities = answers_module.choice_distribution(answers_by_id, question_id)
     return choice, probabilities
@@ -434,7 +477,9 @@ def _record_product_answer(
     node_id = slug_to_node.get(slug)
     if node_id is None:
         return
-    state.product_edges[area_id] = Edge(question_id, node_id, probabilities.get(slug, 0.0), 0.0)
+    state.product_edges[area_id] = Edge(
+        question_id, node_id, probabilities.get(slug, 0.0), 0.0
+    )
 
 
 def _record_leaf_answer(
@@ -448,7 +493,9 @@ def _record_leaf_answer(
     node_id = slug_to_node.get(slug)
     if node_id is None:
         return
-    state.leaf_edges[product_id] = Edge(question_id, node_id, probabilities.get(slug, 0.0), 0.0)
+    state.leaf_edges[product_id] = Edge(
+        question_id, node_id, probabilities.get(slug, 0.0), 0.0
+    )
 
 
 def _beam_product_ids(state: _RoundState) -> list[str]:
@@ -466,7 +513,9 @@ def _beam_product_ids(state: _RoundState) -> list[str]:
     return [product_id for product_id, _score in scored[:FILE_TAXONOMY_BEAM_WIDTH]]
 
 
-def _build_round_2(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[str, str]]] | None:
+def _build_round_2(
+    state: _RoundState,
+) -> tuple[dict[str, Any], dict[str, dict[str, str]]] | None:
     """Round 2 (design section 2.4): `product@` for frontier areas not yet asked,
     plus `leaf@` for every multi-leaf product already among the top-3 depth-2
     partials from round 1's speculative answers."""
@@ -478,8 +527,12 @@ def _build_round_2(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[s
     # by P(area) excluding `other`, plus whatever area already got a speculative
     # product@ answer in round 1 (so a round-1 speculative pick outside the top-3 by
     # probability, but already answered, is still asked its remaining questions).
-    ranked_areas = sorted(state.area_distribution, key=lambda a: -state.area_distribution[a])
-    frontier_areas = set(ranked_areas[:FILE_TAXONOMY_BEAM_WIDTH]) | set(state.product_edges)
+    ranked_areas = sorted(
+        state.area_distribution, key=lambda a: -state.area_distribution[a]
+    )
+    frontier_areas = set(ranked_areas[:FILE_TAXONOMY_BEAM_WIDTH]) | set(
+        state.product_edges
+    )
     for area_id in sorted(frontier_areas):
         if area_id in state.asked_product_areas:
             continue
@@ -504,7 +557,9 @@ def _build_round_2(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[s
 
 
 def _read_round_2_or_3(
-    state: _RoundState, answers_by_id: dict[str, Any], slug_maps: dict[str, dict[str, str]]
+    state: _RoundState,
+    answers_by_id: dict[str, Any],
+    slug_maps: dict[str, dict[str, str]],
 ) -> None:
     for area_id in list(state.asked_product_areas):
         question_id = f"{_PRODUCT_QUESTION_PREFIX}{area_id}"
@@ -520,7 +575,9 @@ def _read_round_2_or_3(
             )
 
 
-def _build_round_3(state: _RoundState) -> tuple[dict[str, Any], dict[str, dict[str, str]]] | None:
+def _build_round_3(
+    state: _RoundState,
+) -> tuple[dict[str, Any], dict[str, dict[str, str]]] | None:
     """Round 3: only `leaf@` for surviving depth-2 partials that still lack one."""
     if state.strong_match is not None:
         return None
@@ -586,7 +643,10 @@ def _alternate_paths(state: _RoundState) -> list[tuple[list[Edge], float]]:
         area_probability = (
             1.0 if area_id == state.area_edge.node_id else state.area_edge.probability
         )
-        path = [Edge(_AREA_QUESTION, area_id, area_probability, 0.0, counted=False), product_edge]
+        path = [
+            Edge(_AREA_QUESTION, area_id, area_probability, 0.0, counted=False),
+            product_edge,
+        ]
         leaf_edge = state.leaf_edges.get(product_edge.node_id)
         if leaf_edge is not None:
             path.append(leaf_edge)
@@ -628,7 +688,8 @@ def resolve_path(state: _RoundState) -> TaxonomyResolution:
     if state.partial_reason:
         reason = f"partial: {state.partial_reason}"
     alternates = tuple(
-        (tuple(edge.node_id for edge in path), score) for path, score in _alternate_paths(state)
+        (tuple(edge.node_id for edge in path), score)
+        for path, score in _alternate_paths(state)
     )
     return TaxonomyResolution(
         resolved_node,
@@ -675,7 +736,9 @@ class TaxonomyFileResult:
         return payload
 
 
-def classify(observation: dict[str, Any], taxonomy: Taxonomy, ask: Ask) -> TaxonomyFileResult:
+def classify(
+    observation: dict[str, Any], taxonomy: Taxonomy, ask: Ask
+) -> TaxonomyFileResult:
     """Orchestrates up to `FILE_TAXONOMY_MAX_ROUNDS` batched TypeSafe calls, then
     resolves the beam and computes the disposition (design sections 2-5). `ask` is
     the only network-touching dependency (the facade a caller injects)."""
@@ -684,9 +747,13 @@ def classify(observation: dict[str, Any], taxonomy: Taxonomy, ask: Ask) -> Taxon
     state.strong_match = strong_taxonomy_match(observation, taxonomy)
 
     questions_1, slugs_1 = _build_round_1(state)
-    answers_1 = ask({"state": _observation_state(observation), "questions": questions_1})
+    answers_1 = ask(
+        {"state": _observation_state(observation), "questions": questions_1}
+    )
     state.rounds_used = 1
-    kind, _kind_confidence = answers_module.choice(answers_1, classify_file.QUESTION_KIND)
+    kind, _kind_confidence = answers_module.choice(
+        answers_1, classify_file.QUESTION_KIND
+    )
     flags = {flag_id: answers_module.noul(answers_1, flag_id) for flag_id in FILE_FLAGS}
     # Round-1 malformed answers propagate to `classify_file.fallback` (design section
     # 2.4: "on an error in R1, the existing fallback") -- only round >= 2 failures are
@@ -701,7 +768,9 @@ def classify(observation: dict[str, Any], taxonomy: Taxonomy, ask: Ask) -> Taxon
             break
         questions, slug_maps = planned
         try:
-            round_answers = ask({"state": _observation_state(observation), "questions": questions})
+            round_answers = ask(
+                {"state": _observation_state(observation), "questions": questions}
+            )
             state.rounds_used = round_number
             _read_round_2_or_3(state, round_answers, slug_maps)
         except (ValueError, KeyError) as exc:
@@ -728,7 +797,8 @@ def classify(observation: dict[str, Any], taxonomy: Taxonomy, ask: Ask) -> Taxon
             for edge in resolution.edges
         ),
         alternates=tuple(
-            {"tree_path": list(path), "path_score": score} for path, score in resolution.alternates
+            {"tree_path": list(path), "path_score": score}
+            for path, score in resolution.alternates
         ),
         rounds=state.rounds_used,
         taxonomy_version=taxonomy.taxonomy_version,
@@ -756,8 +826,14 @@ def _has_linear_sibling(taxonomy: Taxonomy, node: TaxonomyNode | None) -> str | 
     return None
 
 
-def _legal_dispositions(taxonomy: Taxonomy, node: TaxonomyNode | None) -> tuple[str, ...]:
-    linear_extra = (FILE_DISPOSITION_FILE_TO_LINEAR,) if _has_linear_sibling(taxonomy, node) else ()
+def _legal_dispositions(
+    taxonomy: Taxonomy, node: TaxonomyNode | None
+) -> tuple[str, ...]:
+    linear_extra = (
+        (FILE_DISPOSITION_FILE_TO_LINEAR,)
+        if _has_linear_sibling(taxonomy, node)
+        else ()
+    )
     if node is not None and node.id == PERSONAL_DOCS_PRODUCT_ID:
         # R6 (design section 4.1): a file resolved only to the personal-docs
         # product (no specific personal leaf won) still files to ~/Documents.
@@ -799,7 +875,9 @@ def _legal_dispositions(taxonomy: Taxonomy, node: TaxonomyNode | None) -> tuple[
     return base + linear_extra
 
 
-def _destination_hint(taxonomy: Taxonomy, node: TaxonomyNode | None, disposition: str) -> str:
+def _destination_hint(
+    taxonomy: Taxonomy, node: TaxonomyNode | None, disposition: str
+) -> str:
     if disposition in (
         FILE_DISPOSITION_TRASH_CANDIDATE,
         FILE_DISPOSITION_KEEP,
@@ -811,7 +889,11 @@ def _destination_hint(taxonomy: Taxonomy, node: TaxonomyNode | None, disposition
         return ""
     if node.type == TAXONOMY_NODE_TYPE_LEAF and node.leaf_kind == "personal":
         return node.destination or ""
-    if node.type == TAXONOMY_NODE_TYPE_LEAF and node.leaf_kind == "repo" and node.local_path:
+    if (
+        node.type == TAXONOMY_NODE_TYPE_LEAF
+        and node.leaf_kind == "repo"
+        and node.local_path
+    ):
         return str(Path(node.local_path).expanduser() / "docs")
     if node.id == PERSONAL_DOCS_PRODUCT_ID:
         return FILE_DEST_LIFE
@@ -898,15 +980,27 @@ def _decide(
     if disposition not in FILE_DISPOSITIONS:
         raise ValueError("computed taxonomy disposition outside the closed set")
     if disposition not in _legal_dispositions(taxonomy, node):
-        disposition, confidence, reason = FILE_DISPOSITION_KEEP, 0.0, "disposition illegal for node"
+        disposition, confidence, reason = (
+            FILE_DISPOSITION_KEEP,
+            0.0,
+            "disposition illegal for node",
+        )
         needs_triage = needs_ticket = needs_redaction = False
     elif confidence < FILE_DISPOSITION_CONFIDENCE_FLOORS[disposition]:
-        disposition, confidence, reason = FILE_DISPOSITION_KEEP, 0.0, REASON_BELOW_CONFIDENCE
+        disposition, confidence, reason = (
+            FILE_DISPOSITION_KEEP,
+            0.0,
+            REASON_BELOW_CONFIDENCE,
+        )
         needs_triage = needs_ticket = needs_redaction = False
 
     project = (
         node.project_key
-        if (node is not None and node.type == TAXONOMY_NODE_TYPE_LEAF and node.project_key)
+        if (
+            node is not None
+            and node.type == TAXONOMY_NODE_TYPE_LEAF
+            and node.project_key
+        )
         else FILE_PROJECT_NONE
     )
     return classify_file.FileResult(

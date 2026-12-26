@@ -123,9 +123,17 @@ def ensure_worktree(
     """Create the worktree, or switch to it when the branch already exists."""
     try:
         return switch_worktree(
-            wt_bin, repo_root, branch, dest, create=True, base=base, timeout_secs=timeout_secs
+            wt_bin,
+            repo_root,
+            branch,
+            dest,
+            create=True,
+            base=base,
+            timeout_secs=timeout_secs,
         )
     except WorktrunkError as exc:
         if ALREADY_EXISTS_HINT not in str(exc).lower():
             raise
-    return switch_worktree(wt_bin, repo_root, branch, dest, create=False, timeout_secs=timeout_secs)
+    return switch_worktree(
+        wt_bin, repo_root, branch, dest, create=False, timeout_secs=timeout_secs
+    )
