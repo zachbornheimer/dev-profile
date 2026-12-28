@@ -79,11 +79,12 @@ if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" ]]; then
 		exit 2
 	}
 	push_work="$(mktemp -d)"
-	push_trees=()
+	# The one tip checkout in flight. Each is removed as soon as its scan returns,
+	# so a push of thousands of tips never holds thousands of checkouts, and a
+	# killed run leaks at most this one.
+	tree=""
 	cleanup_push_trees() {
-		for tree in ${push_trees[@]+"${push_trees[@]}"}; do
-			git -C "${root}" worktree remove --force "${tree}" >/dev/null 2>&1 || true
-		done
+		[[ -z "${tree}" ]] || git -C "${root}" worktree remove --force "${tree}" >/dev/null 2>&1 || true
 		rm -rf "${push_work}"
 	}
 	trap cleanup_push_trees EXIT
@@ -111,7 +112,6 @@ if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" ]]; then
 	push_status=0
 	while read -r tip previous; do
 		tree="${push_work}/${tip}-${previous}"
-		push_trees+=("${tree}")
 		git -C "${root}" worktree add --detach --quiet "${tree}" "${tip}" || exit 2
 		status=0
 		inherited=()
@@ -121,6 +121,8 @@ if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" ]]; then
 		0 | 1) ((status <= push_status)) || push_status="${status}" ;;
 		*) push_status=2 ;;
 		esac
+		git -C "${root}" worktree remove --force "${tree}" || exit 2
+		tree=""
 	done <"${push_work}/unique-tips"
 	exit "${push_status}"
 fi

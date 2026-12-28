@@ -126,6 +126,78 @@ DEV_PROFILE_PUSH_REFS="${work}/missing-refs" gate legacy.ts
 [[ ${status} -eq 2 ]] || fail "unreadable push refs must fail closed, got ${status}"
 git restore legacy.ts
 
+# A push holds one tip checkout at a time, however many tips it has, and a
+# killed push leaves only the one in flight. The probe scanner counts worktrees
+# at every scan; the mktemp shim keeps this run's directories countable.
+export PROBE="${work}/probe" PROBE_REPO="${repo}"
+REAL_FOXGUARD="$(command -v foxguard)"
+REAL_MKTEMP="$(command -v mktemp)"
+export REAL_FOXGUARD REAL_MKTEMP
+mkdir -p "${PROBE}/bin" "${PROBE}/tmp"
+cat >"${PROBE}/bin/foxguard" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+git -C "${PROBE_REPO}" worktree list --porcelain | grep -c '^worktree ' >>"${PROBE}/counts"
+pwd -P >>"${PROBE}/scanned"
+[[ "${PWD##*/}" != "${KILL_AT:-}" ]] || kill -9 "$(cat "${PROBE}/parent")"
+exec "${REAL_FOXGUARD}" "$@"
+SH
+cat >"${PROBE}/bin/mktemp" <<'SH'
+#!/usr/bin/env bash
+exec "${REAL_MKTEMP}" -d "${PROBE}/tmp/tmp.XXXXXXXX"
+SH
+chmod +x "${PROBE}/bin/foxguard" "${PROBE}/bin/mktemp"
+
+: >"${push_refs}"
+for i in 1 2 3 4; do
+	tip="$(git commit-tree "clean^{tree}" -p clean -m "tip ${i}")"
+	printf 'refs/heads/tip%s %s refs/heads/tip%s %s\n' "${i}" "${tip}" "${i}" "${zero}" >>"${push_refs}"
+done
+PATH="${PROBE}/bin:${PATH}" DEV_PROFILE_PUSH_REFS="${push_refs}" gate legacy.ts
+[[ ${status} -eq 0 ]] || fail "four clean tips must pass, got ${status}: $(cat "${work}/out" "${work}/err")"
+[[ $(grep -c -- "-${zero}\$" "${PROBE}/scanned") -eq 4 ]] || fail "all four tips must be scanned: $(cat "${PROBE}/scanned")"
+max="$(sort -n "${PROBE}/counts" | tail -n 1)"
+# Main checkout, the tip in flight, and its scan's common-ancestor snapshot.
+[[ ${max} -le 3 ]] || fail "a four-tip push must hold one tip checkout at a time, saw ${max} worktrees"
+
+second="$(awk '{ print $2 }' "${push_refs}" | sort | sed -n 2p)"
+set +e
+# The pipe stays open until the orphaned scan of the second tip has exited too.
+# shellcheck disable=SC2016 # the inner shell expands its own pid and arguments
+KILL_AT="${second}-${zero}" PATH="${PROBE}/bin:${PATH}" DEV_PROFILE_PUSH_REFS="${push_refs}" \
+	bash -c 'echo "$$" >"${PROBE}/parent"; exec "$@"' _ "${helper}" --rules "${pack}" --target origin/main legacy.ts 2>&1 |
+	cat >"${work}/out"
+status=${PIPESTATUS[0]}
+set -e
+[[ ${status} -eq 137 ]] || fail "the push must have been killed, got ${status}: $(cat "${work}/out")"
+left_dirs=("${PROBE}/tmp"/*)
+[[ ${#left_dirs[@]} -eq 1 ]] || fail "a killed push must leave one mktemp dir, left: ${left_dirs[*]}"
+left="$(git worktree list --porcelain | grep '^worktree ' | tail -n +2)"
+[[ "${left}" == "worktree ${left_dirs[0]}/${second}-${zero}" ]] ||
+	fail "a killed push must leave only the in-flight tip checkout, left: ${left}"
+rm -rf "${left_dirs[0]}"
+git worktree prune
+
+# Two tips, in either scan order: both are scanned and one finding blocks.
+dirty_first="" clean_first=""
+for i in $(seq 1 64); do
+	dirty="$(git commit-tree "topic^{tree}" -p topic -m "dirty ${i}")"
+	tip="$(git commit-tree "clean^{tree}" -p clean -m "clean ${i}")"
+	if [[ ${dirty} < ${tip} ]]; then dirty_first="${dirty} ${tip}"; else clean_first="${tip} ${dirty}"; fi
+	[[ -z ${dirty_first} || -z ${clean_first} ]] || break
+done
+for pair in "${dirty_first}" "${clean_first}"; do
+	read -r one two <<<"${pair}"
+	printf 'refs/heads/one %s refs/heads/one %s\nrefs/heads/two %s refs/heads/two %s\n' \
+		"${one}" "${zero}" "${two}" "${zero}" >"${push_refs}"
+	rm "${PROBE}/scanned"
+	PATH="${PROBE}/bin:${PATH}" DEV_PROFILE_PUSH_REFS="${push_refs}" gate legacy.ts added.ts
+	[[ ${status} -eq 1 ]] || fail "a finding in either of two tips must block, got ${status}: $(cat "${work}/out" "${work}/err")"
+	for tip in "${one}" "${two}"; do
+		grep -q -- "/${tip}-${zero}\$" "${PROBE}/scanned" || fail "tip ${tip} was not scanned"
+	done
+done
+
 # A previously published finding remains inherited beside an import-only edit.
 git switch -q -c published-replacement topic
 printf 'import type { Existing } from "./types";\n' >legacy.ts
