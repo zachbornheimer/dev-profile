@@ -450,18 +450,18 @@ local function pushStep(step: Step): Step =
   let (
     scriptCommand = (script: String) ->
       "dev-profile-changed-files sh -o errexit -c "
-        + quote(script.replaceAll("{{files}}", "\"$@\""))
+        + quote.apply(script.replaceAll("{{files}}", "\"$@\""))
         + " sh -- {{files}}"
   )
   let (
     rawCommand = (source: String | Script | Command) ->
       if (source is String)
-        scriptCommand(source)
+        scriptCommand.apply(source)
       else if (source is Script)
-        let (linuxScript = if (source.linux == null) null else scriptCommand(source.linux!!))
-        let (macosScript = if (source.macos == null) null else scriptCommand(source.macos!!))
-        let (windowsScript = if (source.windows == null) null else scriptCommand(source.windows!!))
-        let (otherScript = if (source.other == null) null else scriptCommand(source.other!!))
+        let (linuxScript = if (source.linux == null) null else scriptCommand.apply(source.linux!!))
+        let (macosScript = if (source.macos == null) null else scriptCommand.apply(source.macos!!))
+        let (windowsScript = if (source.windows == null) null else scriptCommand.apply(source.windows!!))
+        let (otherScript = if (source.other == null) null else scriptCommand.apply(source.other!!))
           (source) {
             linux = linuxScript
             macos = macosScript
@@ -471,7 +471,7 @@ local function pushStep(step: Step): Step =
       else
         let (
           script =
-            source.argv.map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote(arg)).join(" ")
+            source.argv.map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote.apply(arg)).join(" ")
         )
           new Command {
             argv =
@@ -493,14 +493,14 @@ local function pushStep(step: Step): Step =
       if (source == null)
         null
       else if (source is CommandSpec)
-        let (wrapped = rawCommand(source.command)) (source) { command = wrapped }
+        let (wrapped = rawCommand.apply(source.command)) (source) { command = wrapped }
       else
-        rawCommand(source)
+        rawCommand.apply(source)
   )
-  let (wrappedCheck = wrap(step.check))
-  let (wrappedFix = wrap(step.fix))
-  let (wrappedDiff = wrap(step.check_diff))
-  let (wrappedList = wrap(step.check_list_files))
+  let (wrappedCheck = wrap.apply(step.check))
+  let (wrappedFix = wrap.apply(step.fix))
+  let (wrappedDiff = wrap.apply(step.check_diff))
+  let (wrappedList = wrap.apply(step.check_list_files))
     (step) {
       env { ["DEV_PROFILE_PUSH_DIRECT"] = "1" }
       check = wrappedCheck
