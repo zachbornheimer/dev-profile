@@ -191,6 +191,29 @@ publish_mise() {
 		mise "$@"
 	fi
 }
+
+# A sync that prints `published` is not proof the push reached the remote.
+# Inspect the remote branch and require it to hold this saved checkpoint with
+# every edited path present before reporting the publish as done.
+remote_publish_of_checkpoint() {
+	local status_json origin branch remote_row remote_sha published_commit tree remote_blob saved_blob
+	status_json=$(MISE_QUIET=1 mise dot status --json 2>/dev/null) || return 1
+	origin=$(printf '%s' "$status_json" | jq -r '.history.sync.origin // empty' 2>/dev/null) || return 1
+	branch=$(printf '%s' "$status_json" | jq -r '.history.sync.branch // empty' 2>/dev/null) || return 1
+	[ -n "$origin" ] && [ -n "$branch" ] || return 1
+	remote_row=$(git --git-dir="$history_repo" ls-remote --exit-code "$origin" "refs/heads/$branch" 2>/dev/null) || return 1
+	[ "$(printf '%s\n' "$remote_row" | grep -c .)" -eq 1 ] || return 1
+	remote_sha=$(printf '%s\n' "$remote_row" | awk '{print $1}')
+	published_commit=$(git --git-dir="$history_repo" rev-parse --verify -q "$published^{commit}" 2>/dev/null) || return 1
+	[ "$remote_sha" = "$published_commit" ] || return 1
+	for n in "${named_mise[@]}"; do
+		tree=$(history_tree_path "$n") || return 1
+		remote_blob=$(git --git-dir="$history_repo" rev-parse --verify -q "$remote_sha:$tree" 2>/dev/null) || return 1
+		saved_blob=$(git --git-dir="$history_repo" rev-parse --verify -q "$uuid:$tree" 2>/dev/null) || return 1
+		[ "$remote_blob" = "$saved_blob" ] || return 1
+	done
+	return 0
+}
 # A conflict is the one refusal this wrapper never works around: report every
 # path mise holds and stop.
 conflict_refusal() {
@@ -219,7 +242,14 @@ for _round in 1 2 3; do
 		exit 1
 	fi
 	published=$(printf '%s\n' "$sync_out" | sed -nE 's/^.*history: published ([0-9a-f]{7,40}).*$/\1/p' | tail -n 1)
-	[ -n "$published" ] && break
+	if [ -n "$published" ]; then
+		if ! remote_publish_of_checkpoint; then
+			printf '%s\n' "$sync_out" >&2
+			printf 'dev-profile-dot-save-turn: sync reported published %s but the remote branch does not hold saved checkpoint %s with the edited files\n' "$published" "$uuid" >&2
+			exit 1
+		fi
+		break
+	fi
 	printf '%s\n' "$sync_out" | grep -q 'conflict' && conflict_refusal
 	if ! printf '%s\n' "$sync_out" | grep -q 'incoming change(s) pending'; then
 		printf '%s\n' "$sync_out" >&2

@@ -141,8 +141,32 @@ scenario_captured_previously() {
 	printf '%s' "$out" | grep -qE '^  ~/\.dot-b  \(none\)' || fail "an uncaptured path must read (none): $out"
 }
 
+scenario_failed_push() {
+	profile failed_push
+	printf 'a2-turn-wrote\n' >"$HOME/.dot-a"
+	real_mise=$(command -v mise)
+	mkdir -p "$P/fakebin"
+	cat >"$P/fakebin/mise" <<EOF
+#!/usr/bin/env bash
+if [ "\$1" = "dot" ] && [ "\$2" = "sync" ] && [ "\$3" != "--help" ]; then
+	sha=\$(git --git-dir="$P/state-a/history/repo.git" rev-parse HEAD 2>/dev/null || echo deadbeef)
+	echo "mise history: published \$sha"
+	exit 0
+fi
+exec "$real_mise" "\$@"
+EOF
+	chmod +x "$P/fakebin/mise"
+
+	out=$(PATH="$P/fakebin:$PATH" "$save_turn" ZYS-13353 "$HOME/.dot-a" 2>&1)
+	code=$?
+	printf '%s\n' "$out"
+	[ "$code" -ne 0 ] || fail "a failed push must not exit 0: $out"
+	if printf '%s' "$out" | grep -qE '^published '; then fail "a failed push must not report a published sha: $out"; fi
+}
+
 (scenario_publish) || exit 1
 (scenario_conflict) || exit 1
 (scenario_unreachable) || exit 1
+(scenario_failed_push) || exit 1
 (scenario_captured_previously) || exit 1
 printf 'ok: one call applies incoming changes and publishes; conflicts and a missing origin stop\n'
