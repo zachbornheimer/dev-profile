@@ -124,6 +124,39 @@ DEV_PROFILE_PUSH_REFS="${push_refs}" gate legacy.ts
 [[ ${status} -eq 2 ]] || fail "malformed push refs must fail closed, got ${status}"
 DEV_PROFILE_PUSH_REFS="${work}/missing-refs" gate legacy.ts
 [[ ${status} -eq 2 ]] || fail "unreadable push refs must fail closed, got ${status}"
+
+# Per-tip snapshots must not accumulate: each outgoing tip is checked out only
+# for its own scan, and that scan's baseline add one more. Two tips therefore
+# peak at three worktrees (main checkout, active tip, baseline); keeping an
+# earlier tip alive raises it to four.
+count_dir="${work}/worktree-count"
+mkdir -p "${count_dir}/bin" "${count_dir}/tmp"
+cat >"${count_dir}/bin/foxguard" <<'SH'
+#!/usr/bin/env bash
+git worktree list | wc -l >>"${WORKTREE_COUNTS}"
+exec "${REAL_FOXGUARD}" "$@"
+SH
+chmod +x "${count_dir}/bin/foxguard"
+count_real_foxguard="$(command -v foxguard)"
+printf 'refs/heads/topic %s refs/heads/topic %s\nrefs/heads/clean %s refs/heads/clean %s\n' \
+	"$(git rev-parse topic)" "${zero}" "$(git rev-parse clean)" "${zero}" >"${push_refs}"
+WORKTREE_COUNTS="${count_dir}/counts" REAL_FOXGUARD="${count_real_foxguard}" \
+	PATH="${count_dir}/bin:${PATH}" TMPDIR="${count_dir}/tmp" \
+	DEV_PROFILE_PUSH_REFS="${push_refs}" gate legacy.ts added.ts
+[[ ${status} -eq 1 ]] || fail "a two-tip push must check both tips, got ${status}: $(cat "${work}/out" "${work}/err")"
+grep -q 'introduced' "${work}/out" || fail "the two-tip push did not report the introduced finding"
+grep -q 'checkout-only' "${work}/out" && fail "an unrelated checkout finding was reported"
+peak="$(sort -nr "${count_dir}/counts" | head -n 1)"
+[[ "${peak}" -le 3 ]] || fail "the push gate retained ${peak} worktrees for two tips (max 3): $(cat "${count_dir}/counts")"
+[[ "$(git worktree list | wc -l)" -eq 1 ]] || fail "a normal run left worktrees behind: $(git worktree list)"
+[[ -z "$(ls -A "${count_dir}/tmp")" ]] || fail "a normal run left mktemp directories behind: $(ls -A "${count_dir}/tmp")"
+
+# An early error exit cleans up its mktemp directory.
+printf 'malformed refs\n' >"${push_refs}"
+mkdir -p "${count_dir}/error-tmp"
+TMPDIR="${count_dir}/error-tmp" DEV_PROFILE_PUSH_REFS="${push_refs}" gate legacy.ts
+[[ ${status} -eq 2 ]] || fail "malformed push refs must fail closed, got ${status}"
+[[ -z "$(ls -A "${count_dir}/error-tmp")" ]] || fail "an early error exit left mktemp directories behind: $(ls -A "${count_dir}/error-tmp")"
 git restore legacy.ts
 
 # A previously published finding remains inherited beside an import-only edit.

@@ -117,6 +117,11 @@ if [[ -n "${DEV_PROFILE_PUSH_REFS:-}" ]]; then
 		inherited=()
 		[[ "${previous}" =~ ^0+$ ]] || inherited=(--inherited-ref "${previous}")
 		(cd "${tree}" && env -u DEV_PROFILE_PUSH_REFS "${helper}" --rules "${rules}" --target "${target}" ${inherited[@]+"${inherited[@]}"} -- "${files[@]}") || status=$?
+		# Drop this tip's snapshot before the next tip is checked out: the nested
+		# baseline adds its own worktree, so retaining every tip until exit keeps
+		# one checkout per outgoing ref alive at once. The EXIT trap still owns
+		# cleanup when the scan or worktree add fails.
+		git -C "${root}" worktree remove --force "${tree}" >/dev/null 2>&1 || true
 		case "${status}" in
 		0 | 1) ((status <= push_status)) || push_status="${status}" ;;
 		*) push_status=2 ;;
