@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Check the files, then link them into place"
-set -euo pipefail
-mise run doctor
-mise dot apply --yes

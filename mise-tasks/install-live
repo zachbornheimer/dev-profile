@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Link the files in this repo into their live paths"
-set -euo pipefail
-mise dot apply --yes

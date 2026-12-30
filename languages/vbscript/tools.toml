@@ -1,3 +1,0 @@
-# VBScript formatting: dprint runs vbsfmt through dprint-vbsfmt on stdin.
-[tools]
-"github:francisdb/vbsfmt" = "0.1.2"

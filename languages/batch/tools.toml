@@ -1,3 +1,0 @@
-# Batch formatting: dprint runs bin/dprint-batch-format on stdin.
-# The formatter follows tomorinao-www/bat-formatter's conservative rules.
-[tools]
