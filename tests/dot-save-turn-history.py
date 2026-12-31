@@ -59,11 +59,15 @@ sys.exit("history enumeration is forbidden in the bounded wrapper")
             PATH=f"{self.bin}:{os.environ['PATH']}",
         )
 
-    def run_wrapper(self):
+    def run_wrapper(self, encode=str.encode):
         (self.index / "checkpoints.json").write_text(
             json.dumps({"entries": self.entries})
         )
-        (self.index / f"meta/{self.uuid}.json").write_text(json.dumps(self.record))
+        meta = self.index / f"meta/{self.uuid}.json"
+        if encode is None:
+            meta.unlink(missing_ok=True)
+        else:
+            meta.write_bytes(encode(json.dumps(self.record)))
         return subprocess.run(
             [
                 str(ROOT / "bin/dev-profile-dot-save-turn"),
@@ -98,6 +102,26 @@ sys.exit("history enumeration is forbidden in the bounded wrapper")
         self.assertNotIn("~/.swept", authored)
         self.assertIn("  ~/.swept\n", swept)
         self.assertIn("  ~/.deleted\n", swept)
+
+    def test_compressed_record_is_read(self):
+        # mise writes zstd records under history.compress_index
+        result = self.run_wrapper(
+            lambda text: (
+                subprocess.run(
+                    ["zstd", "-q", "-c"],
+                    input=text.encode(),
+                    capture_output=True,
+                    check=True,
+                ).stdout
+            )
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("  ~/.named\n", result.stdout)
+
+    def test_missing_record_is_not_reported(self):
+        result = self.run_wrapper(None)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("authored:", result.stdout)
 
     def test_wrong_provenance_is_not_reported(self):
         for field, value in [
