@@ -80,7 +80,6 @@ def check_extensions(files, cwd):
         "--no-ui",
         "--no-session",
         "--no-extensions",
-        "--no-tools",
         "--no-skills",
         "--no-rules",
         "--no-context-files",
