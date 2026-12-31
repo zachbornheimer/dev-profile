@@ -243,11 +243,12 @@ if [ "$OS" = Darwin ] && [ -z "${main_pid:-}" ]; then
 fi
 
 # 1b. Stalled lock holder: every history command queues behind the process holding `operation`. Age is no test
-# (a rebuild runs for tens of minutes), so a holder is killed only when, for STALL_S, its process tree has neither
+# (a rebuild runs for tens of minutes), so a holder is killed only when, for STALL_S of watched time, its process tree has neither
 # gained nor lost a process nor used STALL_CPU_S of CPU. A command at a terminal is left to the person running it.
 STATE_DIR="${MISE_HISTORY_REPAIR_STATE:-$HOME/.local/state/mise-history-watchdog}"
 STALL_S="${MISE_HISTORY_WATCHDOG_STALL_S:-900}"
 STALL_CPU_S="${MISE_HISTORY_WATCHDOG_STALL_CPU_S:-1}"
+TICK_S=300 # launchd and systemd run this every 5 minutes; a longer gap (sleep, a slow tick) counts as one
 LSOF_BIN="${MISE_HISTORY_WATCHDOG_LSOF:-$(command -v lsof || echo /usr/sbin/lsof)}"
 stall_file="$STATE_DIR/stalled-holders"
 restarted=0
@@ -299,25 +300,26 @@ kill_stalled() { # holder, tree pids, command, idle seconds
 }
 
 kill_stalled_holders() {
-	local holders now pid born cpu members command previous seen_born seen_cpu seen_members seen_since next=""
+	local holders now pid born cpu members command previous seen_born seen_cpu seen_members idle seen_at next=""
 	[ -e "$HIST_DIR/operation" ] || return 0
 	holders="$("$LSOF_BIN" -t "$HIST_DIR/operation" 2>/dev/null | tr '\n' ' ' || true)"
 	now=$(date +%s)
 	while IFS='|' read -r pid born cpu members command; do
 		previous="$(grep "^$pid|" "$stall_file" 2>/dev/null || true)"
 		if [ -n "$previous" ]; then
-			IFS='|' read -r _ seen_born seen_cpu seen_members seen_since <<<"$previous"
+			IFS='|' read -r _ seen_born seen_cpu seen_members idle seen_at <<<"$previous"
 			if [ "$seen_born" = "$born" ] && [ "$seen_members" = "$members" ] &&
 				awk -v now="$cpu" -v then="$seen_cpu" -v min="$STALL_CPU_S" 'BEGIN { exit !(now - then < min) }'; then
-				if [ $((now - seen_since)) -ge "$STALL_S" ]; then
-					kill_stalled "$pid" "$members" "$command" $((now - seen_since))
+				idle=$((idle + (now - seen_at < TICK_S ? now - seen_at : TICK_S)))
+				if [ "$idle" -ge "$STALL_S" ]; then
+					kill_stalled "$pid" "$members" "$command" "$idle"
 				else
-					next+="$previous"$'\n'
+					next+="$pid|$born|$seen_cpu|$members|$idle|$now"$'\n'
 				fi
 				continue
 			fi
 		fi
-		next+="$pid|$born|$cpu|$members|$now"$'\n'
+		next+="$pid|$born|$cpu|$members|0|$now"$'\n'
 	done < <(holder_trees "$holders")
 	mkdir -p "$STATE_DIR"
 	printf '%s' "$next" >"$stall_file"

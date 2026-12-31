@@ -47,9 +47,15 @@ esac
 exit 0
 S
 printf '%s\n' '#!/usr/bin/env bash' 'exit 1' >"$work/bin/pgrep"
+cat >"$work/bin/date" <<'S'
+#!/usr/bin/env bash
+if [ "$*" = '+%s' ] && [ -n "${FAKE_NOW:-}" ]; then echo "$FAKE_NOW"; else exec /bin/date "$@"; fi
+S
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' >"$work/bin/mise"
 chmod +x "$work/bin"/*
 export TABLE="$work/table" HOLDERS="$work/holders" CALLS="$work/calls" SERVICE_PID=999999
+# Named outright, not only on PATH: a shell with a builtin pgrep would hand the duplicate sweep real watchers.
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 
 born='Wed Dec 30 10:00:00 2026'
 # Sets SPAWNED; runs in this shell so no command substitution waits on the child's pipe.
@@ -155,5 +161,18 @@ SERVICE_PID=$holder tick
 SERVICE_PID=$holder tick
 if alive "$holder"; then fail "(e) stalled watcher survived"; fi
 grep -q '^kickstart -k ' "$CALLS" || fail "(e) service not restarted"
+
+# (f) a sleeping machine: an hour between two ticks is not an hour of idleness
+reset
+spawn
+holder=$SPAWNED
+echo "$holder" >"$HOLDERS"
+row "$holder" 1 '??' 0:05.00 'mise bootstrap --yes' >"$TABLE"
+FAKE_NOW=1000 tick 900
+FAKE_NOW=4600 tick 900
+alive "$holder" || fail "(f) time asleep counted as idle time"
+FAKE_NOW=4900 tick 900
+FAKE_NOW=5200 tick 900
+if alive "$holder"; then fail "(f) holder idle across later ticks survived"; fi
 
 echo 'mise history watchdog stall: ok'
