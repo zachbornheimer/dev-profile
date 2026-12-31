@@ -62,6 +62,8 @@ if [ ${#named[@]} -eq 0 ]; then
 fi
 
 # mise reports captured paths in `~/...` form; compare in that form.
+# mise's `~/...` spelling is a literal here, never a path to expand.
+# shellcheck disable=SC2088
 mise_path() {
 	local p=$1
 	while [ "${p%/}" != "$p" ] && [ "$p" != "/" ]; do p=${p%/}; done
@@ -101,14 +103,19 @@ index="$state/history/index"
 entry=$(jq -ce --argjson id "$id" '[.entries[] | select(.id == $id)] | if length == 1 then .[0] else error("ambiguous checkpoint id") end' "$index/checkpoints.json" 2>/dev/null) || unverified "its index entry is unreadable"
 uuid=$(printf '%s' "$entry" | jq -r '.uuid')
 [[ "$uuid" =~ ^[a-f0-9]{40}$ ]] || unverified "its checkpoint identity is unsupported"
-checkpoint=$(jq -ce --arg uuid "$uuid" --arg ticket "$ticket" --arg description "$description" '
+# mise writes meta records as zstd under history.compress_index, else as plain
+# JSON; `zstd -dcf` passes plain input through.
+read_record() {
+	if command -v zstd >/dev/null; then zstd -dcfq -- "$1"; else cat -- "$1"; fi
+}
+checkpoint=$(read_record "$index/meta/$uuid.json" 2>/dev/null | jq -ce --arg uuid "$uuid" --arg ticket "$ticket" --arg description "$description" '
 	select(.schema_version == 2 and .uuid == $uuid and .trigger == "agent"
 		and .task == $ticket and .description_source == "agent"
 		and .description == $description and .tree.available == true
 		and .changes.truncated == false)
 	| select([.changes.modified, .changes.added, .changes.removed]
 		| all(.[]; . == null or (type == "array" and all(.[]; type == "string"))))
-' "$index/meta/$uuid.json" 2>/dev/null) || unverified "its complete checkpoint provenance is unreadable or mismatched"
+' 2>/dev/null) && [ -n "$checkpoint" ] || unverified "its complete checkpoint provenance is unreadable or mismatched"
 
 printf 'checkpoint %s  trigger=agent  task=%s  description_source=agent\n' "$id" "$ticket"
 
@@ -126,6 +133,7 @@ done < <(printf '%s' "$checkpoint" | jq -r '[(.changes.modified // [])[], (.chan
 # work was not saved. The path must hold the same blob in this checkpoint's own
 # tree, so an older capture with different content is never claimed as current.
 history_repo="$state/history/repo.git"
+# shellcheck disable=SC2088
 history_tree_path() {
 	local p=$1
 	case "$p" in
