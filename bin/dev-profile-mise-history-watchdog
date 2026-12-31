@@ -15,6 +15,9 @@ set -euo pipefail
 #   5. `mise dot apply` failures (conflicting target type, missing source, or
 #      broken template/edit) leave declared dotfiles unapplied.
 #
+#   6. A history operation that hangs (2026-12-30: `mas list --json` under `mise
+#      bootstrap`) holds `operation`, so every other history command waits on it.
+#
 # Runs every 5 minutes on every machine that runs the watcher: the
 # mise-history-watchdog LaunchAgent on macOS, the dev.mise.mise-history-watchdog
 # systemd user timer on Linux (both declared in the global mise config, which the
@@ -207,7 +210,7 @@ in_tree_of() {
 # exits 0 ("another watcher is already running"); launchd reads exit 0 as success
 # (KeepAlive SuccessfulExit=false) and leaves the job dead, so syncing stops
 # (measured 2026-12-01). Orphans therefore go first, and the wait for each is bounded.
-wait_watcher_gone() {
+wait_gone() {
 	local pid="$1" i
 	for ((i = 0; i < 50; i++)); do
 		kill -0 "$pid" 2>/dev/null || return 0
@@ -229,7 +232,7 @@ for pid in $("$PGREP_BIN" -f 'mise dot watch' 2>/dev/null || true); do
 		log "killed duplicate watcher pid $pid (the service manager owns $main_pid)"
 	else
 		kill "$pid" 2>/dev/null || true
-		wait_watcher_gone "$pid" || log "orphan watcher pid $pid survived SIGTERM and SIGKILL"
+		wait_gone "$pid" || log "orphan watcher pid $pid survived SIGTERM and SIGKILL"
 		log "killed orphan watcher pid $pid (the service manager owns none)"
 	fi
 done
@@ -238,6 +241,88 @@ done
 if [ "$OS" = Darwin ] && [ -z "${main_pid:-}" ]; then
 	restart_service
 fi
+
+# 1b. Stalled lock holder: every history command queues behind the process holding `operation`. Age is no test
+# (a rebuild runs for tens of minutes), so a holder is killed only when, for STALL_S, its process tree has neither
+# gained nor lost a process nor used STALL_CPU_S of CPU. A command at a terminal is left to the person running it.
+STATE_DIR="${MISE_HISTORY_REPAIR_STATE:-$HOME/.local/state/mise-history-watchdog}"
+STALL_S="${MISE_HISTORY_WATCHDOG_STALL_S:-900}"
+STALL_CPU_S="${MISE_HISTORY_WATCHDOG_STALL_CPU_S:-1}"
+LSOF_BIN="${MISE_HISTORY_WATCHDOG_LSOF:-$(command -v lsof || echo /usr/sbin/lsof)}"
+stall_file="$STATE_DIR/stalled-holders"
+restarted=0
+
+# For each pid in $1 that is a mise process with no terminal: "pid|start time|tree CPU seconds|tree pids|command".
+holder_trees() {
+	LC_ALL=C ps -Ao pid=,ppid=,tty=,time=,lstart=,command= 2>/dev/null | awk -v holders="$1" '
+		function seconds(t,    part, n, i, days, total) {
+			if (split(t, part, "-") == 2) { days = part[1]; t = part[2] }
+			n = split(t, part, ":")
+			for (i = 1; i <= n; i++) total = total * 60 + part[i]
+			return days * 86400 + total
+		}
+		{
+			order[NR] = $1; parent[$1] = $2; tty[$1] = $3; cpu[$1] = seconds($4)
+			born[$1] = $5 " " $6 " " $7 " " $8 " " $9; exe[$1] = $10; command[$1] = $10 " " $11 " " $12
+		}
+		END {
+			count = split(holders, list, " ")
+			for (h = 1; h <= count; h++) {
+				root = list[h]
+				name = exe[root]; sub(/.*\//, "", name)
+				if (name != "mise" || tty[root] !~ /^\?+$/) continue
+				total = 0; members = ""
+				for (i = 1; i <= NR; i++) {
+					p = order[i]
+					for (q = p; q in parent && depth[p]++ < 32; q = parent[q])
+						if (q == root) { total += cpu[p]; members = members " " p; break }
+					depth[p] = 0
+				}
+				printf "%s|%s|%.2f|%s|%s\n", root, born[root], total, members, command[root]
+			}
+		}'
+}
+
+kill_stalled() { # holder, tree pids, command, idle seconds
+	local holder="$1" owned=0 pid
+	if [ -n "${main_pid:-}" ] && in_tree_of "$holder" "$main_pid"; then owned=1; fi
+	# shellcheck disable=SC2086 # a space-separated pid list
+	kill $2 2>/dev/null || true
+	for pid in $2; do
+		wait_gone "$pid" || log "stalled history process $pid survived SIGTERM and SIGKILL"
+	done
+	log "killed stalled history lock holder pid $holder ($3; no progress for $4s)"
+	if [ "$owned" = 1 ]; then
+		restart_service
+		restarted=1
+	fi
+}
+
+kill_stalled_holders() {
+	local holders now pid born cpu members command previous seen_born seen_cpu seen_members seen_since next=""
+	[ -e "$HIST_DIR/operation" ] || return 0
+	holders="$("$LSOF_BIN" -t "$HIST_DIR/operation" 2>/dev/null | tr '\n' ' ' || true)"
+	now=$(date +%s)
+	while IFS='|' read -r pid born cpu members command; do
+		previous="$(grep "^$pid|" "$stall_file" 2>/dev/null || true)"
+		if [ -n "$previous" ]; then
+			IFS='|' read -r _ seen_born seen_cpu seen_members seen_since <<<"$previous"
+			if [ "$seen_born" = "$born" ] && [ "$seen_members" = "$members" ] &&
+				awk -v now="$cpu" -v then="$seen_cpu" -v min="$STALL_CPU_S" 'BEGIN { exit !(now - then < min) }'; then
+				if [ $((now - seen_since)) -ge "$STALL_S" ]; then
+					kill_stalled "$pid" "$members" "$command" $((now - seen_since))
+				else
+					next+="$previous"$'\n'
+				fi
+				continue
+			fi
+		fi
+		next+="$pid|$born|$cpu|$members|$now"$'\n'
+	done < <(holder_trees "$holders")
+	mkdir -p "$STATE_DIR"
+	printf '%s' "$next" >"$stall_file"
+}
+kill_stalled_holders
 
 # 2. Wedged watcher: the health line stops updating when the internal loop
 # is stuck; restart the service BEFORE clearing locks so a fresh watcher's
@@ -258,7 +343,7 @@ if [ -e "$op_record" ]; then
 	op_age=$(($(date +%s) - $(mtime_of "$op_record")))
 	[ "$op_age" -lt "$OP_GRACE_S" ] && op_live=1
 fi
-if [ "$op_live" = 0 ] && [ -n "${health:-}" ] && [ "$health" -ge 600 ] 2>/dev/null; then
+if [ "$restarted" = 0 ] && [ "$op_live" = 0 ] && [ -n "${health:-}" ] && [ "$health" -ge 600 ] 2>/dev/null; then
 	restart_service
 	log "watcher health frozen ${health}s; restarted $SERVICE"
 fi
@@ -305,7 +390,6 @@ fi
 # hand (both versions rescued first); the user hears of it only when the worker
 # cannot start, runs out of attempts, or meets a secret-scan refusal.
 PUBLICATION="$(dirname "$0")/dev-profile-mise-history-publication"
-STATE_DIR="${MISE_HISTORY_REPAIR_STATE:-$HOME/.local/state/mise-history-watchdog}"
 baseline_file="$STATE_DIR/repair-publication-baseline"
 publication_read() {
 	local code=0 baseline_args=()
