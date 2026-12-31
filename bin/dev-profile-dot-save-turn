@@ -62,6 +62,8 @@ if [ ${#named[@]} -eq 0 ]; then
 fi
 
 # mise reports captured paths in `~/...` form; compare in that form.
+# mise's `~/...` spelling is a literal here, never a path to expand.
+# shellcheck disable=SC2088
 mise_path() {
 	local p=$1
 	while [ "${p%/}" != "$p" ] && [ "$p" != "/" ]; do p=${p%/}; done
@@ -131,6 +133,7 @@ done < <(printf '%s' "$checkpoint" | jq -r '[(.changes.modified // [])[], (.chan
 # work was not saved. The path must hold the same blob in this checkpoint's own
 # tree, so an older capture with different content is never claimed as current.
 history_repo="$state/history/repo.git"
+# shellcheck disable=SC2088
 history_tree_path() {
 	local p=$1
 	case "$p" in

@@ -78,6 +78,7 @@ sys.exit("history enumeration is forbidden in the bounded wrapper")
             capture_output=True,
             text=True,
             timeout=5,
+            check=False,
         )
 
     def test_large_history_and_concurrent_latest(self):
