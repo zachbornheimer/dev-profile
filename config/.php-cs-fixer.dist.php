@@ -15,6 +15,6 @@ return (new Config())
         (new Finder())
             // 💡 root folder to check
             ->in(__DIR__)
-            
+
     )
 ;

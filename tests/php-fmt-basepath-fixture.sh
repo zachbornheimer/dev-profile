@@ -43,7 +43,7 @@ printf '<?php\necho 1;\n' >"${scratch}/want.php"
 cd "${scratch}/site"
 code=0
 "${repo}/bin/dprint-php-fmt" --stdin-path
-	<"${scratch}/site/wp-content/plugins/plugin.php" >"${scratch}/got.php" 2>/dev/null || code=$?
+<"${scratch}/site/wp-content/plugins/plugin.php" >"${scratch}/got.php" 2>/dev/null || code=$?
 
 [[ "${code}" -eq 0 ]] || fail "the stdin format exited ${code}: phpcbf could not write the temp copy it fixed"
 cmp -s "${scratch}/want.php" "${scratch}/got.php" || fail "stdout must carry the fix phpcbf made, got: $(cat "${scratch}/got.php")"
