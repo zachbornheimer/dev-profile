@@ -44,6 +44,8 @@ S
 printf '%s\n' '#!/usr/bin/env bash' 'exit 0' >"$work/bin/mise"
 chmod +x "$work/bin"/*
 export TABLE="$work/table" WATCHERS="$work/watchers"
+# Named outright, not only on PATH: a shell with a builtin pgrep would hand the duplicate sweep real watchers.
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 
 # Sets SPAWNED; runs in this shell so no command substitution waits on the child's pipe.
 spawn() {

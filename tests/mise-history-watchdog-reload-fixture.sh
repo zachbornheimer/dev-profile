@@ -70,6 +70,7 @@ reset() {
 	: >"$log"
 	: >"$plist"
 }
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 tick() { bash "$watchdog"; }
 count() { awk -v cmd="$1" '$1 == cmd {n++} END {print n+0}' "$CALLS"; }
 reloaded() {

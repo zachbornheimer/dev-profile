@@ -30,6 +30,7 @@ S
 chmod +x "$work/bin/"*
 
 export MISE_HISTORY_WATCHDOG_OS=Darwin MISE_HISTORY_WATCHDOG_PATH_PREFIX="$work/bin"
+export MISE_HISTORY_WATCHDOG_PGREP="$work/bin/pgrep"
 export MISE_HISTORY_WATCHDOG_MISE="$work/bin/mise"
 export MISE_HISTORY_WATCHDOG_HEAL=/usr/bin/true MISE_HISTORY_WATCHDOG_REPAIR=/usr/bin/true
 export MISE_HISTORY_WATCHDOG_READ_LIMIT_S=1
