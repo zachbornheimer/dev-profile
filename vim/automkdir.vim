@@ -46,4 +46,3 @@ augroup END
 
 " Restore previous external compatibility options
 let &cpo = s:save_cpo
-
