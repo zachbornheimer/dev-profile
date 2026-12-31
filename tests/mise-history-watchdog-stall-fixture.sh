@@ -175,4 +175,24 @@ FAKE_NOW=4900 tick 900
 FAKE_NOW=5200 tick 900
 if alive "$holder"; then fail "(f) holder idle across later ticks survived"; fi
 
+# (g) `mas install` and `mas upgrade` only wait: the App Store daemon does the download outside the tree
+for verb in install upgrade; do
+	reset
+	spawn
+	holder=$SPAWNED
+	spawn
+	child=$SPAWNED
+	echo "$holder" >"$HOLDERS"
+	{
+		row "$holder" 1 '??' 0:05.00 'mise bootstrap --yes'
+		row "$child" "$holder" '??' 0:00.10 "/opt/homebrew/bin/mas $verb 497799835"
+	} >"$TABLE"
+	tick
+	tick
+	alive "$holder" || fail "(g) killed during mas $verb"
+	alive "$child" || fail "(g) killed the mas $verb"
+	MISE_HISTORY_WATCHDOG_INSTALL_STALL_S=0 tick
+	if alive "$holder"; then fail "(g) mas $verb idle past the install limit survived"; fi
+done
+
 echo 'mise history watchdog stall: ok'
