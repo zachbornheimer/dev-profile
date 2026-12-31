@@ -468,8 +468,7 @@ test.skipIf(!hasOmp)("real omp session publishes one verified ref and reports it
   const f = fixture();
   f.commit();
   const model = localModel(path.join(f.root, "agent"));
-  const turn = (text: string) =>
-    model.turn(f.repo, ["--no-extensions", "--no-session", "--no-tools", "-e", source, "-p", text]);
+  const turn = (text: string) => model.turn(f.repo, ["--no-extensions", "--no-session", "-e", source, "-p", text]);
   try {
     const before = f.refs();
     const first = await turn("Reply exactly OK.");
@@ -533,7 +532,7 @@ test.skipIf(!hasOmp)("deployed extension loads in a clean HOME without a load er
   process.env.HOME = home;
   const model = localModel(path.join(home, ".omp/agent"));
   try {
-    const run = await model.turn(root, ["--no-session", "--no-tools", "-p", "Reply exactly OK."]);
+    const run = await model.turn(root, ["--no-session", "-p", "Reply exactly OK."]);
     expect(run.status).toBe(0);
     expect(run.stdout).toContain("OK");
     expect(run.stdout + run.stderr).not.toContain("Failed to load extension");
