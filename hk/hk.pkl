@@ -327,7 +327,6 @@ local gates = new Mapping<String, Step> {
     check = "betterleaks fs --redact --no-banner --confidence medium -- {{files}}"
     glob = List("**/*")
   }
-  ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
   // The util has no added-only flag, so the wrapper narrows the candidates to the
   // files this push adds; without it a merge-carried large file would block a push
   // that did not add it.
@@ -460,7 +459,10 @@ local function pushStep(step: Step): Step =
       else if (source is Script)
         let (linuxScript = if (source.linux == null) null else scriptCommand.apply(source.linux!!))
         let (macosScript = if (source.macos == null) null else scriptCommand.apply(source.macos!!))
-        let (windowsScript = if (source.windows == null) null else scriptCommand.apply(source.windows!!))
+        let (
+          windowsScript =
+            if (source.windows == null) null else scriptCommand.apply(source.windows!!)
+        )
         let (otherScript = if (source.other == null) null else scriptCommand.apply(source.other!!))
           (source) {
             linux = linuxScript
@@ -471,7 +473,9 @@ local function pushStep(step: Step): Step =
       else
         let (
           script =
-            source.argv.map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote.apply(arg)).join(" ")
+            source.argv
+              .map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote.apply(arg))
+              .join(" ")
         )
           new Command {
             argv =
@@ -543,6 +547,11 @@ hooks {
     // runner's deadline, which used to kill the job with no verdict at all.
     timeout = "30m"
     steps = new Mapping<String, Step> {
+      // On a push, case-conflicts judges the pushed trees, not a file list: the builtin reads the
+      // whole index, so inherited duplicates blocked every push. Neither glob nor pushStep, because a
+      // merge can create a collision while introducing no file
+      // (tests/pre-push-case-conflicts-fixture.sh).
+      ["case-conflicts"] { check = "dev-profile-case-conflicts" }
       for (name, step in fixers) { [name] = pushStep(step) }
       for (name, step in gates) { [name] = if (name == "gitleaks") step else pushStep(step) }
     }
@@ -552,6 +561,10 @@ hooks {
     steps = fixers
   }
   ["check"] {
-    steps = new Mapping<String, Step> { ...fixers; ...gates }
+    steps = new Mapping<String, Step> {
+      ...fixers
+      ...gates
+      ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
+    }
   }
 }
