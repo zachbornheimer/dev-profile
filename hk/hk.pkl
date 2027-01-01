@@ -324,7 +324,7 @@ local gates = new Mapping<String, Step> {
   // ninth being the committed key). The builtin's command runs verbatim without that
   // filter, and keeps this profile's --confidence medium.
   ["betterleaks"] {
-    check = "betterleaks fs --redact --no-banner --confidence medium -- {{files}}"
+    check = "dev-profile-betterleaks fs --confidence medium -- {{files}}"
     glob = List("**/*")
   }
   ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
@@ -349,8 +349,8 @@ local gates = new Mapping<String, Step> {
   ["forbid-submodules"] = (Builtins.forbid_submodules) { glob = List("**/.gitmodules") }
   // Scans the commits the push sends (DEV_PROFILE_PUSH_REFS), not the checkout's own
   // unpushed HEAD and not the files it is handed, so it stays exclusive.
-  ["gitleaks"] {
-    check = "dev-profile-gitleaks-pushed"
+  ["betterleaks-pushed"] {
+    check = "dev-profile-betterleaks-pushed"
     exclusive = true
   }
   // Git rerere preimages intentionally retain conflict markers. Only its canonical
@@ -460,7 +460,10 @@ local function pushStep(step: Step): Step =
       else if (source is Script)
         let (linuxScript = if (source.linux == null) null else scriptCommand.apply(source.linux!!))
         let (macosScript = if (source.macos == null) null else scriptCommand.apply(source.macos!!))
-        let (windowsScript = if (source.windows == null) null else scriptCommand.apply(source.windows!!))
+        let (
+          windowsScript =
+            if (source.windows == null) null else scriptCommand.apply(source.windows!!)
+        )
         let (otherScript = if (source.other == null) null else scriptCommand.apply(source.other!!))
           (source) {
             linux = linuxScript
@@ -471,7 +474,9 @@ local function pushStep(step: Step): Step =
       else
         let (
           script =
-            source.argv.map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote.apply(arg)).join(" ")
+            source.argv
+              .map((arg) -> if (arg == "{{files}}") "\"$@\"" else quote.apply(arg))
+              .join(" ")
         )
           new Command {
             argv =
@@ -544,7 +549,9 @@ hooks {
     timeout = "30m"
     steps = new Mapping<String, Step> {
       for (name, step in fixers) { [name] = pushStep(step) }
-      for (name, step in gates) { [name] = if (name == "gitleaks") step else pushStep(step) }
+      for (name, step in gates) {
+        [name] = if (name == "betterleaks-pushed") step else pushStep(step)
+      }
     }
   }
   ["fix"] {

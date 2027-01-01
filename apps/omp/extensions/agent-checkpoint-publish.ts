@@ -81,12 +81,13 @@ function local(repo: string, args: string[]): string {
   if (result.status !== 0) block("blocked-unsafe-state", result.stderr || "local git failed");
   return result.stdout.trim();
 }
-async function command(repo: string, exe: "git" | "gitleaks", args: string[]): Promise<Result> {
+async function command(repo: string, exe: "git" | "bash", args: string[]): Promise<Result> {
   hooksEnabled();
   if (exe === "git") record(args);
   const { promise, resolve } = Promise.withResolvers<Result>();
   const options = { cwd: repo, stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"], detached: true };
-  const child = exe === "git" ? spawn("git", args, options) : spawn("gitleaks", args, options);
+  // Literal program names: a variable one reads as command injection to the push gate.
+  const child = exe === "git" ? spawn("git", args, options) : spawn("bash", args, options);
   let out = "", err = "", timeout = false;
   const timer = setTimeout(() => {
     timeout = true;
@@ -159,7 +160,7 @@ export function report(job: Job) {
 }
 function failResult(result: Result, hook = false): never {
   const tail = safeDestination(result.text.split("\n").slice(-20).join("\n"));
-  if (/gitleaks|secret detected/i.test(result.text)) {
+  if (/betterleaks|secret detected/i.test(result.text)) {
     block("blocked-secrets", `exit=${result.code}; local work intact; ${tail}`);
   }
   if (
@@ -240,12 +241,15 @@ async function attempt(job: Job) {
     if (signature.code) block("blocked-unsigned", `signature verification failed: ${sha}`);
   }
   if (reachable.length) {
-    const scan = await command(job.repo, "gitleaks", [
-      "git",
-      "--no-banner",
-      "--redact",
-      `--log-opts=${job.sha} --not ${tips.join(" ")}`,
-      ".",
+    const scan = await command(job.repo, "bash", [
+      "-o",
+      "pipefail",
+      "-c",
+      "git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$@\" -- | dev-profile-betterleaks stdin --git-diff",
+      "bash",
+      job.sha,
+      "--not",
+      ...tips,
     ]);
     if (scan.code === 1) block("blocked-secrets", "secret scan rejected reachable commits");
     if (scan.code) block("blocked-unsafe-state", "secret scanner unavailable or failed");

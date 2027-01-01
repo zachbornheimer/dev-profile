@@ -25,6 +25,7 @@ function fixture() {
   const repo = path.join(root, "work"), remote = path.join(root, "remote.git");
   process.env.HOME = path.join(root, "home");
   fs.mkdirSync(process.env.HOME);
+  process.env.PATH = `${path.resolve(import.meta.dir, "../../../bin")}:${process.env.PATH}`;
   delete process.env.GIT_CONFIG_COUNT;
   delete process.env.GIT_CONFIG_PARAMETERS;
   delete process.env.AGENT_CHECKPOINT_PUBLISH;
@@ -258,6 +259,18 @@ for (const kind of ["different-sha", "df-conflict", "verified-present"] as const
   });
 }
 
+test("the checkpoint secret scan applies the repository's .betterleaks.toml", async () => {
+  const f = fixture();
+  fs.writeFileSync(
+    path.join(f.repo, ".betterleaks.toml"),
+    "[extend]\nuseDefault = true\n\n[[rules]]\nid = \"acme-token\"\ndescription = \"acme\"\nregex = '''acme_[0-9]{8}'''\nkeywords = [\"acme_\"]\n",
+  );
+  fs.writeFileSync(path.join(f.repo, "notes"), "acme_" + "12345678\n");
+  git(f.repo, "add", ".betterleaks.toml", "notes");
+  const sha = f.commit(), before = f.refs(), result = await worker(f.makeJob(sha));
+  expect(result.outcome).toBe("blocked-secrets");
+  expect(f.refs()).toBe(before);
+});
 for (const kind of ["blocked-unsigned", "blocked-provenance", "blocked-secrets", "blocked-hook-rejected"] as const) {
   test(`${kind} stops on attempt one and leaves local and remote state intact`, async () => {
     const f = fixture();

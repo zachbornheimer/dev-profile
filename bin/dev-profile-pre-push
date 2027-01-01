@@ -49,8 +49,8 @@ rm -f "${non_recovery}"
 # `mise dot origin set`, `mise dot sync`, or `history-watch`) has no working
 # tree: `hk run pre-push` runs `git status --porcelain=v2`, which exits 128 in
 # any bare repo, and file-based steps would read the process cwd instead of the
-# bare store. Scan every pushed commit range in the bare repo with gitleaks and
-# betterleaks directly.
+# bare store. Scan every pushed commit range in the bare repo with betterleaks
+# directly.
 if [[ "$(git rev-parse --is-bare-repository 2>/dev/null)" == "true" ]]; then
 	git_dir="$(git rev-parse --git-dir)"
 	all_zeros='^0+$'
@@ -62,12 +62,7 @@ if [[ "$(git rev-parse --is-bare-repository 2>/dev/null)" == "true" ]]; then
 		else
 			range="${remote_sha}..${local_sha}"
 		fi
-		if command -v gitleaks >/dev/null 2>&1; then
-			gitleaks git --redact --no-banner --log-opts="${range}" "${git_dir}"
-		fi
-		if command -v betterleaks >/dev/null 2>&1; then
-			betterleaks git --redact --no-banner --revision="${range}" "${git_dir}"
-		fi
+		dev-profile-betterleaks git --revision="${range}" "${git_dir}"
 		if git --git-dir="${git_dir}" log -p "${range}" |
 			grep -E '^\+.*-----BEGIN (RSA |DSA |EC |OPENSSH |PGP )?PRIVATE KEY( BLOCK)?-----' >/dev/null; then
 			echo "pre-push: private key block detected in bare repository commit range ${range}" >&2

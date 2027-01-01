@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# The pre-push gitleaks step judges the commits a push sends, not the checkout it
+# The pre-push betterleaks step judges the commits a push sends, not the checkout it
 # is pushed from. It used to scan `HEAD --not --remotes`: a branch push or a delete
 # from a checkout whose HEAD held unrelated unpushed findings was refused (mise,
 # 2026-11-17), and a pushed branch that was not HEAD was never scanned.
 #
 # Four cases, each a real `git push` to a local bare remote through
-# dev-profile-pre-push and the profile's hk config, with real gitleaks:
+# dev-profile-pre-push and the profile's hk config, with real betterleaks:
 #   1. HEAD holds an unpushed secret; pushing a different, clean branch passes.
 #   2. HEAD holds an unpushed secret; deleting a remote branch passes.
 #   3. HEAD is clean; pushing a non-HEAD branch whose new commit holds a secret fails.
 #   4. Pushing HEAD with the secret fails.
 # Every case runs, so one run names each case the gate gets wrong.
-# Usage: gitleaks-pushed-range-fixture.sh
+# Usage: betterleaks-pushed-range-fixture.sh
 set -euo pipefail
-command -v gitleaks >/dev/null 2>&1 || exit 0
+command -v betterleaks >/dev/null 2>&1 || exit 0
 command -v hk >/dev/null 2>&1 || exit 0
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,7 +22,7 @@ trap 'rm -rf "${scratch}"' EXIT
 
 failures=0
 bad() {
-	echo "FAIL gitleaks-pushed-range: $*" >&2
+	echo "FAIL betterleaks-pushed-range: $*" >&2
 	[[ ! -f "${scratch}/push.txt" ]] || sed 's/^/  | /' "${scratch}/push.txt" >&2
 	failures=$((failures + 1))
 }
@@ -32,14 +32,14 @@ mkdir -p "${scratch}/bin" "${scratch}/hk-config"
 cp "${repo}"/bin/dev-profile-* "${scratch}/bin/"
 chmod +x "${scratch}"/bin/*
 ln -s "${repo}/hk/hk.pkl" "${scratch}/hk-config/config.pkl"
-printf '[hook "hk-pre-push"]\n\tevent = pre-push\n\tcommand = DEV_PROFILE_ALLOW_DEFAULT_BRANCH_PUSH=1 PATH="%s:${PATH}" dev-profile-pre-push -S gitleaks\n' \
+printf '[hook "hk-pre-push"]\n\tevent = pre-push\n\tcommand = DEV_PROFILE_ALLOW_DEFAULT_BRANCH_PUSH=1 PATH="%s:${PATH}" dev-profile-pre-push -S betterleaks-pushed\n' \
 	"${scratch}/bin" >"${scratch}/gitconfig"
 export HK_CONFIG_DIR="${scratch}/hk-config" GIT_CONFIG_GLOBAL="${scratch}/gitconfig" GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=fixture GIT_AUTHOR_EMAIL=fixture@example.invalid
 export GIT_COMMITTER_NAME=fixture GIT_COMMITTER_EMAIL=fixture@example.invalid
 unset HK HK_FILE DEV_PROFILE_PUSH_REFS DEV_PROFILE_PUSH_INTRODUCED
 
-# A fake AWS access key id gitleaks' aws-access-token rule flags, assembled here so
+# A fake AWS access key id betterleaks' aws-access-token rule flags, assembled here so
 # this file holds no match of its own.
 aws_id_head="AKIA"
 aws_id_tail="Q3EGW7XLMN5OPZ2R"
@@ -88,7 +88,7 @@ git -C "${work}" switch -q main
 if push origin leaky; then
 	bad "3: pushing a non-HEAD branch whose new commit holds a secret must fail"
 elif ! grep -q "${leak_marker}" "${scratch}/push.txt"; then
-	bad "3: the refusal must be gitleaks reporting the leak"
+	bad "3: the refusal must be betterleaks reporting the leak"
 fi
 
 # 4. The secret is on HEAD and HEAD is pushed.
@@ -96,8 +96,8 @@ git -C "${work}" switch -q wip
 if push origin wip; then
 	bad "4: pushing HEAD with a secret must fail"
 elif ! grep -q "${leak_marker}" "${scratch}/push.txt"; then
-	bad "4: the refusal must be gitleaks reporting the leak"
+	bad "4: the refusal must be betterleaks reporting the leak"
 fi
 
 [[ "${failures}" -eq 0 ]] || exit 1
-echo "ok gitleaks-pushed-range"
+echo "ok betterleaks-pushed-range"
