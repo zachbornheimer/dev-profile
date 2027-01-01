@@ -327,7 +327,6 @@ local gates = new Mapping<String, Step> {
     check = "dev-profile-betterleaks fs --confidence medium -- {{files}}"
     glob = List("**/*")
   }
-  ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
   // The util has no added-only flag, so the wrapper narrows the candidates to the
   // files this push adds; without it a merge-carried large file would block a push
   // that did not add it.
@@ -548,6 +547,11 @@ hooks {
     // runner's deadline, which used to kill the job with no verdict at all.
     timeout = "30m"
     steps = new Mapping<String, Step> {
+      // On a push, case-conflicts judges the pushed trees, not a file list: the builtin reads the
+      // whole index, so inherited duplicates blocked every push. Neither glob nor pushStep, because a
+      // merge can create a collision while introducing no file
+      // (tests/pre-push-case-conflicts-fixture.sh).
+      ["case-conflicts"] { check = "dev-profile-case-conflicts" }
       for (name, step in fixers) { [name] = pushStep(step) }
       for (name, step in gates) {
         [name] = if (name == "betterleaks-pushed") step else pushStep(step)
@@ -559,6 +563,10 @@ hooks {
     steps = fixers
   }
   ["check"] {
-    steps = new Mapping<String, Step> { ...fixers; ...gates }
+    steps = new Mapping<String, Step> {
+      ...fixers
+      ...gates
+      ["case-conflicts"] = (Builtins.check_case_conflict) { glob = List("**/*") }
+    }
   }
 }

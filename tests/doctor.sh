@@ -43,6 +43,7 @@ bash "$root/tests/dprint-ts-js-fixture.sh" >/dev/null || fail "dprint-ts-js fixt
 bash "$root/tests/csharp-format-fixture.sh" "$root" >/dev/null || fail "csharp-format fixture"
 python3 "$root/tests/dprint-shell-fixture.py" || fail "dprint shell fixture"
 bash "$root/tests/retire-legacy-hooks-fixture.sh" "$root" >/dev/null || fail "retire-legacy-hooks fixture"
+bash "$root/tests/pre-push-case-conflicts-fixture.sh" >/dev/null || fail "pre-push case conflicts fixture"
 bash "$root/tests/pre-push-empty-file-list-fixture.sh" >/dev/null || fail "pre-push empty file list fixture"
 bash "$root/tests/pre-push-refs-fixture.sh" >/dev/null || fail "pre-push refs fixture"
 bash "$root/tests/ruby-security-steps-fixture.sh" >/dev/null || fail "ruby security steps fixture"
