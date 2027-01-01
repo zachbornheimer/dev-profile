@@ -2,7 +2,8 @@
 # scanners the common hook steps call, and the shell/git tooling they lean on.
 [tools]
 pkl = "0.32.1"
-hk = "latest"
+# Held back: 2.20.0's packslip is signed from refs/heads/main, which mise rejects.
+hk = "2.19.0"
 dprint = "latest"
 worktrunk = "latest"
 stylua = "2.5.2"
