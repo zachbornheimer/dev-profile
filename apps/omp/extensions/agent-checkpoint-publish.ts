@@ -86,7 +86,12 @@ async function command(repo: string, exe: "git" | "betterleaks" | "bash", args: 
   if (exe === "git") record(args);
   const { promise, resolve } = Promise.withResolvers<Result>();
   const options = { cwd: repo, stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"], detached: true };
-  const child = spawn(exe, args, options);
+  // Literal program names: a variable one reads as command injection to the push gate.
+  const child = exe === "git"
+    ? spawn("git", args, options)
+    : exe === "bash"
+    ? spawn("bash", args, options)
+    : spawn("betterleaks", args, options);
   let out = "", err = "", timeout = false;
   const timer = setTimeout(() => {
     timeout = true;

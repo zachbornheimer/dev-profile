@@ -22,9 +22,7 @@ fixture_composer() {
 	expect_call "composer|${repo}|audit --locked" "composer with lock"
 	grep -qE '^betterleaks\|[^|]*\|fs --redact --no-banner --validate=false --analyze=false \.$' "$log" ||
 		fail "composer: expected a betterleaks scan of the tracked tree"
-	STUB_FAIL=betterleaks
-	! run_task "$repo" scan || fail "composer: a betterleaks finding must fail scan"
-	STUB_FAIL=""
+	! STUB_FAIL=betterleaks run_task "$repo" scan || fail "composer: a betterleaks finding must fail scan"
 }
 
 fixture_composer
