@@ -23,7 +23,7 @@ fail() {
 
 mkdir -p "${scratch}/hk-config"
 ln -s "${repo}/hk/hk.pkl" "${scratch}/hk-config/config.pkl"
-steps="-S markdownlint -S markdownlint-fix -S betterleaks -S gitleaks"
+steps="-S markdownlint -S markdownlint-fix -S betterleaks -S betterleaks-pushed"
 command -v oxlint >/dev/null 2>&1 && steps="$steps -S oxlint -S oxlint-fix"
 command -v dprint >/dev/null 2>&1 && steps="$steps -S dprint"
 printf '[hook "hk-pre-push"]\n\tevent = pre-push\n\tcommand = PATH="%s/bin:${PATH}" dev-profile-pre-push %s\n' \
@@ -114,16 +114,16 @@ fi
 if ! direct; then
 	fail "a direct hk upstream-merge run must pass the hook"
 fi
-grep -q 'gitleaks' "${scratch}/push.txt" || fail "direct hk must still run the history security gate"
+grep -q 'betterleaks-pushed' "${scratch}/push.txt" || fail "direct hk must still run the history security gate"
 
 # 1. The upstream-merge push passes, and it passes because the push introduces no
 # files of its own: the findings that arrive with the merge are upstream's, not the
-# pusher's. The gate still ran -- gitleaks holds no glob, so it judges the pushed
+# pusher's. The gate still ran -- betterleaks-pushed holds no glob, so it judges the pushed
 # range whatever the file list is -- and no step attributed a failure to the push.
 if ! push push -q origin topic; then
 	fail "an upstream-merge push must pass the hook"
 fi
-grep -q 'gitleaks' "${scratch}/push.txt" || fail "the gate must have run on the push"
+grep -q 'betterleaks-pushed' "${scratch}/push.txt" || fail "the gate must have run on the push"
 for step in markdownlint oxlint dprint; do
 	if grep -q "✗ ${step}" "${scratch}/push.txt"; then
 		fail "upstream's own ${step} findings must not be attributed to the push"
@@ -188,6 +188,6 @@ commit "feat: add notes"
 if push push -q origin leaked; then
 	fail "an authored secret must fail the hook"
 fi
-grep -qE '✗ (betterleaks|gitleaks)' "${scratch}/push.txt" || fail "a security step must be the one that fails"
+grep -qE '✗ betterleaks(-pushed)?' "${scratch}/push.txt" || fail "a security step must be the one that fails"
 
 echo "ok pre-push-upstream-merge"

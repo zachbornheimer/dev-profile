@@ -6,7 +6,7 @@
 !/LICENSE
 !/mise.toml
 !/action.yml
-!/.gitleaks.toml
+!/.betterleaks.toml
 !/.swiftlint.yml
 !/ruff.toml
 !/.yamllint.yml

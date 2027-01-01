@@ -14,7 +14,6 @@ jq = "1.8.2"
 # macOS uses Homebrew; fresh Linux shells and the cd fixture need the native binary.
 zoxide = { version = "0.10.0", os = ["linux"] }
 betterleaks = "2.0.3"
-"aqua:gitleaks/gitleaks" = "8.30.1"
 "npm:markdownlint-cli" = "0.49.1"
 "aqua:rhysd/actionlint" = "1.7.12"
 pinact = "5.0.0"

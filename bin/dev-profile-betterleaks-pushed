@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# dev-profile-gitleaks-pushed: gitleaks the commits a push sends, from the repository
-# root, with the repository's .gitleaks.toml when it ships one.
+# dev-profile-betterleaks-pushed: betterleaks the commits a push sends, from the repository
+# root, through dev-profile-betterleaks (the repository's config and ignore file).
 #
 # The range is read from DEV_PROFILE_PUSH_REFS, the pre-push stdin dev-profile-pre-push
 # captured: one `<local ref> <local sha> <remote ref> <remote sha>` line per pushed ref.
@@ -17,23 +17,27 @@ set -euo pipefail
 #
 # Fail closed: without readable push refs, or with a line that is not a push ref, the
 # scan falls back to `HEAD --not --remotes` rather than scanning nothing.
+#
+# git writes the patch and betterleaks reads it on stdin: `betterleaks git` takes one
+# revision or A..B, not `--not --remotes`, and its own object reader aborts on a
+# repository holding an .idx without its .pack. No --confidence floor: the generic
+# rules that catch unprefixed keys report at low confidence.
 
 sha_pattern='^[0-9a-f]{40,64}$'
 all_zeros='^0+$'
 head_range="HEAD --not --remotes"
 
-config=()
-if [[ -f .gitleaks.toml ]]; then
-	config=(--config .gitleaks.toml)
-fi
-
-scan() { # <git log options>
-	gitleaks git ${config[@]+"${config[@]}"} --redact --no-banner --log-opts="$1"
+scan() { # <git log revisions>
+	local -a revisions
+	read -ra revisions <<<"$1"
+	git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color \
+		--src-prefix=a/ --dst-prefix=b/ "${revisions[@]}" -- |
+		dev-profile-betterleaks stdin --git-diff
 }
 
 refs="${DEV_PROFILE_PUSH_REFS:-}"
 if [[ -z "${refs}" || ! -r "${refs}" || ! -s "${refs}" ]]; then
-	printf 'dev-profile-gitleaks-pushed: no readable push refs (DEV_PROFILE_PUSH_REFS=%s); scanning %s\n' "${refs:-unset}" "${head_range}" >&2
+	printf 'dev-profile-betterleaks-pushed: no readable push refs (DEV_PROFILE_PUSH_REFS=%s); scanning %s\n' "${refs:-unset}" "${head_range}" >&2
 	scan "${head_range}"
 	exit
 fi
@@ -41,7 +45,7 @@ fi
 ranges=()
 while read -r local_ref local_sha remote_ref remote_sha || [[ -n "${local_ref:-}" ]]; do
 	if [[ ! "${local_sha:-}" =~ ${sha_pattern} || ! "${remote_sha:-}" =~ ${sha_pattern} ]]; then
-		printf 'dev-profile-gitleaks-pushed: not a push ref line: %s %s %s %s; scanning %s\n' \
+		printf 'dev-profile-betterleaks-pushed: not a push ref line: %s %s %s %s; scanning %s\n' \
 			"${local_ref:-}" "${local_sha:-}" "${remote_ref:-}" "${remote_sha:-}" "${head_range}" >&2
 		scan "${head_range}"
 		exit
@@ -55,7 +59,7 @@ while read -r local_ref local_sha remote_ref remote_sha || [[ -n "${local_ref:-}
 done <"${refs}"
 
 if [[ "${#ranges[@]}" -eq 0 ]]; then
-	printf 'dev-profile-gitleaks-pushed: the push only deletes refs and sends no commits; nothing to scan\n' >&2
+	printf 'dev-profile-betterleaks-pushed: the push only deletes refs and sends no commits; nothing to scan\n' >&2
 	exit 0
 fi
 

@@ -1,0 +1,9 @@
+# Extends the default rules; drops only the patterns below, never a whole rule.
+
+# The GPG signing key ID in home/gitconfig is public, not a credential.
+filter = '''
+matchesAny(finding["line"], [`signingkey = [0-9A-F]{40}`])
+'''
+
+[extend]
+useDefault = true
