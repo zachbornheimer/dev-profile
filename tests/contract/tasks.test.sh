@@ -6,59 +6,12 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo="$(cd "$here/../.." && pwd)"
 fixture="$here/tasks.sh"
-wrapper="$repo/bin/dprint-rustfmt"
-work="$(mktemp -d)"
-calls="$work/calls.log"
-export DWRAP_LOG="$calls"
-trap 'rm -rf "$work"' EXIT
-
-fail() {
-	echo "FAIL tasks.test.sh: $*" >&2
-	exit 1
-}
-
-# A generated world as world.sh expects it: the overlay, the active hk config
-# placeholder, and the installed dprint-rustfmt wrapper under bin.
-make_world() { # <name> <overlay> [wrapper]
-	local dir="$work/$1" overlay="$2" tool="${3:-}"
-	mkdir -p "$dir/bin"
-	printf '%s' "$overlay" >"$dir/personal-overlay.toml"
-	touch "$dir/hk-config.pkl"
-	if [[ -n "$tool" ]]; then
-		cp "$tool" "$dir/bin/dprint-rustfmt"
-	else
-		cp "$wrapper" "$dir/bin/dprint-rustfmt"
-	fi
-	chmod +x "$dir/bin/dprint-rustfmt"
-	printf '%s' "$dir"
-}
-
-run_fixture() { # <world> <log>
-	(cd "$here" && bash "$fixture" "$1") >"$2" 2>&1
-}
-
-expect_success() { # <name> <world>
-	local log="$work/$1.log"
-	if ! run_fixture "$2" "$log"; then
-		sed 's/^/  | /' "$log" >&2
-		fail "$1: expected the fixture to pass"
-	fi
-	grep -qF 'contract task fixtures ok' "$log" ||
-		fail "$1: missing success line"
-}
-
-expect_failure() { # <name> <world>
-	local log="$work/$1.log"
-	if run_fixture "$2" "$log"; then
-		sed 's/^/  | /' "$log" >&2
-		fail "$1: expected the fixture to fail"
-	fi
-	if grep -qF 'contract task fixtures ok' "$log"; then
-		fail "$1: reported success after a failure"
-	fi
-}
+wrapper="$(cd "$here/../.." && pwd)/bin/dprint-rustfmt"
+workDir="$(mktemp -d)"
+callLogPath="$workDir/calls.log"
+export DWRAP_LOG="$callLogPath"
+trap 'rm -rf "$workDir"' EXIT
 
 valid_overlay='[tasks.alpha]
 run = "echo alpha"
@@ -79,95 +32,121 @@ empty_overlay='[env]
 FIXTURE = "empty"
 '
 
-cat >"$work/wrapper-stdin-changes" <<'EOF'
+fail() { # <message>
+	printf 'FAIL tasks.test.sh: %s\n' "$*" >&2
+	exit 1
+}
+
+writeOverlay() { # <name> <path>
+	case "$1" in
+	valid_overlay) printf '%s' "$valid_overlay" >"$2" ;;
+	broken_render_overlay) printf '%s' "$broken_render_overlay" >"$2" ;;
+	empty_overlay) printf '%s' "$empty_overlay" >"$2" ;;
+	*) fail "unknown overlay: $1" ;;
+	esac
+}
+
+# A generated world as world.sh expects it: the overlay, the active hk config
+# placeholder, and the installed dprint-rustfmt wrapper under bin.
+buildWorld() { # <dir> <overlay-name> <wrapper>
+	local dir="$1" overlay="$2" tool="$3"
+	mkdir -p "$dir/bin"
+	writeOverlay "$overlay" "$dir/personal-overlay.toml"
+	touch "$dir/hk-config.pkl"
+	cp "$tool" "$dir/bin/dprint-rustfmt"
+	chmod +x "$dir/bin/dprint-rustfmt"
+}
+
+# One parameterized fake formatter for the four behaviors; each script logs its
+# arguments, then reformats or fails only in the mode its behavior names.
+fakeFormatter() { # <behavior> -> script path
+	local behavior="$1" script="$workDir/wrapper-$1"
+	if [[ ! -f "$workDir/fake-formatter.template" ]]; then
+		cat >"$workDir/fake-formatter.template" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >>"$DWRAP_LOG"
-if [[ "${1:-}" == "--stdin-path" ]]; then
-	cat >/dev/null
-	printf 'use std::collections::{hash_map, HashMap};\n\nfn main() {}\n'
-fi
+case "__BEHAVIOR__" in
+	stdin-changes) [[ "${1:-}" == "--stdin-path" ]] || exit 0; cat >/dev/null; printf 'use std::collections::{hash_map, HashMap};\n\nfn main() {}\n' ;;
+	file-changes) [[ "${1:-}" == "--stdin-path" ]] && { cat; exit 0; }; for file in "$@"; do printf 'use std::collections::{hash_map, HashMap};\n\nfn main() {}\n' >"$file"; done ;;
+	stdin-fails) [[ "${1:-}" == "--stdin-path" ]] || exit 0; cat >/dev/null; exit 3 ;;
+	file-fails) [[ "${1:-}" == "--stdin-path" ]] && { cat; exit 0; }; exit 4 ;;
+esac
 EOF
+	fi
+	sed "s/__BEHAVIOR__/$behavior/" "$workDir/fake-formatter.template" >"$script"
+	chmod +x "$script"
+	printf '%s' "$script"
+}
 
-cat >"$work/wrapper-file-changes" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-printf '%s\n' "$*" >>"$DWRAP_LOG"
-if [[ "${1:-}" == "--stdin-path" ]]; then
-	cat
-else
-	for file in "$@"; do
-		printf 'use std::collections::{hash_map, HashMap};\n\nfn main() {}\n' >"$file"
-	done
-fi
-EOF
+assertFixturePasses() { # <name> <log> <status>
+	local name="$1" logPath="$2" status="$3"
+	if [[ "$status" -ne 0 ]]; then
+		sed 's/^/  | /' "$logPath" >&2
+		fail "$name: expected the fixture to pass"
+	fi
+	grep -qF 'contract task fixtures ok' "$logPath" ||
+		fail "$name: missing success line"
+}
 
-cat >"$work/wrapper-stdin-fails" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-printf '%s\n' "$*" >>"$DWRAP_LOG"
-if [[ "${1:-}" == "--stdin-path" ]]; then
-	cat >/dev/null
-	exit 3
-fi
-EOF
+assertFixtureFails() { # <name> <log> <status> [must-mention]
+	local name="$1" logPath="$2" status="$3" mention="${4:-}"
+	if [[ "$status" -eq 0 ]]; then
+		sed 's/^/  | /' "$logPath" >&2
+		fail "$name: expected the fixture to fail"
+	fi
+	if grep -qF 'contract task fixtures ok' "$logPath"; then
+		fail "$name: reported success after a failure"
+	fi
+	if [[ -n "$mention" ]]; then
+		grep -qF -- "$mention" "$logPath" ||
+			fail "$name: failure does not name $mention"
+	fi
+}
 
-cat >"$work/wrapper-file-fails" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-printf '%s\n' "$*" >>"$DWRAP_LOG"
-if [[ "${1:-}" == "--stdin-path" ]]; then
-	cat
-	exit 0
-fi
-exit 4
-EOF
-chmod +x "$work"/wrapper-*
+assertFormatterCalled() { # <name> <stdin|file>
+	local name="$1" mode="$2"
+	awk -v mode="$mode" '
+		mode == "stdin" && /--stdin-path .*src\/main\.rs/ { found = 1 }
+		mode == "file" && /src\/main\.rs/ && !/--stdin-path/ { found = 1 }
+		END { exit found ? 0 : 1 }
+	' "$callLogPath" ||
+		fail "$name: wrapper was not called in $mode mode on src/main.rs"
+}
 
-# The real wrapper and rustfmt agree on the 2024 edition for the fixture crate;
-# every listed task dry-runs cleanly.
-valid_world="$(make_world valid "$valid_overlay")"
-expect_success renders-every-task "$valid_world"
+runCase() { # <name> <expect> <overlay> <behavior> <mode>
+	local name="$1" expect="$2" overlay="$3" behavior="$4" mode="$5"
+	local worldDir="$workDir/$name" logPath="$workDir/$name.log" status=0 tool="$wrapper"
+	if [[ -n "$behavior" ]]; then
+		tool="$(fakeFormatter "$behavior")"
+	fi
+	buildWorld "$worldDir" "$overlay" "$tool"
+	: >"$callLogPath"
+	(cd "$here" && bash "$fixture" "$worldDir") >"$logPath" 2>&1 || status=$?
+	case "$expect" in
+	pass) assertFixturePasses "$name" "$logPath" "$status" ;;
+	fail) assertFixtureFails "$name" "$logPath" "$status" ;;
+	fail:*) assertFixtureFails "$name" "$logPath" "$status" "${expect#fail:}" ;;
+	*) fail "$name: unknown expectation $expect" ;;
+	esac
+	if [[ -n "$mode" ]]; then
+		assertFormatterCalled "$name" "$mode"
+	fi
+}
 
-# A later task that Tera rejects must fail the whole fixture, after the earlier
-# task's dry run, and the failure must name it.
-broken_render_world="$(make_world broken-render "$broken_render_overlay")"
-expect_failure task-render-fails "$broken_render_world"
-grep -qF 'zbroken' "$work/task-render-fails.log" ||
-	fail "task-render-fails: failure does not name the unrenderable task"
-
-# An overlay with no tasks cannot prove rendering and must fail.
-empty_world="$(make_world empty-tasks "$empty_overlay")"
-expect_failure empty-task-list-rejected "$empty_world"
-
-# A formatter that emits 2015-ordered imports on stdin reformats the 2024 file.
-: >"$calls"
-stdin_changes_world="$(make_world rustfmt-stdin-changes "$valid_overlay" "$work/wrapper-stdin-changes")"
-expect_failure rustfmt-stdin-reformats "$stdin_changes_world"
-grep -qE -- '--stdin-path .*src/main\.rs' "$calls" ||
-	fail "rustfmt-stdin-reformats: wrapper was not called in stdin mode on src/main.rs"
-
-# A formatter that rewrites the file in place reformats the 2024 file.
-: >"$calls"
-file_changes_world="$(make_world rustfmt-file-changes "$valid_overlay" "$work/wrapper-file-changes")"
-expect_failure rustfmt-file-reformats "$file_changes_world"
-if ! grep -q -- 'src/main.rs' <(grep -v -- '--stdin-path' "$calls"); then
-	fail "rustfmt-file-reformats: wrapper was not called in file mode on src/main.rs"
-fi
-
-# A failing wrapper invocation is fatal in each mode, even when its output and
-# the file are left unchanged.
-: >"$calls"
-stdin_fails_world="$(make_world rustfmt-stdin-fails "$valid_overlay" "$work/wrapper-stdin-fails")"
-expect_failure rustfmt-stdin-exit "$stdin_fails_world"
-grep -qE -- '--stdin-path .*src/main\.rs' "$calls" ||
-	fail "rustfmt-stdin-exit: wrapper was not called in stdin mode on src/main.rs"
-
-: >"$calls"
-file_fails_world="$(make_world rustfmt-file-fails "$valid_overlay" "$work/wrapper-file-fails")"
-expect_failure rustfmt-file-exit "$file_fails_world"
-if ! grep -q -- 'src/main.rs' <(grep -v -- '--stdin-path' "$calls"); then
-	fail "rustfmt-file-exit: wrapper was not called in file mode on src/main.rs"
-fi
+# Case rows: name | expectation (pass, fail, fail:<mentioned>) | overlay variable | fake formatter behavior | expected call mode.
+cases=(
+	"renders-every-task|pass|valid_overlay||"
+	"task-render-fails|fail:zbroken|broken_render_overlay||"
+	"empty-task-list-rejected|fail|empty_overlay||"
+	"rustfmt-stdin-reformats|fail|valid_overlay|stdin-changes|stdin"
+	"rustfmt-file-reformats|fail|valid_overlay|file-changes|file"
+	"rustfmt-stdin-exit|fail|valid_overlay|stdin-fails|stdin"
+	"rustfmt-file-exit|fail|valid_overlay|file-fails|file"
+)
+for row in "${cases[@]}"; do
+	IFS='|' read -r name expect overlay behavior mode <<<"$row"
+	runCase "$name" "$expect" "$overlay" "$behavior" "$mode"
+done
 
 echo "tasks.test.sh ok"
