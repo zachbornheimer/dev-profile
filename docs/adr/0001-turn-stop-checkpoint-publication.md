@@ -83,7 +83,7 @@ The result: a turn can publish unreviewed, unsigned, unhooked work to a name tha
 | R4.1 | Only committed work is published. The publisher never runs `git add` and never creates a commit. ZYS-8564 and ZYS-9023 create the commit. | F15  |
 | R4.2 | The commit MUST be signed. An unsigned commit yields `blocked-unsigned` and is never retried with signing disabled.                       | F15  |
 | R4.3 | Only the commits unique to the checkpoint (section 7.3) are published. A commit outside the provenance list yields `blocked-provenance`.  | F11  |
-| R4.4 | Secrets are checked by the existing hk gitleaks step. A hit yields `blocked-secrets`.                                                     | F10  |
+| R4.4 | Secrets are checked by the existing hk betterleaks step. A hit yields `blocked-secrets`.                                                  | F10  |
 
 ### 3.5 Pending state
 
@@ -219,7 +219,7 @@ A directory/file conflict arises when a ref such as `agent-checkpoints/a/b` exis
 
 - The destination-advertised tips MUST be present locally. If none is, `blocked-missing-baseline`.
 - The publisher computes `git rev-list <sha> --not <advertised tips>`. That set MUST be a subset of the provenance list recorded by ZYS-8564 and ZYS-9023. Any other commit yields `blocked-provenance`.
-- hk keeps its own changed-file computation (`bin/dev-profile-changed-files`; `hk/hk.pkl` lines 16-27 and 499-507). gitleaks is configured at line 510. The publisher does not replace them.
+- hk keeps its own changed-file computation (`bin/dev-profile-changed-files`; `hk/hk.pkl` lines 16-27 and 499-507). betterleaks is configured at line 510. The publisher does not replace them.
 
 ### 7.4 Signing
 
@@ -300,7 +300,7 @@ Mapping from the earlier five names: `mise-in-sync` → `verified`; `scheduled` 
 | F7  | Directory/file conflict with an existing ref                                                              | `blocked-collision` (`df-conflict`)                                                                                                      |
 | F8  | Destination, or its visibility, changed or unreadable                                                     | `blocked-destination-changed`, `blocked-visibility-changed`, `blocked-visibility-unverified`                                             |
 | F9  | Scan the worker's git invocations                                                                         | No skip-hooks flag, no hook-disable variable, no force flag                                                                              |
-| F10 | hk `pre-push` fails; gitleaks hits                                                                        | `blocked-hook-rejected` with report; `blocked-secrets`                                                                                   |
+| F10 | hk `pre-push` fails; betterleaks hits                                                                     | `blocked-hook-rejected` with report; `blocked-secrets`                                                                                   |
 | F11 | Commit outside the provenance list; no baseline; unrelated ancestry                                       | `blocked-provenance`; `blocked-missing-baseline`; `blocked-unrelated-ancestry`                                                           |
 | F12 | Worker killed mid-push, then restarted                                                                    | Stale heartbeat taken over; one push                                                                                                     |
 | F13 | Job in `queued`, `pushing`, `pushed`                                                                      | Reported as pending, never published                                                                                                     |

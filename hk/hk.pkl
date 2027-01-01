@@ -324,7 +324,7 @@ local gates = new Mapping<String, Step> {
   // ninth being the committed key). The builtin's command runs verbatim without that
   // filter, and keeps this profile's --confidence medium.
   ["betterleaks"] {
-    check = "betterleaks fs --redact --no-banner --confidence medium -- {{files}}"
+    check = "dev-profile-betterleaks fs --confidence medium -- {{files}}"
     glob = List("**/*")
   }
   // The util has no added-only flag, so the wrapper narrows the candidates to the
@@ -348,8 +348,8 @@ local gates = new Mapping<String, Step> {
   ["forbid-submodules"] = (Builtins.forbid_submodules) { glob = List("**/.gitmodules") }
   // Scans the commits the push sends (DEV_PROFILE_PUSH_REFS), not the checkout's own
   // unpushed HEAD and not the files it is handed, so it stays exclusive.
-  ["gitleaks"] {
-    check = "dev-profile-gitleaks-pushed"
+  ["betterleaks-pushed"] {
+    check = "dev-profile-betterleaks-pushed"
     exclusive = true
   }
   // Git rerere preimages intentionally retain conflict markers. Only its canonical
@@ -553,7 +553,9 @@ hooks {
       // (tests/pre-push-case-conflicts-fixture.sh).
       ["case-conflicts"] { check = "dev-profile-case-conflicts" }
       for (name, step in fixers) { [name] = pushStep(step) }
-      for (name, step in gates) { [name] = if (name == "gitleaks") step else pushStep(step) }
+      for (name, step in gates) {
+        [name] = if (name == "betterleaks-pushed") step else pushStep(step)
+      }
     }
   }
   ["fix"] {
