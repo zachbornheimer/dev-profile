@@ -1,8 +1,10 @@
 # Extends the default rules; drops only the patterns below, never a whole rule.
 
-# The GPG signing key ID in home/gitconfig is public, not a credential.
+# The GPG signing key ID in home/gitconfig is public, not a credential. Test scripts
+# build credential URIs against the reserved .invalid domain, which resolves nowhere.
 filter = '''
 matchesAny(finding["line"], [`signingkey = [0-9A-F]{40}`])
+|| matchesAny(finding["line"], [`://(fixture|user):[a-z-]+@example\.invalid/`])
 '''
 
 [extend]

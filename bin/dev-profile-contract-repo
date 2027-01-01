@@ -59,7 +59,7 @@ scan_tree() {
 	git archive HEAD | tar -x -C "${tree}"
 	# pushd, not a subshell: step records a failure in `failed`.
 	pushd "${tree}" >/dev/null
-	step dev-profile-betterleaks fs .
+	step "${here}/dev-profile-betterleaks" fs .
 	popd >/dev/null
 	rm -rf "${tree}"
 }

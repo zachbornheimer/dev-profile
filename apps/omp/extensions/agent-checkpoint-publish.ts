@@ -81,17 +81,13 @@ function local(repo: string, args: string[]): string {
   if (result.status !== 0) block("blocked-unsafe-state", result.stderr || "local git failed");
   return result.stdout.trim();
 }
-async function command(repo: string, exe: "git" | "betterleaks" | "bash", args: string[]): Promise<Result> {
+async function command(repo: string, exe: "git" | "bash", args: string[]): Promise<Result> {
   hooksEnabled();
   if (exe === "git") record(args);
   const { promise, resolve } = Promise.withResolvers<Result>();
   const options = { cwd: repo, stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"], detached: true };
   // Literal program names: a variable one reads as command injection to the push gate.
-  const child = exe === "git"
-    ? spawn("git", args, options)
-    : exe === "bash"
-    ? spawn("bash", args, options)
-    : spawn("betterleaks", args, options);
+  const child = exe === "git" ? spawn("git", args, options) : spawn("bash", args, options);
   let out = "", err = "", timeout = false;
   const timer = setTimeout(() => {
     timeout = true;
@@ -249,7 +245,7 @@ async function attempt(job: Job) {
       "-o",
       "pipefail",
       "-c",
-      "git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$@\" -- | betterleaks stdin --git-diff --redact --no-banner --validate=false --analyze=false",
+      "git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$@\" -- | dev-profile-betterleaks stdin --git-diff",
       "bash",
       job.sha,
       "--not",
