@@ -99,5 +99,14 @@ elif ! grep -q "${leak_marker}" "${scratch}/push.txt"; then
 	bad "4: the refusal must be betterleaks reporting the leak"
 fi
 
+# 5. Several refs in one push: the secret is on the second.
+commit_on first main first.txt "nothing to see" "feat: first of two"
+commit_on second main second.txt "aws_access_key_id = ${fake_aws_id}" "feat: leak on the second ref"
+git -C "${work}" switch -q main
+if push origin first second; then
+	bad "5: a secret on the second of two pushed refs must fail the push"
+elif ! grep -q "${leak_marker}" "${scratch}/push.txt"; then
+	bad "5: the refusal must be betterleaks reporting the leak"
+fi
 [[ "${failures}" -eq 0 ]] || exit 1
 echo "ok betterleaks-pushed-range"

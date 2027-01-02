@@ -81,6 +81,13 @@ function local(repo: string, args: string[]): string {
   if (result.status !== 0) block("blocked-unsafe-state", result.stderr || "local git failed");
   return result.stdout.trim();
 }
+/** betterleaks loads neither file by itself. */
+function scannerFiles(repo: string): string {
+  return [["--config", ".betterleaks.toml"], ["--ignore-file", ".betterleaksignore"]]
+    .filter(([, file]) => fs.existsSync(path.join(repo, file)))
+    .map(([flag, file]) => `${flag}=${file}`)
+    .join(" ");
+}
 async function command(repo: string, exe: "git" | "bash", args: string[]): Promise<Result> {
   hooksEnabled();
   if (exe === "git") record(args);
@@ -245,7 +252,9 @@ async function attempt(job: Job) {
       "-o",
       "pipefail",
       "-c",
-      "git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \"$@\" -- | dev-profile-betterleaks stdin --git-diff",
+      `git log -p -U0 --pretty=medium --no-show-signature --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ "$@" -- | betterleaks stdin --git-diff --redact --no-banner --validate=false --analyze=false ${
+        scannerFiles(job.repo)
+      }`,
       "bash",
       job.sha,
       "--not",
