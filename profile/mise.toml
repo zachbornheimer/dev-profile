@@ -26,6 +26,10 @@ include = [
   "../languages/batch/tools.toml",
 ]
 
+# betterleaks loads neither file by itself. Empty means its defaults.
+[env]
+BETTERLEAKS_CONFIG = "{% set f = cwd ~ '/.betterleaks.toml' %}{% if f is file %}{{ f }}{% endif %}"
+BETTERLEAKS_IGNORE_FILE = "{% set f = cwd ~ '/.betterleaksignore' %}{% if f is file %}{{ f }}{% endif %}"
 [settings]
 experimental = true
 auto_install = true

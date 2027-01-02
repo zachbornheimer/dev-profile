@@ -58,7 +58,6 @@ gofumpt = "latest"
 "github:zachbornheimer/ghx" = { version = "latest", minimum_release_age = "0", postinstall = '"$MISE_TOOL_INSTALL_PATH/ghx" wrap install' }
 node = "22.23.4"
 
-[env._]
 # ~/.agents/bin holds the aubx scope guard; it must precede mise tool bins so
 # `aubx skills add -g` never reaches the raw installer in a mise-built PATH.
 path = ["~/.agents/bin", "~/.local/share/dev-profile/bin"]
